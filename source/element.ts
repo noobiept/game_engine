@@ -1,3 +1,4 @@
+import * as Utilities from "@drk4/utilities";
 import { Vertices } from "./collision-detection/collision_detection";
 import type { Canvas } from "./canvas";
 import type { Container } from "./container";
@@ -72,7 +73,7 @@ export interface ElementArgs extends EventDispatcherArgs {
 export abstract class Element extends EventDispatcher {
     vertices: Vertices | null;
 
-    opacity: number; // value between 0 and 1
+    opacity: number; // value between 0 and 1 (it's drawn as `0` below it, and `1` above it)
     visible: boolean; // whether the element is drawn or not
 
     scaleX: number;
@@ -191,7 +192,7 @@ export abstract class Element extends EventDispatcher {
         const alpha = Game._getRenderAlpha();
 
         if (alpha >= 1 || !this._has_previous) {
-            ctx.globalAlpha *= this.opacity;
+            ctx.globalAlpha *= drawnOpacity(this.opacity);
             ctx.translate(this._x, this._y);
             ctx.scale(this.scaleX, this.scaleY);
             ctx.rotate(this._rotation);
@@ -203,7 +204,9 @@ export abstract class Element extends EventDispatcher {
         const shortestTurn =
             turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
 
-        ctx.globalAlpha *= lerp(this._previous_opacity, this.opacity, alpha);
+        ctx.globalAlpha *= drawnOpacity(
+            lerp(this._previous_opacity, this.opacity, alpha),
+        );
         ctx.translate(
             lerp(this._previous_x, this._x, alpha),
             lerp(this._previous_y, this._y, alpha),
@@ -761,8 +764,18 @@ export abstract class Element extends EventDispatcher {
     }
 }
 
+// not the utilities' `lerp`, which is exact at the ends instead: this one keeps a value that doesn't change exactly as
+// it is (the other one moves some by a rounding error), and the drawing never needs the end (`alpha` is below 1)
 function lerp(from: number, to: number, alpha: number) {
     return from + (to - from) * alpha;
+}
+
+/**
+ * The canvas ignores a `globalAlpha` outside of 0 to 1 (it keeps the one it had), so an opacity past them (from a tween
+ * with an ease function that goes past the end value, like `backOut`) would be drawn fully opaque.
+ */
+function drawnOpacity(opacity: number) {
+    return Utilities.clamp(opacity, 0, 1);
 }
 
 /**

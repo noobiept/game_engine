@@ -7,7 +7,7 @@ import { createFrameDriver, setDocumentHidden } from "../tests/helpers";
 
 /**
  * A canvas context that does nothing, but records where the elements are drawn (`translate()`, `scale()` and
- * `rotate()`).
+ * `rotate()`), and the `globalAlpha` they set before it (their opacity, as the context always gives `1`).
  */
 function recordDrawing() {
     const drawn: {
@@ -16,14 +16,27 @@ function recordDrawing() {
         scaleX: number;
         scaleY: number;
         rotation: number;
+        opacity: number;
     }[] = [];
+    let opacity = 1;
     const context = new Proxy(
         {},
         {
             get(_target, property) {
+                if (property === "globalAlpha") {
+                    return 1;
+                }
+
                 if (property === "translate") {
                     return (x: number, y: number) =>
-                        drawn.push({ x, y, scaleX: 1, scaleY: 1, rotation: 0 });
+                        drawn.push({
+                            x,
+                            y,
+                            scaleX: 1,
+                            scaleY: 1,
+                            rotation: 0,
+                            opacity,
+                        });
                 }
 
                 if (property === "scale") {
@@ -45,7 +58,11 @@ function recordDrawing() {
 
                 return () => {};
             },
-            set() {
+            set(_target, property, value) {
+                if (property === "globalAlpha") {
+                    opacity = value;
+                }
+
                 return true;
             },
         },
@@ -212,6 +229,40 @@ describe("Game.setFixedTimestep()", function () {
         for (const draw of drawn) {
             expect(Math.abs(draw.rotation)).toBeGreaterThan(3);
         }
+    });
+
+    test("an opacity past 0 or 1 (from an ease function that goes past the end value) is drawn as 0 or 1", function () {
+        const rect = new Rectangle({ width: 10, height: 10, color: "red" });
+        const opacities = [1, 1.5, -0.5];
+        let step = 0;
+
+        Game.addElement(rect);
+
+        // without a fixed timestep (the canvas would ignore a `globalAlpha` of -0.5, and draw it fully opaque)
+        rect.opacity = -0.5;
+        driver.run(2);
+        expect(drawn[drawn.length - 1].opacity).toBe(0);
+
+        // and in between the steps
+        Game.setFixedTimestep(1 / 30);
+        Game.addToGameLoop(function () {
+            rect.opacity = opacities[Math.min(step, opacities.length - 1)];
+            step++;
+        });
+        drawn.length = 0;
+
+        driver.run(16, 120);
+
+        const drawnOpacities = drawn.map((draw) => draw.opacity);
+
+        expect(
+            drawnOpacities.every((opacity) => opacity >= 0 && opacity <= 1),
+        ).toBe(true);
+        expect(drawnOpacities).toContain(0);
+        expect(drawnOpacities).toContain(1);
+        expect(
+            drawnOpacities.some((opacity) => opacity > 0 && opacity < 1),
+        ).toBe(true);
     });
 
     test("a scale that changes sign (a flipped sprite) isn't drawn squashed in between", function () {

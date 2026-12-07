@@ -24,6 +24,11 @@ entries of 3.0.0 first.
 
 ### Fixed
 
+- An element with an `opacity` below `0` was drawn fully opaque: the canvas
+  ignores a `globalAlpha` outside of 0 to 1 (it keeps the one it had), so a
+  fade-out with an ease function that goes past the end value (like `backOut`)
+  flashed before it ended. An opacity below `0` is drawn as `0` now, and one
+  above `1` as `1`.
 - `HighScore.clear()` threw where the browser blocks the storage. It warns
   instead now (and still clears the scores), like adding a score does.
 
