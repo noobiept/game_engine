@@ -147,9 +147,12 @@ runOnLoad(function () {
         // init highscore
         Game.HighScore.init(MAX_SCORES_SAVED, "minesweeper_high_score", true);
 
-        // setup keyboard shortcuts
-        document.body.addEventListener("keyup", function (event) {
-            if (event.key === " ") {
+        // setup keyboard shortcuts (`Game.Keyboard` leaves Space to a menu button that the player went to with Tab, but
+        // not to one that was clicked, which keeps the focus)
+        const controls = new Game.Keyboard({ restart: "Space" });
+
+        Game.addToGameLoop(function () {
+            if (controls.wasPressed("restart")) {
                 Main.restart();
             }
         });

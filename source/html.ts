@@ -14,8 +14,14 @@
  *
  *     document.body.appendChild( menu.container );
  *
+ * The buttons are `<button>` elements (the player can go to them with `Tab` and click them with `Enter` and `Space`, and
+ * screen readers announce them), and an inactive element (see `setActive()`) is disabled. The `preText` labels the
+ * controls for screen readers (a `Boolean`, `MultipleOptions`, `Range` or `Text`), so give them one.
+ *
  * Examples -- `game_menu`, `game_of_life`, `message`, `minesweeper`, `tower_defense`
  */
+
+let PRE_TEXT_COUNT = 0; // to give each pre text its own id (the controls are labelled by it)
 
 function normalizeChildren(args: (HtmlElement | HtmlElement[])[]) {
     if (args.length === 1 && args[0] instanceof Array) {
@@ -77,6 +83,7 @@ export class HtmlElement {
                 const preText = document.createElement("span");
 
                 preText.className = "Game-preText";
+                preText.id = `Game-preText-${++PRE_TEXT_COUNT}`;
                 preText.textContent = args.preText;
 
                 container.appendChild(preText);
@@ -87,7 +94,8 @@ export class HtmlElement {
     }
 
     /**
-     * When the element is inactive, its events are disabled, and a `.Game-inactive` css class is applied.
+     * When the element is inactive, its events are disabled, so are its controls (buttons and inputs), and a
+     * `.Game-inactive` css class is applied.
      *
      * @param yesNo Whether to set it active or not.
      */
@@ -108,6 +116,7 @@ export class HtmlElement {
         }
 
         this._is_active = yesNo;
+        this._setDisabled(!yesNo);
     }
 
     /**
@@ -115,6 +124,22 @@ export class HtmlElement {
      */
     isActive() {
         return this._is_active;
+    }
+
+    /**
+     * Disable (or enable) the element's controls, when it's set inactive (or active).
+     */
+    protected _setDisabled(_disabled: boolean) {
+        // implement this if needed
+    }
+
+    /**
+     * Label a control with the pre text (when there's one), so screen readers name it after it.
+     */
+    protected _labelWithPreText(control: HTMLElement) {
+        if (this._pre_text) {
+            control.setAttribute("aria-labelledby", this._pre_text.id);
+        }
     }
 
     /**
@@ -267,11 +292,18 @@ export class Value extends HtmlElement {
         super(args);
 
         // .container only available after super()
-        this.element = document.createElement("span");
+        this.element = this._createElement();
         this.container.appendChild(this.element);
         this.container.classList.add("Game-Value");
 
         this.setValue(args.value);
+    }
+
+    /**
+     * Create the element that shows the value (a `<span>`).
+     */
+    protected _createElement(): HTMLElement {
+        return document.createElement("span");
     }
 
     /**
@@ -310,9 +342,10 @@ export interface ButtonArgs extends ValueArgs {
 }
 
 /**
- * An html button.
+ * An html button (a `<button>` element, with the value as its text).
  */
 export class Button extends Value {
+    declare element: HTMLButtonElement;
     protected click_ref: ((event: MouseEvent) => any) | null;
 
     constructor(args: ButtonArgs) {
@@ -333,6 +366,22 @@ export class Button extends Value {
         // .container only available after super()
         this.container.classList.add("Game-Button");
         this.addEvents();
+    }
+
+    /**
+     * Create the element that shows the value: a `<button>`, so the player can go to it with `Tab` and click it with
+     * `Enter` and `Space`, and screen readers announce it as a button.
+     */
+    protected override _createElement(): HTMLButtonElement {
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        return button;
+    }
+
+    protected override _setDisabled(disabled: boolean) {
+        this.element.disabled = disabled;
     }
 
     /**
@@ -369,7 +418,8 @@ export interface BooleanArgs extends ButtonArgs {
 }
 
 /**
- * A boolean html button (possible values are 'On' or 'Off').
+ * A boolean html button (possible values are 'On' or 'Off'). It's a switch for screen readers (`role="switch"`), named
+ * after its `preText`.
  */
 export class Boolean extends Button {
     constructor(args: BooleanArgs) {
@@ -387,6 +437,8 @@ export class Boolean extends Button {
         });
 
         // .container only available after super()
+        this.element.setAttribute("role", "switch");
+        this._labelWithPreText(this.element);
         this.container.classList.add("Game-Boolean");
         this.addEvents();
     }
@@ -400,6 +452,7 @@ export class Boolean extends Button {
         }
 
         this.element.textContent = value === true ? "On" : "Off";
+        this.element.setAttribute("aria-checked", String(value === true));
 
         this.value = value;
     }
@@ -465,18 +518,19 @@ export interface MultipleOptionsArgs extends HtmlElementArgs {
 }
 
 /**
- * Multiple options button.
+ * Multiple options button. The options are `<button>` elements (the selected one is pressed, `aria-pressed`), in a
+ * group named after the `preText`.
  */
 export class MultipleOptions extends HtmlElement {
-    protected elements: HTMLElement[];
+    protected elements: HTMLButtonElement[];
     protected click_ref: ((event: MouseEvent) => any) | null;
-    protected selected: HTMLElement | null;
+    protected selected: HTMLButtonElement | null;
 
     constructor(args: MultipleOptionsArgs) {
         super(args);
 
         this.click_ref = (event: MouseEvent) => {
-            const element = event.currentTarget as HTMLElement;
+            const element = event.currentTarget as HTMLButtonElement;
 
             if (element === this.selected) {
                 return;
@@ -497,9 +551,11 @@ export class MultipleOptions extends HtmlElement {
         const length = args.options.length;
 
         for (let a = 0; a < length; a++) {
-            const option = document.createElement("span");
+            const option = document.createElement("button");
 
+            option.type = "button";
             option.textContent = args.options[a];
+            option.setAttribute("aria-pressed", "false");
 
             this.container.appendChild(option);
             this.elements.push(option);
@@ -507,6 +563,8 @@ export class MultipleOptions extends HtmlElement {
 
         this.container.classList.add("Game-Button");
         this.container.classList.add("Game-MultipleOptions");
+        this.container.setAttribute("role", "group");
+        this._labelWithPreText(this.container);
         this.selected = null;
         this.select(0);
         this.addEvents();
@@ -526,10 +584,12 @@ export class MultipleOptions extends HtmlElement {
 
         if (this.selected) {
             this.selected.classList.remove("Game-selected");
+            this.selected.setAttribute("aria-pressed", "false");
         }
 
         this.selected = element;
         element.classList.add("Game-selected");
+        element.setAttribute("aria-pressed", "true");
     }
 
     /**
@@ -537,6 +597,12 @@ export class MultipleOptions extends HtmlElement {
      */
     getValue() {
         return this.selected?.textContent ?? undefined;
+    }
+
+    protected override _setDisabled(disabled: boolean) {
+        for (const element of this.elements) {
+            element.disabled = disabled;
+        }
     }
 
     /**
@@ -645,6 +711,7 @@ export class Range extends HtmlElement {
         this.input.max = args.max.toString();
         this.input.value = args.value.toString();
         this.input.step = step.toString();
+        this._labelWithPreText(this.input);
 
         this.value = document.createElement("span");
 
@@ -681,6 +748,12 @@ export class Range extends HtmlElement {
      */
     getValue() {
         return this.current_value;
+    }
+
+    protected override _setDisabled(disabled: boolean) {
+        if (this.input) {
+            this.input.disabled = disabled;
+        }
     }
 
     /**
@@ -765,6 +838,7 @@ export class Text extends HtmlElement {
             input.setAttribute("placeholder", args.placeholder);
         }
 
+        this._labelWithPreText(input);
         this.container.appendChild(input);
         this.input = input;
 
@@ -800,6 +874,14 @@ export class Text extends HtmlElement {
 
     getValue() {
         return this.input?.value ?? null;
+    }
+
+    protected override _setDisabled(disabled: boolean) {
+        if (this.input) {
+            this.input.disabled = disabled;
+        }
+
+        this.button?.setActive(!disabled);
     }
 
     override addEvents() {

@@ -39,6 +39,18 @@ entries of 3.0.0 first.
   notice).
 - `HighScore.init()` no longer warns when the storage can't be read (it starts
   with no scores, as before). Adding a score that can't be saved still warns.
+- `Game.Html`'s buttons are `<button>` elements (they were `<span>`s, which only
+  a mouse could click): the player can go to them with Tab and click them with
+  Enter and Space, and screen readers announce them. So are the options of
+  `MultipleOptions`, and the selected one is pressed (`aria-pressed`) and
+  underlined (red and green look alike to some players). `Boolean` is a switch
+  (`role="switch"`), and the `preText` names it for screen readers, like it
+  names the group of `MultipleOptions` and the inputs of `Range` and `Text`. An
+  inactive element (`setActive(false)`) is disabled, and the button of a `Text`
+  is inactive with it (it looked active). The buttons look like the text they
+  were, at least 24px tall, and the colors are easier to read: the green on
+  black, and the blue on the light background of a `Message`. A game's CSS that
+  styles their `span` can style the `button` instead.
 
 ### Fixed
 

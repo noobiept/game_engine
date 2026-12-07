@@ -34,6 +34,17 @@ describe("HtmlElement", function () {
             "first",
         ]);
     });
+
+    test("each pre text has its own id (the controls are labelled by it)", function () {
+        const first = new HtmlElement({ preText: "First" });
+        const second = new HtmlElement({ preText: "Second" });
+        const firstId = first.container.querySelector(".Game-preText")?.id;
+        const secondId = second.container.querySelector(".Game-preText")?.id;
+
+        expect(firstId).toMatch(/^Game-preText-\d+$/);
+        expect(secondId).toMatch(/^Game-preText-\d+$/);
+        expect(firstId).not.toBe(secondId);
+    });
 });
 
 describe("clear()", function () {
@@ -88,6 +99,7 @@ describe("Value and Button", function () {
         button.setActive(false);
         expect(button.isActive()).toBe(false);
         expect(button.container.classList.contains("Game-inactive")).toBe(true);
+        expect(button.element.disabled).toBe(true);
 
         click(button.container);
         expect(callback).toHaveBeenCalledTimes(1);
@@ -98,6 +110,23 @@ describe("Value and Button", function () {
         expect(button.container.classList.contains("Game-inactive")).toBe(
             false,
         );
+        expect(button.element.disabled).toBe(false);
+    });
+
+    test("Button is a <button> (reached with Tab, clicked with Enter and Space), with the value as its text", function () {
+        const callback = vi.fn();
+        const button = new Button({ value: "Go", callback });
+
+        expect(button.element).toBeInstanceOf(HTMLButtonElement);
+        expect(button.element.type).toBe("button"); // doesn't submit a form
+        expect(button.element.textContent).toBe("Go");
+
+        // what Enter and Space do on a <button>
+        button.element.click();
+        expect(callback).toHaveBeenCalledTimes(1);
+
+        // a Value shows its value in a <span>
+        expect(new Value({ value: 1 }).element.tagName).toBe("SPAN");
     });
 
     test("Boolean switches between 'On' and 'Off'", function () {
@@ -111,6 +140,27 @@ describe("Value and Button", function () {
         expect(button.getValue()).toBe(false);
         expect(button.element.textContent).toBe("Off");
         expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    test("Boolean is a switch for screen readers, named after its pre text", function () {
+        const button = new BooleanButton({ value: true, preText: "Sound" });
+        const preText = button.container.querySelector(".Game-preText");
+
+        expect(button.element.getAttribute("role")).toBe("switch");
+        expect(button.element.getAttribute("aria-checked")).toBe("true");
+        expect(button.element.getAttribute("aria-labelledby")).toBe(
+            preText?.id,
+        );
+
+        click(button.element);
+        expect(button.element.getAttribute("aria-checked")).toBe("false");
+
+        // without a pre text, it's named after its text
+        expect(
+            new BooleanButton({ value: false }).element.hasAttribute(
+                "aria-labelledby",
+            ),
+        ).toBe(false);
     });
 
     test("TwoState switches between its two values and callbacks", function () {
@@ -159,6 +209,36 @@ describe("MultipleOptions", function () {
         options.select(1);
         expect(options.getValue()).toBe("normal");
     });
+
+    test("the options are <button>s, in a group named after the pre text, and the selected one is pressed", function () {
+        const options = new MultipleOptions({
+            options: ["easy", "hard"],
+            preText: "Difficulty",
+        });
+        const preText = options.container.querySelector(".Game-preText");
+        const [easy, hard] = Array.from(
+            options.container.querySelectorAll("button"),
+        );
+
+        expect(options.container.getAttribute("role")).toBe("group");
+        expect(options.container.getAttribute("aria-labelledby")).toBe(
+            preText?.id,
+        );
+        expect(easy.type).toBe("button");
+        expect(easy.getAttribute("aria-pressed")).toBe("true");
+        expect(hard.getAttribute("aria-pressed")).toBe("false");
+
+        hard.click();
+        expect(easy.getAttribute("aria-pressed")).toBe("false");
+        expect(hard.getAttribute("aria-pressed")).toBe("true");
+
+        // disabled while inactive
+        options.setActive(false);
+        expect(easy.disabled && hard.disabled).toBe(true);
+
+        options.setActive(true);
+        expect(easy.disabled || hard.disabled).toBe(false);
+    });
 });
 
 describe("Range", function () {
@@ -197,6 +277,27 @@ describe("Range", function () {
         expect(range.getValue()).toBe(7);
         expect(onChange).toHaveBeenCalledWith(range);
     });
+
+    test("the slider is named after the pre text, and disabled while inactive", function () {
+        const range = new Range({
+            min: 0,
+            max: 10,
+            value: 5,
+            preText: "Volume",
+        });
+        const preText = range.container.querySelector(".Game-preText");
+        const input = range.container.querySelector(
+            "input",
+        ) as HTMLInputElement;
+
+        expect(input.getAttribute("aria-labelledby")).toBe(preText?.id);
+
+        range.setActive(false);
+        expect(input.disabled).toBe(true);
+
+        range.setActive(true);
+        expect(input.disabled).toBe(false);
+    });
 });
 
 describe("Text", function () {
@@ -222,6 +323,35 @@ describe("Text", function () {
 
         click(text.container.querySelector(".Game-Button") as HTMLElement);
         expect(callback).toHaveBeenCalledTimes(2);
+    });
+
+    test("the input is named after the pre text, and it's disabled while inactive (and its button too)", function () {
+        const callback = vi.fn();
+        const text = new Text({ preText: "Name", buttonText: "Ok", callback });
+        const preText = text.container.querySelector(".Game-preText");
+        const input = text.container.querySelector("input") as HTMLInputElement;
+        const button = text.container.querySelector(
+            "button",
+        ) as HTMLButtonElement;
+
+        expect(input.getAttribute("aria-labelledby")).toBe(preText?.id);
+
+        text.setActive(false);
+        expect(input.disabled).toBe(true);
+        expect(button.disabled).toBe(true);
+        expect(button.parentElement?.classList.contains("Game-inactive")).toBe(
+            true,
+        );
+
+        click(button.parentElement as HTMLElement);
+        expect(callback).not.toHaveBeenCalled();
+
+        // active again, a click calls the callback once
+        text.setActive(true);
+        expect(input.disabled || button.disabled).toBe(false);
+
+        button.click();
+        expect(callback).toHaveBeenCalledTimes(1);
     });
 });
 

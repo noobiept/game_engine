@@ -35,31 +35,45 @@ body {
 .Game-Button {
     display: inline-block;
     cursor: pointer;
-    color: green;
+    color: #00a000; /* green, but easier to read on black */
     margin: 2px 5px;
 }
 
-.Game-Button:hover > :not(.Game-preText):not(.Game-selected) {
+/* the buttons look like the text around them (and are at least 24px tall, easier to hit), without taking precedence
+   over the other rules (`.Game-selected`, or a game's) */
+:where(.Game-Button) button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    margin: 0;
+    padding: 3px 5px;
+    min-height: 24px;
+    cursor: inherit;
+}
+
+.Game-Button:not(.Game-inactive):hover
+    > :not(.Game-preText):not(.Game-selected) {
     text-decoration: underline;
 }
 
-.Game-MultipleOptions span {
+.Game-MultipleOptions button {
     padding: 5px;
-    display: inline-block;
 }
 
 .Game-selected {
     color: red;
 }
 
+/* not only the color tells the selected option apart (red and green look alike to some players) */
+.Game-MultipleOptions .Game-selected {
+    box-shadow: inset 0 -2px currentColor;
+}
+
 .Game-inactive,
 .Game-Button.Game-inactive {
     cursor: default;
     color: gray;
-    text-decoration: none;
-}
-
-.Game-Value.Game-Button.Game-inactive:hover > span {
     text-decoration: none;
 }
 
@@ -81,7 +95,7 @@ body {
 }
 
 .Game-Message-container .Game-Button {
-    color: cornflowerblue;
+    color: #2f5fd0; /* cornflowerblue, but easier to read on aliceblue */
 }
 
 .Game-Message-Buttons {
@@ -96,7 +110,7 @@ body {
 }
 
 .Game-Message-Buttons .Game-Button {
-    background-color: cornflowerblue;
+    background-color: #2f5fd0;
     color: aliceblue;
 }
 
