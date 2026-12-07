@@ -1,3 +1,4 @@
+import * as Utilities from "@drk4/utilities";
 import { Game, makeButton, runOnLoad } from "../shared";
 
 runOnLoad(function () {
@@ -52,7 +53,7 @@ function start() {
     });
 
     makeButton(200, 270, "Volume -", function () {
-        volume = Math.max(0, Math.round((volume - 0.1) * 10) / 10);
+        volume = Utilities.clamp(Utilities.round(volume - 0.1, 1), 0, 1);
 
         if (music) {
             music.volume = volume;
@@ -62,7 +63,7 @@ function start() {
     });
 
     makeButton(200, 315, "Volume +", function () {
-        volume = Math.min(1, Math.round((volume + 0.1) * 10) / 10);
+        volume = Utilities.clamp(Utilities.round(volume + 0.1, 1), 0, 1);
 
         if (music) {
             music.volume = volume;

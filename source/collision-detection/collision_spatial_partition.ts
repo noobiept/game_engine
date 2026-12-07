@@ -1,3 +1,4 @@
+import * as Utilities from "@drk4/utilities";
 import { CollisionDetectionAlgorithm } from "./collision_detection";
 import { Element } from "../element";
 
@@ -342,8 +343,8 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
         }
 
         return {
-            column: Math.min(Math.max(column, 0), size - 1),
-            line: Math.min(Math.max(line, 0), size - 1),
+            column: Utilities.clamp(column, 0, size - 1),
+            line: Utilities.clamp(line, 0, size - 1),
         };
     }
 
