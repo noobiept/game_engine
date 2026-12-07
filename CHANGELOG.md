@@ -45,6 +45,11 @@ entries of 3.0.0 first.
   above `1` as `1`.
 - `HighScore.clear()` threw where the browser blocks the storage. It warns
   instead now (and still clears the scores), like adding a score does.
+- `Game.Keyboard` kept the bound keys from working in a dialog: Enter and Space
+  didn't click its buttons, Escape didn't close it, and the game got them as
+  well. The utilities' `Dialog` moves the focus to its buttons since v9. The
+  keys that go to a `<dialog>` are left to it now, and so are all the keys while
+  a modal one is open.
 
 ## [4.4.0] - 2026-11-21
 

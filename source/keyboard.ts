@@ -27,7 +27,9 @@ let LISTENING = false;
  * - The keys are let go when the window loses the focus (their `keyup` goes to another window), when the game loop
  *   pauses, and when `Cmd` is released (on macOS, the browsers don't send the other keys' `keyup` while it's held).
  *   Keys pressed while the loop is paused don't count as pressed when it resumes.
- * - Keys typed in a form field (an `<input>`, `<textarea>`, `<select>` or an editable element) are ignored.
+ * - Keys typed in a form field (an `<input>`, `<textarea>`, `<select>` or an editable element) are ignored. So are the
+ *   keys that go to a `<dialog>`, and all of them while a modal one is open, so Enter and Space click its buttons and
+ *   Escape closes it (like with the utilities' `Dialog`, which moves the focus to its buttons).
  * - The bound keys don't do their default browser action (the arrows and space scroll the page), see `preventDefault`.
  *   With `Ctrl`, `Cmd` or `Alt` held they do, so the browser's shortcuts keep working (`Cmd + R` reloads the page).
  *
@@ -191,7 +193,7 @@ function listen() {
 
 function onKeyDown(event: KeyboardEvent) {
     // some virtual keyboards don't give a `code`
-    if (!event.code || isTyping(event)) {
+    if (!event.code || !isForTheGame(event)) {
         return;
     }
 
@@ -211,7 +213,7 @@ function onKeyDown(event: KeyboardEvent) {
 }
 
 function onKeyUp(event: KeyboardEvent) {
-    // a key held before the focus went to a form field is still let go
+    // a key held before the focus went to a form field (or a dialog opened) is still let go
     if (HELD.delete(event.code)) {
         RELEASED.add(event.code);
     }
@@ -226,7 +228,7 @@ function onKeyUp(event: KeyboardEvent) {
         HELD.clear();
     }
 
-    if (!isTyping(event)) {
+    if (isForTheGame(event)) {
         preventDefault(event);
     }
 }
@@ -246,21 +248,35 @@ function preventDefault(event: KeyboardEvent) {
 }
 
 /**
- * If the key goes to a form field (what's typed there isn't for the game).
+ * If the key is for the game. It isn't when it goes to a form field (what's typed there isn't for the game) or to a
+ * dialog (Enter and Space click its buttons, Escape closes it), or while a modal dialog is open (the page behind it
+ * is inert, wherever the focus is).
  */
-function isTyping(event: KeyboardEvent) {
+function isForTheGame(event: KeyboardEvent) {
     const target = event.target;
 
-    if (!(target instanceof HTMLElement)) {
+    if (
+        target instanceof HTMLElement &&
+        (target instanceof HTMLInputElement ||
+            target instanceof HTMLTextAreaElement ||
+            target instanceof HTMLSelectElement ||
+            target.isContentEditable ||
+            target.closest("dialog") !== null)
+    ) {
         return false;
     }
 
-    return (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement ||
-        target.isContentEditable
-    );
+    return !isModalDialogOpen();
+}
+
+function isModalDialogOpen() {
+    for (const dialog of document.querySelectorAll("dialog[open]")) {
+        if (dialog.matches(":modal")) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

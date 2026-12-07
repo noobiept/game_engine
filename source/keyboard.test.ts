@@ -184,6 +184,49 @@ describe("Keyboard", function () {
         input.remove();
     });
 
+    test("the keys that go to a dialog are left to it, so Enter and Space click its buttons and Escape closes it", function () {
+        const dialog = document.createElement("dialog");
+        const button = document.createElement("button");
+        dialog.appendChild(button);
+        dialog.setAttribute("open", "");
+        document.body.appendChild(dialog);
+
+        expect(
+            key("keydown", "Space", { target: button }).defaultPrevented,
+        ).toBe(false);
+        expect(key("keyup", "Space", { target: button }).defaultPrevented).toBe(
+            false,
+        );
+        expect(controls.wasPressed("fire")).toBe(false);
+
+        // a key held for the game is still let go there
+        key("keydown", "KeyA");
+        key("keyup", "KeyA", { target: button });
+        expect(controls.isHeld("left")).toBe(false);
+
+        dialog.remove();
+    });
+
+    test("no key is for the game while a modal dialog is open (wherever the focus is), unlike a non-modal one", function () {
+        const dialog = document.createElement("dialog");
+        dialog.setAttribute("open", ""); // like `show()`
+        document.body.appendChild(dialog);
+
+        expect(key("keydown", "Space").defaultPrevented).toBe(true);
+        expect(controls.wasPressed("fire")).toBe(true);
+        key("keyup", "Space");
+
+        // like `showModal()`, which jsdom doesn't have
+        vi.spyOn(dialog, "matches").mockImplementation(
+            (selectors: string) => selectors === ":modal",
+        );
+
+        expect(key("keydown", "ArrowRight").defaultPrevented).toBe(false);
+        expect(controls.isHeld("right")).toBe(false);
+
+        dialog.remove();
+    });
+
     test("the bound keys don't do their default action (unless preventDefault is false)", function () {
         expect(key("keydown", "Space").defaultPrevented).toBe(true);
         expect(key("keyup", "Space").defaultPrevented).toBe(true);
