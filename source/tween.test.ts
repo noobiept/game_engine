@@ -33,11 +33,31 @@ describe("Tween", function () {
     test("to() uses the provided ease function", function () {
         const element = { x: 0 };
 
-        new Tween(element).to({ x: 16 }, 4, Tween.Ease.quadraticIn).start();
+        new Tween(element).to({ x: 16 }, 4, Tween.Ease.quadIn).start();
 
         Tween.update(2);
 
         expect(element.x).toEqual(4);
+    });
+
+    test("quadraticIn is still there (the same as quadIn)", function () {
+        expect(Tween.Ease.quadraticIn).toBe(Tween.Ease.quadIn);
+    });
+
+    test("an ease function that goes past the end value still ends on it", function () {
+        const element = { x: 0 };
+        const positions: number[] = [];
+
+        new Tween(element).to({ x: 100 }, 1, Tween.Ease.backOut).start();
+
+        for (let a = 0; a < 10; a++) {
+            Tween.update(0.1);
+            positions.push(element.x);
+        }
+
+        expect(Math.max(...positions)).toBeGreaterThan(100);
+        expect(element.x).toBe(100);
+        expect(Tween.getTween(element)).toBe(null);
     });
 
     test("wait() delays later steps", function () {

@@ -303,13 +303,15 @@ const tween = new Game.Tween(player, { override: true });
 tween
     .to({ x: 350 }, 1) // Animate x to 350 over 1 second.
     .wait(0.5)
-    .to({ y: 350 }, 1, Game.Tween.Ease.quadraticIn)
+    .to({ y: 350 }, 1, Game.Tween.Ease.quadIn)
     .call(function () {
         console.log("done");
     });
 
 tween.start();
 ```
+
+The ease function (the third argument of `to()`) changes the speed along the way. `Game.Tween.Ease` has the usual ones, the `Easing` of `@drk4/utilities` (see [easings.net](https://easings.net/) for how each one moves): `quadIn` starts slow, `quadOut` ends slow, `quadInOut` does both, and the same with `sine`, `cubic`, `quart`, `quint`, `expo` and `circ`. `backOut` and `elasticOut` go past the end value on the way (and `backIn` and `elasticIn` back from the start), and `bounceOut` bounces on it. The tween still ends on the end value (an `opacity` past `0` or `1` is drawn as `0` or `1`).
 
 ## Game loop
 

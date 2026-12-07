@@ -1,3 +1,4 @@
+import * as Utilities from "@drk4/utilities";
 import { hasReached } from "./time";
 
 export enum TweenAction {
@@ -108,7 +109,8 @@ export class Tween {
      *
      * @param properties The `key` is the element's properties we want to animate, and the `value` is the value that property will have at the end of the animation.
      * @param duration Duration of the animation.
-     * @param ease Ease function, that describes how the value of the property will progress between the animation.
+     * @param ease Ease function, that describes how the value of the property will progress between the animation
+     * (one of `Tween.Ease`, like `Tween.Ease.quadOut`; `linear` by default).
      * @return The tween object for chaining.
      */
     to(
@@ -437,15 +439,19 @@ export class Tween {
 
 export namespace Tween {
     /**
-     * Ease function, that describes how the value of the property will progress between the animation.
+     * Ease functions, which describe how the value of the properties progresses during the animation: the `Easing`
+     * functions of `@drk4/utilities` (see https://easings.net/ for how each one moves). The `In` ones start slow, the
+     * `Out` ones end slow, and the `InOut` ones do both. Some go a bit past the start or end value on the way
+     * (`backOut`, `elasticOut`), the tween still ends on the end value.
+     *
+     *     new Game.Tween( coin ).to( { y: 50 }, 0.5, Game.Tween.Ease.bounceOut ).start();
      */
-    export namespace Ease {
-        export function linear(value: number) {
-            return value;
-        }
+    export const Ease = {
+        ...Utilities.Easing,
 
-        export function quadraticIn(value: number) {
-            return value * value;
-        }
-    }
+        /**
+         * @deprecated The same as `quadIn`, its name before the other ease functions were added.
+         */
+        quadraticIn: Utilities.Easing.quadIn,
+    };
 }

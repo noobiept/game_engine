@@ -11,6 +11,15 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+### Added
+
+- `Tween.Ease` has the usual ease functions, the `Easing` of `@drk4/utilities`
+  v9: the `sine`, `quad`, `cubic`, `quart`, `quint`, `expo` and `circ` ones
+  (`quadOut`, `cubicInOut`, and so on), and the `back`, `elastic` and `bounce`
+  ones (`backOut` and `elasticOut` go past the end value on the way), each in
+  an `In`, `Out` and `InOut` version. The `tween` example races some of them.
+  `quadraticIn` is now `quadIn` (the old name still works, but is deprecated).
+
 ### Changed
 
 - `@drk4/utilities` is updated to v9 (see its

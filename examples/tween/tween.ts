@@ -8,7 +8,7 @@ runOnLoad(function () {
     // example 1
     const rect1 = new Game.Rectangle({
         x: 5,
-        y: 100,
+        y: 170,
         width: 10,
         height: 10,
         color: "green",
@@ -31,36 +31,55 @@ runOnLoad(function () {
                 y: 395,
             },
             2,
-            Game.Tween.Ease.quadraticIn,
+            Game.Tween.Ease.quadIn,
         )
         .call(function () {
             console.log("Finished!");
         });
     tween1.start();
 
-    // example 2
-    const rect2 = new Game.Rectangle({
-        x: 5,
-        y: 5,
-        width: 10,
-        height: 10,
-        color: "red",
+    // example 2: the same move with different ease functions (they start and end together, but go at a different
+    // speed on the way, and some go past the end)
+    const eases: (keyof typeof Game.Tween.Ease)[] = [
+        "linear",
+        "quadIn",
+        "quadOut",
+        "cubicInOut",
+        "backOut",
+        "elasticOut",
+        "bounceOut",
+    ];
+
+    eases.forEach(function (name, index) {
+        const y = 15 + index * 20;
+        const label = new Game.Text({
+            x: 5,
+            y: y,
+            text: name,
+            fontSize: 12,
+            textBaseline: "middle",
+        });
+        const rect = new Game.Rectangle({
+            x: 110,
+            y: y,
+            width: 10,
+            height: 10,
+            color: "blue",
+        });
+        canvas.addChild(label, rect);
+
+        // back and forth
+        const race = function () {
+            const ease = Game.Tween.Ease[name];
+
+            new Game.Tween(rect)
+                .to({ x: 390 }, 2, ease)
+                .wait(1)
+                .to({ x: 110 }, 2, ease)
+                .wait(1)
+                .call(race)
+                .start();
+        };
+        race();
     });
-    const rect3 = new Game.Rectangle({
-        x: 5,
-        y: 15,
-        width: 10,
-        height: 10,
-        color: "blue",
-    });
-    canvas.addChild(rect2, rect3);
-
-    const tween2 = new Game.Tween(rect2);
-    const tween3 = new Game.Tween(rect3);
-
-    tween2.to({ x: 395 }, 3);
-    tween3.to({ x: 395 }, 3, Game.Tween.Ease.quadraticIn);
-
-    tween2.start();
-    tween3.start();
 });

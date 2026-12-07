@@ -228,4 +228,5 @@ The steps above are for a game on v3 (or v2). A game already on v4 can skip them
     - When two tweens set the same property, the newest one's value is drawn, and `override: "properties"` stops the previous move only. Keeping each tween to `remove()` it before the next one isn't needed anymore (and `Tween.start()` returns the tween, for when it's kept).
     - `Keyboard.getPresses()` gives the presses in order, for a game where every press is an action.
 - **v4.5**:
+    - `Game.Tween.Ease` has the usual ease functions (`quadOut`, `cubicInOut`, `backOut`, `elasticOut`, `bounceOut`, and so on), which replace a game's own. `quadraticIn` is `quadIn` now (the old name is deprecated).
     - The engine is on `@drk4/utilities` v9. A game that imports the utilities as well can update them with section 8.
