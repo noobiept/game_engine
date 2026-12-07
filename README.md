@@ -12,7 +12,7 @@ A small TypeScript-first 2D game engine for browser games rendered with the HTML
 - **Assets & sound** — preload images, audio, JSON, and text, plus sound playback.
 - **Sprite animation** — frame-based animation from sprite sheets.
 - **Collision detection** — category-based collisions, with a spatial-partition mode for many elements.
-- **HTML helpers** — lightweight, styled UI helpers like buttons, menus, and messages.
+- **HTML helpers** — lightweight, styled UI helpers like buttons, menus, and messages, which work from the keyboard and with screen readers.
 
 The full API reference is in [docs/README.md](docs/README.md), and runnable examples live in [examples/](examples/).
 
@@ -28,6 +28,7 @@ The full API reference is in [docs/README.md](docs/README.md), and runnable exam
 - [Tweens](#tweens)
 - [Game loop](#game-loop)
 - [Collision detection](#collision-detection)
+- [Accessibility and translation](#accessibility-and-translation)
 - [Testing](#testing)
 - [Documentation](#documentation)
 - [Release](#release)
@@ -431,6 +432,39 @@ const collision = new Game.CollisionDetection.SpatialPartition({
 
 Game.init({ container: document.body, width: 400, height: 400, collision });
 ```
+
+## Accessibility and translation
+
+The HTML helpers (`Game.Html`) work from the keyboard and with screen readers:
+
+- The buttons are `<button>` elements: the player can go to them with Tab and click them with Enter and Space, and screen readers announce them. An inactive element (`setActive(false)`) is disabled.
+- The `preText` names a control for screen readers, so give one to a `Boolean` (a switch), a `MultipleOptions` (a group of buttons, the selected one pressed) and the inputs of a `Range` and a `Text`.
+- `Game.Keyboard` leaves Enter and Space to a button that the player went to with Tab (but not to one that was clicked), and the keys that go to a dialog to it. Take the focus away from a button that starts the game (hide the menu, or call its `blur()`), or they keep clicking it.
+- The colors of the CSS are easy to read on its backgrounds (a contrast of 4.5:1 at least), the selected option isn't told apart by its color only, and the buttons are at least 24px tall.
+
+What's on the canvas is up to the game. Screen readers can't tell what's drawn on it, so name the game with a `label` (the canvas is an image named after it), and tell them what happens with `announce()` from `@drk4/utilities` (see [Install](#install)), which they read out without showing it:
+
+```ts
+import { announce } from "@drk4/utilities";
+
+Game.init({
+    container: document.body,
+    width: 400,
+    height: 400,
+    label: "Minesweeper board",
+});
+
+announce("You won, in 52 seconds!");
+```
+
+Let the players change the keys as well (`controls.setKeys()`, in an options screen), and show the keys of each action (`controls.getKeys()`).
+
+For a game in other languages:
+
+- The texts of `Game.Html` are the game's, except 'On' and 'Off' of `Boolean`: translate them with `Game.Html.Boolean.texts` (for all the buttons), or a button's `onText` and `offText`.
+- `Game.Html.Text` works with input methods (for Chinese or Japanese): the Enter that picks a word doesn't call its callback.
+- The CSS uses the start and end sides (not left and right), so it works in a right-to-left language (a page with `dir="rtl"`, in Arabic or Hebrew).
+- The keys of `Game.Keyboard` stay in place with any keyboard layout (see [Input and events](#input-and-events)).
 
 ## Testing
 
