@@ -98,6 +98,10 @@ body {
     color: #2f5fd0; /* cornflowerblue, but easier to read on aliceblue */
 }
 
+.Game-Message-container .Game-selected {
+    color: #c00000; /* red, but easier to read on aliceblue */
+}
+
 .Game-Message-Buttons {
     margin-top: 10px;
     text-align: end;

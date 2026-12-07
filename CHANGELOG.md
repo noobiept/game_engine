@@ -56,8 +56,9 @@ entries of 3.0.0 first.
   inactive element (`setActive(false)`) is disabled, and the button of a `Text`
   is inactive with it (it looked active). The buttons look like the text they
   were, at least 24px tall, and the colors are easier to read: the green on
-  black, and the blue on the light background of a `Message`. A game's CSS that
-  styles their `span` can style the `button` instead.
+  black, and the blue and the red (of the selected option) on the light
+  background of a `Message`. A game's CSS that styles their `span` can style
+  the `button` instead.
 
 ### Fixed
 
