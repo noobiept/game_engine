@@ -31,6 +31,10 @@ entries of 3.0.0 first.
 - `Html.Boolean` takes its own texts (`onText` and `offText`, instead of 'On'
   and 'Off'), and `Html.Boolean.texts` changes them for all the buttons, to
   translate them.
+- `Game.init()` takes a `label`, what the game is ('Minesweeper board'), for
+  screen readers: the canvas is an image named after it (`role="img"`). They
+  can't tell what's drawn on a canvas, so they leave out one without a label. A
+  `Canvas` takes a `label` as well.
 
 ### Changed
 

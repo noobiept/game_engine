@@ -33,6 +33,20 @@ afterEach(function () {
 });
 
 describe("Canvas", function () {
+    test("a canvas with a label is an image named after it, for screen readers (one without is left out)", function () {
+        const labelled = new Canvas({
+            width: 10,
+            height: 10,
+            label: "Minesweeper board",
+        });
+        const element = labelled.getHtmlCanvasElement();
+
+        expect(element.getAttribute("role")).toBe("img");
+        expect(element.getAttribute("aria-label")).toBe("Minesweeper board");
+
+        expect(canvas.getHtmlCanvasElement().hasAttribute("role")).toBe(false);
+    });
+
     test("draws the visible elements, from the back to the front", function () {
         const order: string[] = [];
         const back = makeRect(10, 10);

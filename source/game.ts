@@ -85,6 +85,7 @@ export interface InitArgs {
     width: number; // canvas width
     height: number; // canvas height
     collision?: CollisionDetectionAlgorithm; // collision detection algorithm (default: the 'CheckAll' algorithm)
+    label?: string; // what the game is, for screen readers, like 'Minesweeper board' (the canvas is an image named after it)
 }
 
 /**
@@ -113,6 +114,7 @@ export function init(args: InitArgs) {
     const canvas = new Canvas({
         width: args.width,
         height: args.height,
+        label: args.label,
     });
     addCanvas(canvas);
 

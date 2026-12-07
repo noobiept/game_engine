@@ -16,6 +16,7 @@ function normalizeElements(args: (Element | readonly Element[])[]): Element[] {
 export interface CanvasArgs {
     width: number;
     height: number;
+    label?: string; // what the canvas shows, for screen readers (it's an image named after it, `role="img"`)
 }
 
 /**
@@ -61,6 +62,12 @@ export class Canvas {
 
         this._canvas.width = this._width = args.width;
         this._canvas.height = this._height = args.height;
+
+        // screen readers can't tell what's drawn on it, so tell them what it is (a canvas without a label is left out)
+        if (typeof args.label !== "undefined") {
+            this._canvas.setAttribute("role", "img");
+            this._canvas.setAttribute("aria-label", args.label);
+        }
 
         this._children = [];
 

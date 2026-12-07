@@ -244,6 +244,20 @@ describe("Starting and stopping the game loop", function () {
         Game.addElement(rect);
         expect(Game.getCanvas().getAllChildren()).toEqual([rect]);
     });
+
+    test("init() names the game's canvas after the label, for screen readers", function () {
+        Game.init({
+            container: document.body,
+            width: 50,
+            height: 50,
+            label: "Snake",
+        });
+
+        const element = Game.getCanvas().getHtmlCanvasElement();
+
+        expect(element.getAttribute("role")).toBe("img");
+        expect(element.getAttribute("aria-label")).toBe("Snake");
+    });
 });
 
 describe("Game loop events (pause/resume)", function () {

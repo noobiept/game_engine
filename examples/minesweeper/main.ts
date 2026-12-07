@@ -23,7 +23,12 @@ const Main: MainState = {
 };
 
 runOnLoad(function () {
-    Game.init({ container: document.body, width: 400, height: 400 });
+    Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        label: "Minesweeper board",
+    });
 
     // disable the context menu (when right-clicking)
     Game.getCanvas().getHtmlCanvasElement().oncontextmenu = function (_event) {
