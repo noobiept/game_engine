@@ -207,6 +207,79 @@ describe("Keyboard", function () {
         dialog.remove();
     });
 
+    test("Enter and Space click a button that was reached with the keyboard, but not one that was clicked", function () {
+        const menu = new Keyboard({ confirm: "Enter" });
+        const button = document.createElement("button");
+        document.body.appendChild(button);
+
+        // reached with the keyboard
+        key("keydown", "Tab", { key: "Tab" });
+        button.focus();
+
+        expect(
+            key("keydown", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(false);
+        expect(
+            key("keyup", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(false);
+        expect(
+            key("keydown", "Enter", { key: "Enter", target: button })
+                .defaultPrevented,
+        ).toBe(false);
+        key("keyup", "Enter", { key: "Enter", target: button });
+        expect(controls.wasPressed("fire")).toBe(false);
+        expect(menu.wasPressed("confirm")).toBe(false);
+
+        // the other keys are still for the game
+        expect(
+            key("keydown", "ArrowRight", { target: button }).defaultPrevented,
+        ).toBe(true);
+        expect(controls.isHeld("right")).toBe(true);
+        key("keyup", "ArrowRight", { target: button });
+
+        // clicked: it keeps the focus, but the game's keys don't click it again
+        button.dispatchEvent(
+            new PointerEvent("pointerdown", { bubbles: true }),
+        );
+        expect(
+            key("keydown", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(true);
+        expect(controls.wasPressed("fire")).toBe(true);
+        key("keyup", "Space", { key: " ", target: button });
+
+        menu.destroy();
+        button.remove();
+    });
+
+    test("a clicked button doesn't get Enter and Space when the window gets the focus back (after the keys were used)", async function () {
+        const button = document.createElement("button");
+        document.body.appendChild(button);
+
+        button.dispatchEvent(
+            new PointerEvent("pointerdown", { bubbles: true }),
+        );
+        button.focus();
+        key("keydown", "Space", { key: " ", target: button });
+        key("keyup", "Space", { key: " ", target: button });
+
+        // the window gets the focus back, and so does the button
+        window.dispatchEvent(new FocusEvent("focus"));
+        button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+
+        expect(
+            key("keydown", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(true);
+        key("keyup", "Space", { key: " ", target: button });
+
+        // (once the window has the focus, a new focus is counted again)
+        await new Promise((resolve) => setTimeout(resolve));
+        button.remove();
+    });
+
     test("no key is for the game while a modal dialog is open (wherever the focus is), unlike a non-modal one", function () {
         const dialog = document.createElement("dialog");
         dialog.setAttribute("open", ""); // like `show()`

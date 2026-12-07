@@ -15,6 +15,15 @@ const PRESS_ORDER: string[] = []; // every press since the last update, in order
 const ALL_KEYBOARDS = new Set<Keyboard<string>>();
 let LISTENING = false;
 
+// where the focus came from, so Enter and Space click a button that the player went to with the keyboard, but not one
+// that was clicked (`:focus-visible` can't tell them apart: a clicked button matches it once a key is pressed)
+let KEYBOARD_INPUT = false; // the last input was from the keyboard (not a pointer)
+let KEYBOARD_FOCUSED: EventTarget | null = null; // the element that got the focus from the keyboard
+let REFOCUSING = false; // the window is getting the focus back (and its element too, but not from the keyboard)
+
+// the elements that Enter and Space click (the form fields get all the keys already)
+const CLICKABLE = "button, a[href], summary, [role='button']";
+
 /**
  * Keyboard controls: name the game's actions and bind keys to them when the game starts, then the game code only asks
  * about the actions (`isHeld( 'left' )`), not about the keys.
@@ -29,7 +38,10 @@ let LISTENING = false;
  *   Keys pressed while the loop is paused don't count as pressed when it resumes.
  * - Keys typed in a form field (an `<input>`, `<textarea>`, `<select>` or an editable element) are ignored. So are the
  *   keys that go to a `<dialog>`, and all of them while a modal one is open, so Enter and Space click its buttons and
- *   Escape closes it (like with the utilities' `Dialog`, which moves the focus to its buttons).
+ *   Escape closes it (like with the utilities' `Dialog`, which moves the focus to its buttons). Enter and Space also
+ *   click a button (or link) that the player went to with the keyboard, but not one that was clicked: it keeps the
+ *   focus, and the game still gets them. Take the focus away from a button that starts the game (hide the menu, or
+ *   call its `blur()`), or they keep clicking it.
  * - The bound keys don't do their default browser action (the arrows and space scroll the page), see `preventDefault`.
  *   With `Ctrl`, `Cmd` or `Alt` held they do, so the browser's shortcuts keep working (`Cmd + R` reloads the page).
  *
@@ -189,6 +201,40 @@ function listen() {
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", clearKeys);
+
+    // in the capture phase, so it's known before the page's listeners can stop the event
+    window.addEventListener("keydown", onAnyKeyDown, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("focusin", onFocusIn);
+    window.addEventListener("focus", onWindowFocus);
+}
+
+function onAnyKeyDown(event: KeyboardEvent) {
+    // not a shortcut (like `Cmd + Tab` to another window)
+    if (!event.metaKey && !event.altKey && !event.ctrlKey) {
+        KEYBOARD_INPUT = true;
+    }
+}
+
+function onPointerDown() {
+    KEYBOARD_INPUT = false;
+    // a button that was reached with the keyboard and then clicked keeps the focus, but it was clicked
+    KEYBOARD_FOCUSED = null;
+}
+
+function onFocusIn(event: FocusEvent) {
+    // the element that had the focus before the window lost it gets it back, the same way it got it
+    if (!REFOCUSING) {
+        KEYBOARD_FOCUSED = KEYBOARD_INPUT ? event.target : null;
+    }
+}
+
+function onWindowFocus() {
+    // the window's `focus` comes right before its element's `focusin`, in the same task
+    REFOCUSING = true;
+    setTimeout(() => {
+        REFOCUSING = false;
+    });
 }
 
 function onKeyDown(event: KeyboardEvent) {
@@ -250,7 +296,7 @@ function preventDefault(event: KeyboardEvent) {
 /**
  * If the key is for the game. It isn't when it goes to a form field (what's typed there isn't for the game) or to a
  * dialog (Enter and Space click its buttons, Escape closes it), or while a modal dialog is open (the page behind it
- * is inert, wherever the focus is).
+ * is inert, wherever the focus is). Nor is Enter or Space on a button that the player went to with the keyboard.
  */
 function isForTheGame(event: KeyboardEvent) {
     const target = event.target;
@@ -261,7 +307,10 @@ function isForTheGame(event: KeyboardEvent) {
             target instanceof HTMLTextAreaElement ||
             target instanceof HTMLSelectElement ||
             target.isContentEditable ||
-            target.closest("dialog") !== null)
+            target.closest("dialog") !== null ||
+            (target === KEYBOARD_FOCUSED &&
+                (event.key === "Enter" || event.key === " ") &&
+                target.matches(CLICKABLE)))
     ) {
         return false;
     }
