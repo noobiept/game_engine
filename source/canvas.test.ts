@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import * as Utilities from "@drk4/utilities";
 import { Canvas } from "./canvas";
 import { Container } from "./container";
 import { Rectangle } from "./rectangle";
@@ -173,5 +174,20 @@ describe("Canvas", function () {
         canvas.updateDimensions(50, 60);
         expect([canvas.width, canvas.height]).toEqual([50, 60]);
         expect(canvas.getHtmlCanvasElement().height).toBe(60);
+    });
+
+    test("getRandomPosition() with a seeded generator gives the same positions from the same seed", function () {
+        const mathRandom = vi.spyOn(Math, "random");
+        const first = Utilities.seededRandom(42);
+        const second = Utilities.seededRandom(42);
+
+        for (let a = 0; a < 20; a++) {
+            const position = canvas.getRandomPosition(first);
+
+            expect(canvas.isInCanvas(position.x, position.y)).toBe(true);
+            expect(canvas.getRandomPosition(second)).toEqual(position);
+        }
+
+        expect(mathRandom).not.toHaveBeenCalled();
     });
 });

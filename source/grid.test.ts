@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import * as Utilities from "@drk4/utilities";
 import { Grid } from "./grid";
 
 describe("Grid", function () {
@@ -318,6 +319,38 @@ describe("Grid", function () {
         grid.add("11", 1, 1);
 
         expect(grid.getRandomEmptyPosition()).toEqual(null);
+    });
+
+    test("getRandomPosition() and getRandomEmptyPosition() with a seeded generator give the same positions from the same seed", function () {
+        const grid = new Grid({
+            columns: 8,
+            lines: 4,
+        });
+        grid.add("00", 0, 0);
+        grid.add("31", 3, 1);
+
+        const mathRandom = vi.spyOn(Math, "random");
+        const first = Utilities.seededRandom(7);
+        const second = Utilities.seededRandom(7);
+
+        for (let a = 0; a < 20; a++) {
+            const position = grid.getRandomPosition(first);
+
+            expect(grid.isInGrid(position.column, position.line)).toBe(true);
+            expect(grid.getRandomPosition(second)).toEqual(position);
+
+            const empty = grid.getRandomEmptyPosition(first);
+
+            if (empty === null) {
+                throw new Error("Expected an empty position.");
+            }
+
+            expect(grid.isEmpty(empty.column, empty.line)).toBe(true);
+            expect(grid.getRandomEmptyPosition(second)).toEqual(empty);
+        }
+
+        expect(mathRandom).not.toHaveBeenCalled();
+        mathRandom.mockRestore();
     });
 
     test("getEmptyPositions()", function () {

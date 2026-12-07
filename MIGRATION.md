@@ -230,5 +230,6 @@ The steps above are for a game on v3 (or v2). A game already on v4 can skip them
 - **v4.5**:
     - `Game.Tween.Ease` has the usual ease functions (`quadOut`, `cubicInOut`, `backOut`, `elasticOut`, `bounceOut`, and so on), which replace a game's own. `quadraticIn` is `quadIn` now (the old name is deprecated).
     - `CollisionDetection.circleBox()` replaces a game's own check between a circle and a box.
+    - `getRandomPosition()` and `getRandomEmptyPosition()` take a generator from the utilities' `seededRandom()`, which replaces a game's own seeded picking of positions.
     - The engine is on `@drk4/utilities` v9. A game that imports the utilities as well can update them with section 8.
     - `Game.Keyboard` leaves the keys that go to a dialog to it, and all of them while a modal one is open. A game that stops reading its controls while it shows a modal dialog doesn't need to anymore.

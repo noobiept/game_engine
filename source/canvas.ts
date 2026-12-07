@@ -296,12 +296,16 @@ export class Canvas {
     /**
      * Get a random x/y position that is within the canvas.
      *
+     * @param random A generator from the utilities' `seededRandom()`, for the same positions from the same seed (a
+     * level made from a seed, or a replay). `Math.random()` by default.
      * @return The random x/y position.
      */
-    getRandomPosition() {
+    getRandomPosition(random?: Utilities.SeededRandom) {
+        const randomInt = random?.int ?? Utilities.getRandomInt;
+
         return {
-            x: Utilities.getRandomInt(0, this._width),
-            y: Utilities.getRandomInt(0, this._height),
+            x: randomInt(0, this._width),
+            y: randomInt(0, this._height),
         };
     }
 

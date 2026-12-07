@@ -213,25 +213,31 @@ export class Grid {
     }
 
     /**
+     * @param random A generator from the utilities' `seededRandom()`, for the same positions from the same seed (a
+     * level made from a seed, or a replay). `Math.random()` by default.
      * @return A random column/line position that is within the grid's dimensions.
      */
-    getRandomPosition() {
+    getRandomPosition(random?: Utilities.SeededRandom) {
+        const randomInt = random?.int ?? Utilities.getRandomInt;
+
         return {
-            column: Utilities.getRandomInt(0, this.columns - 1),
-            line: Utilities.getRandomInt(0, this.lines - 1),
+            column: randomInt(0, this.columns - 1),
+            line: randomInt(0, this.lines - 1),
         };
     }
 
     /**
+     * @param random A generator from the utilities' `seededRandom()`, for the same positions from the same seed (a
+     * level made from a seed, or a replay). `Math.random()` by default.
      * @return A random empty column/line position, or `null` if there aren't any empty positions.
      */
-    getRandomEmptyPosition() {
+    getRandomEmptyPosition(random?: Utilities.SeededRandom) {
         const empty = this.getEmptyPositions();
 
         if (empty.length > 0) {
-            const index = Utilities.getRandomInt(0, empty.length - 1);
+            const randomInt = random?.int ?? Utilities.getRandomInt;
 
-            return empty[index];
+            return empty[randomInt(0, empty.length - 1)];
         }
 
         return null;

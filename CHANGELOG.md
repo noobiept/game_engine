@@ -24,6 +24,10 @@ entries of 3.0.0 first.
   `getBoundingBox()` gives it), from `@drk4/utilities` v9. `boxBox()`,
   `circleCircle()`, `circlePoint()` and `pointBox()` are the utilities'
   functions now as well (they were copies of them).
+- `Canvas.getRandomPosition()`, `Grid.getRandomPosition()` and
+  `Grid.getRandomEmptyPosition()` take a generator from the utilities'
+  `seededRandom()`, for the same positions from the same seed (a level made
+  from a seed, or a replay).
 
 ### Changed
 
