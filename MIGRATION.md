@@ -29,10 +29,10 @@ TypeScript's [`noImplicitOverride`](https://www.typescriptlang.org/tsconfig/#noI
 
 ## 2. Install
 
-`Game.Utilities` is gone, so `@drk4/utilities` becomes a direct dependency, and the engine requires v8 of it. Update both together, to the latest 4.x (this guide uses what was added up to v4.4, like `Cooldown`, the game loop events, `Game.Timeout`, `Game.Stopwatch` and `override: "properties"`):
+`Game.Utilities` is gone, so `@drk4/utilities` becomes a direct dependency, and the engine requires v9 of it. Update both together, to the latest 4.x (this guide uses what was added up to v4.4, like `Cooldown`, the game loop events, `Game.Timeout`, `Game.Stopwatch` and `override: "properties"`):
 
 ```sh
-pnpm add @drk4/game-engine@^4.4.0 @drk4/utilities@^8.0.0
+pnpm add @drk4/game-engine@^4.4.0 @drk4/utilities@^9.0.0
 ```
 
 Then check the version that was installed (`pnpm list @drk4/game-engine`). With pnpm's `minimumReleaseAge` setting, releases newer than that age aren't installed right away:
@@ -181,9 +181,9 @@ Most games don't need to do anything for these, but check the ones a game uses:
 - `HighScore.add()` throws before `init()` is called, and ignores values that aren't finite numbers.
 - `Grid`, `SpatialPartition` and `PathFinding.breadthFirstSearch()` throw a `RangeError` for invalid arguments (a destination outside the map, for example). `breadthFirstSearch()` returns all `null` for a blocked destination.
 
-## 8. `@drk4/utilities` v8
+## 8. `@drk4/utilities` v9
 
-The utilities have breaking changes of their own (see [its changelog](https://github.com/noobiept/utilities/blob/master/CHANGELOG.md)). The ones games are most likely to notice:
+The utilities have breaking changes of their own (see [its changelog](https://github.com/noobiept/utilities/blob/master/CHANGELOG.md)). The ones games are most likely to notice, from v8:
 
 - The utilities' own `Preload` (not `Game.Preload`) dispatches `error` for HTTP error statuses and for files that can't be parsed or decoded. A game that uses it and only listens to `complete` should check its `failed_ids` (with an underscore, unlike `Game.Preload`'s `failedIds`) before starting, or a missing file only shows up later as a crash when it's used.
 - `Timer` counts real elapsed time. Its `onTick` is still called once per interval callback, but the browser slows those down in a background tab, and then the time jumps several seconds at once. Read `getTimeMilliseconds()` instead of counting `onTick` calls. A `Timer` also keeps running while the game loop is paused (a hidden page). Stopping it on the loop's `pause` event loses up to an interval each time, and a timer started while the loop is paused gets no `pause` event. Before v8, a `Timer` added its interval on each callback, which browsers run about once a second in a background tab, so a timer with an interval under a second nearly stopped while the page was hidden. Either way, what a hidden page does to a time is a decision to make (see "A measured time" in section 6).
@@ -191,6 +191,15 @@ The utilities have breaking changes of their own (see [its changelog](https://gi
 - A modal `Dialog` takes the focus when it opens, and makes the page behind it inert. A game that styles the dialog itself (instead of importing the utilities' `dialog.css`) should add `.dialog:focus { outline: none; }`, or the browser draws its focus ring around the whole dialog when it's opened from a key press.
 - `getObject()` returns `null` for invalid JSON instead of throwing (with v7, corrupted saved data could stop a game from starting).
 - `EventDispatcher` calls the listeners in the order they were added.
+
+And from v9:
+
+- `Dialog` is a `<dialog>` element, whose `::backdrop` covers the page behind a modal one: the `.dialogOverlay` element is gone, so a game's own style for it goes on `.dialog::backdrop`. The focus goes to its first button, so the 'enter' key presses it (it no longer closes a dialog by itself), and only a dialog without buttons takes the focus itself (the `.dialog:focus` above). The title is an `h2` (the utilities' `dialog.css` keeps its size). `Dialog.alert()` and `Dialog.confirm()` replace a dialog built to tell or ask one thing, and resolve once it's closed.
+- `saveObject()` returns `false` when it can't save (the storage is full, or the browser blocks it) instead of throwing, so a `try`/`catch` around it no longer sees the failure: check what it returns. `getObject()` takes a fallback, for when nothing is saved (`getObject("options", { sound: true })`).
+- `deepClone()` uses `structuredClone()`: a `Date`, `Map` or `Set` is copied as it is (json turned them into a string or an empty object), and it throws for a function or a DOM element (json left them out).
+- `createEnum()` was removed. Use an `as const` object, or a TypeScript `enum` where the name is looked up from the value (`Value[value]`, like the `minesweeper` example does).
+- The utilities' own `EventDispatcher` (not the engine's) returns a function that removes the listener from `addEventListener()`, and a listener that throws no longer stops the others (its error is reported instead).
+- `round()` rounds a negative half away from zero, like a positive one (`round(-2.5, 0)` is `-3`).
 
 ## 9. Testing the update
 
@@ -218,3 +227,5 @@ The steps above are for a game on v3 (or v2). A game already on v4 can skip them
     - With a fixed timestep, the timers of a whole number of steps fire on that step. Tests that allowed for an extra step can be exact.
     - When two tweens set the same property, the newest one's value is drawn, and `override: "properties"` stops the previous move only. Keeping each tween to `remove()` it before the next one isn't needed anymore (and `Tween.start()` returns the tween, for when it's kept).
     - `Keyboard.getPresses()` gives the presses in order, for a game where every press is an action.
+- **v4.5**:
+    - The engine is on `@drk4/utilities` v9. A game that imports the utilities as well can update them with section 8.

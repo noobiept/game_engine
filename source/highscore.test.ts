@@ -146,4 +146,50 @@ describe("HighScore", function () {
         expect(HighScore.get("easy")).toEqual([1]);
         expect(warn).toHaveBeenCalled();
     });
+
+    test("a storage that can't be read starts with no scores", async function () {
+        localStorage.setItem(STORAGE, JSON.stringify({ easy: [1, 2] }));
+        const HighScore = await loadHighScore();
+
+        vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+            throw new DOMException("blocked", "SecurityError");
+        });
+
+        expect(() => HighScore.init(3, STORAGE, true)).not.toThrow();
+        expect(HighScore.get("easy")).toBe(undefined);
+
+        HighScore.add("easy", 3);
+        expect(HighScore.get("easy")).toEqual([3]);
+    });
+
+    test("clear() removes the scores and the saved data", async function () {
+        const HighScore = await loadHighScore();
+        HighScore.init(3, STORAGE, true);
+        HighScore.add("easy", 1);
+
+        HighScore.clear();
+
+        expect(HighScore.get("easy")).toBe(undefined);
+        expect(localStorage.getItem(STORAGE)).toBe(null);
+
+        // and it isn't loaded again
+        const reloaded = await loadHighScore();
+        reloaded.init(3, STORAGE, true);
+        expect(reloaded.get("easy")).toBe(undefined);
+    });
+
+    test("clear() doesn't throw where the storage is blocked", async function () {
+        const HighScore = await loadHighScore();
+        HighScore.init(3, STORAGE, true);
+        HighScore.add("easy", 1);
+
+        vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+            throw new DOMException("blocked", "SecurityError");
+        });
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        expect(() => HighScore.clear()).not.toThrow();
+        expect(HighScore.get("easy")).toBe(undefined);
+        expect(warn).toHaveBeenCalled();
+    });
 });

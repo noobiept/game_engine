@@ -122,8 +122,14 @@ export function get(key: string): number[] | undefined {
 export function clear() {
     SCORES = Object.create(null);
 
-    if (STORAGE_NAME !== null) {
-        localStorage.removeItem(STORAGE_NAME);
+    // `undefined` has no json, so this removes the saved scores (without throwing where the storage can't be used)
+    if (
+        STORAGE_NAME !== null &&
+        !Utilities.saveObject(STORAGE_NAME, undefined)
+    ) {
+        console.warn(
+            "Couldn't clear the saved high scores (the browser blocks the storage).",
+        );
     }
 }
 
@@ -149,32 +155,23 @@ function save() {
         return;
     }
 
-    try {
-        Utilities.saveObject(STORAGE_NAME, SCORES);
-    } catch (error) {
-        console.warn("Couldn't save the high scores.", error);
+    if (!Utilities.saveObject(STORAGE_NAME, SCORES)) {
+        console.warn(
+            "Couldn't save the high scores (the storage is full, or the browser blocks it).",
+        );
     }
 }
 
 /**
  * Load the scores from the `localStorage`. Its already done when you call `Game.HighScore.init()`.
+ * With nothing saved, or a storage that can't be used, it starts with no scores.
  */
 function load() {
     if (STORAGE_NAME === null) {
         return;
     }
 
-    let saved: unknown;
-
-    try {
-        saved = Utilities.getObject(STORAGE_NAME);
-    } catch (error) {
-        // the storage isn't available
-        console.warn("Couldn't load the high scores.", error);
-        saved = null;
-    }
-
-    SCORES = validate(saved);
+    SCORES = validate(Utilities.getObject<unknown>(STORAGE_NAME));
 }
 
 /**

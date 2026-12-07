@@ -192,8 +192,8 @@ importers:
   .:
     dependencies:
       '@drk4/utilities':
-        specifier: ^8.0.0
-        version: 8.0.0
+        specifier: ^9.0.0
+        version: 9.0.0
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1
@@ -264,8 +264,8 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
-  '@drk4/utilities@8.0.0':
-    resolution: {integrity: sha512-xbbhKZ+l8Qo/tUwF4QQP2X/KSjT3Yy6q+YOv6CdZNjFwXPaHHqde9ILCNVwE75Hih3dViljTzD7LmlnbJ7gklw==}
+  '@drk4/utilities@9.0.0':
+    resolution: {integrity: sha512-N8fY46/WSp15+TJQUA0ex25G7SxSuF2jt0psYGx55WLmTy7RXL30VTJC3csG154Bksv2Tze54kqQcTXH54dvDw==}
 
   '@emnapi/core@2.0.0-beta.2':
     resolution: {integrity: sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A==}
@@ -1334,7 +1334,7 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@drk4/utilities@8.0.0': {}
+  '@drk4/utilities@9.0.0': {}
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:

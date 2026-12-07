@@ -9,6 +9,24 @@ Releases before `3.0.0` are not tracked here. To update a game from v3 to v4,
 see the [migration guide](MIGRATION.md). From v2, go through the **Breaking**
 entries of 3.0.0 first.
 
+## [Unreleased]
+
+### Changed
+
+- `@drk4/utilities` is updated to v9 (see its
+  [changelog](https://github.com/noobiept/utilities/blob/master/CHANGELOG.md)).
+  The engine has its own copy of what it uses, so a game that imports the
+  utilities as well can update them separately (section 8 of the
+  [migration guide](MIGRATION.md) has the changes games are most likely to
+  notice).
+- `HighScore.init()` no longer warns when the storage can't be read (it starts
+  with no scores, as before). Adding a score that can't be saved still warns.
+
+### Fixed
+
+- `HighScore.clear()` threw where the browser blocks the storage. It warns
+  instead now (and still clears the scores), like adding a score does.
+
 ## [4.4.0] - 2026-11-21
 
 Improvements from updating two more games (`cross_roads` on v4.3, and
@@ -481,6 +499,7 @@ pass of breaking API-consistency cleanups.
 - A suspended `AudioContext` is now resumed automatically when a sound starts,
   so audio becomes audible after the first user interaction.
 
+[Unreleased]: https://github.com/noobiept/game_engine/compare/v4.4.0...HEAD
 [4.4.0]: https://github.com/noobiept/game_engine/releases/tag/v4.4.0
 [4.3.0]: https://github.com/noobiept/game_engine/releases/tag/v4.3.0
 [4.2.0]: https://github.com/noobiept/game_engine/releases/tag/v4.2.0

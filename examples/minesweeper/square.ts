@@ -1,24 +1,23 @@
-import * as Utilities from "@drk4/utilities";
 import { Game } from "../shared";
+
+// a mine, or the number of mines around the square (`Value[value]` is the id of its image)
+enum Value {
+    mine = -1,
+    blank,
+    one,
+    two,
+    three,
+    four,
+    five,
+    six,
+    seven,
+    eight,
+}
 
 export class Square extends Game.Container {
     static SIZE = 30;
 
-    static VALUE = Utilities.createEnum(
-        [
-            "mine",
-            "blank",
-            "one",
-            "two",
-            "three",
-            "four",
-            "five",
-            "six",
-            "seven",
-            "eight",
-        ],
-        -1,
-    );
+    static VALUE = Value;
 
     static STATE = {
         hidden: 0,
@@ -34,7 +33,7 @@ export class Square extends Game.Container {
     constructor(args: Game.ContainerArgs = {}) {
         super(args);
 
-        this.value = Square.VALUE.blank as number;
+        this.value = Square.VALUE.blank;
         this.state = Square.STATE.hidden;
 
         const hidden = Game.Preload.get("hidden");
@@ -59,9 +58,7 @@ export class Square extends Game.Container {
             this.background.image = Game.Preload.get("hidden");
             this.front.visible = false;
         } else if (state === Square.STATE.revealed) {
-            this.background.image = Game.Preload.get(
-                Square.VALUE[this.value] as string,
-            );
+            this.background.image = Game.Preload.get(Square.VALUE[this.value]);
             this.front.visible = false;
         } else if (state === Square.STATE.question_mark) {
             this.background.image = Game.Preload.get("hidden");
