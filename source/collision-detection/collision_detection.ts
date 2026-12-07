@@ -240,94 +240,16 @@ function projectionOverlaps(
 }
 
 // ------ The functions below assume the axis are aligned (no rotations) ------ //
+// They're the utilities' functions (`boxBoxCollision()`, and so on) with the engine's names. A box is given by its
+// top-left corner and its size, like `getBoundingBox()` gives it:
+//
+//     const box = wall.getBoundingBox();
+//     Game.CollisionDetection.circleBox( ball.x, ball.y, ball.radius, box.x, box.y, box.width, box.height );
 
-/**
- * Detects collision between 2 boxes.
- */
-export function boxBox(
-    oneX: number,
-    oneY: number,
-    oneWidth: number,
-    oneHeight: number,
-    twoX: number,
-    twoY: number,
-    twoWidth: number,
-    twoHeight: number,
-) {
-    return !(
-        oneY + oneHeight < twoY ||
-        oneY > twoY + twoHeight ||
-        oneX > twoX + twoWidth ||
-        oneX + oneWidth < twoX
-    );
-}
-
-/**
- * Detects collision between two circles.
- */
-export function circleCircle(
-    x1: number,
-    y1: number,
-    radius1: number,
-    x2: number,
-    y2: number,
-    radius2: number,
-) {
-    const distX = x1 - x2;
-    const distY = y1 - y2;
-
-    if (
-        Math.pow(distX, 2) + Math.pow(distY, 2) <=
-        Math.pow(radius1 + radius2, 2)
-    ) {
-        return true;
-    }
-
-    return false;
-}
-
-/**
- * Detects collision between a circle and a point.
- */
-export function circlePoint(
-    circleX: number,
-    circleY: number,
-    circleRadius: number,
-    pointX: number,
-    pointY: number,
-) {
-    const distanceX = circleX - pointX;
-    const distanceY = circleY - pointY;
-
-    // pythagoras
-    const squareDistance = distanceX * distanceX + distanceY * distanceY;
-
-    if (squareDistance <= circleRadius * circleRadius) {
-        return true;
-    }
-
-    return false;
-}
-
-/**
- * Detects collision between a point and a box.
- */
-export function pointBox(
-    pointX: number,
-    pointY: number,
-    boxX: number,
-    boxY: number,
-    boxWidth: number,
-    boxHeight: number,
-) {
-    if (
-        pointX < boxX ||
-        pointX > boxX + boxWidth ||
-        pointY < boxY ||
-        pointY > boxY + boxHeight
-    ) {
-        return false;
-    }
-
-    return true;
-}
+export {
+    boxBoxCollision as boxBox,
+    circleBoxCollision as circleBox,
+    circleCircleCollision as circleCircle,
+    circlePointCollision as circlePoint,
+    pointBoxCollision as pointBox,
+} from "@drk4/utilities";

@@ -237,4 +237,27 @@ describe("CollisionDetection", function () {
 
         expect(result).toEqual(expected);
     });
+
+    // circleBox //
+    test("circleBox()", function () {
+        // far away
+        expect(Game.CollisionDetection.circleBox(0, 0, 2, 3, 3, 2, 2)).toBe(
+            false,
+        );
+
+        // touching a side
+        expect(Game.CollisionDetection.circleBox(0, 0, 2, 2, -1, 4, 2)).toBe(
+            true,
+        );
+
+        // the center inside the box
+        expect(Game.CollisionDetection.circleBox(5, 5, 1, 0, 0, 10, 10)).toBe(
+            true,
+        );
+
+        // near a corner, inside the circle's bounding square but not the circle
+        expect(Game.CollisionDetection.circleBox(0, 0, 2, 1.5, 1.5, 2, 2)).toBe(
+            false,
+        );
+    });
 });

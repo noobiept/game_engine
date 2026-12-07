@@ -19,6 +19,11 @@ entries of 3.0.0 first.
   ones (`backOut` and `elasticOut` go past the end value on the way), each in
   an `In`, `Out` and `InOut` version. The `tween` example races some of them.
   `quadraticIn` is now `quadIn` (the old name still works, but is deprecated).
+- `CollisionDetection.circleBox()`, the collision between a circle and an
+  axis-aligned box (given by its top-left corner and size, like
+  `getBoundingBox()` gives it), from `@drk4/utilities` v9. `boxBox()`,
+  `circleCircle()`, `circlePoint()` and `pointBox()` are the utilities'
+  functions now as well (they were copies of them).
 
 ### Changed
 
