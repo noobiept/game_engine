@@ -142,6 +142,32 @@ describe("Value and Button", function () {
         expect(callback).toHaveBeenCalledTimes(1);
     });
 
+    test("Boolean shows its own texts, or the ones of all the buttons (to translate them)", function () {
+        const own = new BooleanButton({
+            value: true,
+            onText: "Yes",
+            offText: "No",
+        });
+
+        expect(own.element.textContent).toBe("Yes");
+        click(own.container);
+        expect(own.element.textContent).toBe("No");
+
+        const texts = BooleanButton.texts;
+
+        try {
+            BooleanButton.texts = { on: "Ligado", off: "Desligado" };
+
+            const translated = new BooleanButton({ value: false });
+
+            expect(translated.element.textContent).toBe("Desligado");
+            click(translated.container);
+            expect(translated.element.textContent).toBe("Ligado");
+        } finally {
+            BooleanButton.texts = texts;
+        }
+    });
+
     test("Boolean is a switch for screen readers, named after its pre text", function () {
         const button = new BooleanButton({ value: true, preText: "Sound" });
         const preText = button.container.querySelector(".Game-preText");
@@ -315,14 +341,39 @@ describe("Text", function () {
         text.setValue("Ana");
         expect(text.getValue()).toBe("Ana");
 
-        input.dispatchEvent(new KeyboardEvent("keyup", { key: "a" }));
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
         expect(callback).not.toHaveBeenCalled();
 
-        input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" }));
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
         expect(callback).toHaveBeenCalledWith(text);
 
         click(text.container.querySelector(".Game-Button") as HTMLElement);
         expect(callback).toHaveBeenCalledTimes(2);
+    });
+
+    test("the Enter that picks a word in an input method doesn't call the callback, nor its auto-repeat", function () {
+        const callback = vi.fn();
+        const text = new Text({ callback });
+        const input = text.container.querySelector("input") as HTMLInputElement;
+
+        // still composing (Chrome, Firefox), or the composition's key (Safari)
+        input.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", isComposing: true }),
+        );
+        input.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", keyCode: 229 }),
+        );
+        input.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", repeat: true }),
+        );
+        expect(callback).not.toHaveBeenCalled();
+
+        // the key up of a composition's Enter isn't composing anymore
+        input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter" }));
+        expect(callback).not.toHaveBeenCalled();
+
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+        expect(callback).toHaveBeenCalledTimes(1);
     });
 
     test("the input is named after the pre text, and it's disabled while inactive (and its button too)", function () {

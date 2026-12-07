@@ -415,13 +415,27 @@ export class Button extends Value {
 
 export interface BooleanArgs extends ButtonArgs {
     value: boolean;
+    onText?: string; // the text when the value is `true` (default `Boolean.texts.on`, 'On')
+    offText?: string; // the text when the value is `false` (default `Boolean.texts.off`, 'Off')
 }
 
 /**
- * A boolean html button (possible values are 'On' or 'Off'). It's a switch for screen readers (`role="switch"`), named
- * after its `preText`.
+ * A boolean html button (possible values are 'On' or 'Off', or the game's `onText` and `offText`). It's a switch for
+ * screen readers (`role="switch"`), named after its `preText`.
+ *
+ * To translate 'On' and 'Off' for all the buttons, change `Boolean.texts` before creating them:
+ *
+ *     Game.Html.Boolean.texts = { on: 'Ligado', off: 'Desligado' };
  */
 export class Boolean extends Button {
+    /**
+     * The texts of the values, when a button doesn't have its own `onText` and `offText`.
+     */
+    static texts = { on: "On", off: "Off" };
+
+    protected on_text?: string;
+    protected off_text?: string;
+
     constructor(args: BooleanArgs) {
         super({
             ...args,
@@ -437,6 +451,9 @@ export class Boolean extends Button {
         });
 
         // .container only available after super()
+        this.on_text = args.onText;
+        this.off_text = args.offText;
+        this._showValue(); // with its own texts (`Value`'s constructor showed the value before they were set)
         this.element.setAttribute("role", "switch");
         this._labelWithPreText(this.element);
         this.container.classList.add("Game-Boolean");
@@ -444,17 +461,25 @@ export class Boolean extends Button {
     }
 
     /**
-     * @param value New value of the button. When the value is `true`, the display text is 'On`, and when the value is `false`, the display text will be `Off`.
+     * @param value New value of the button. When the value is `true`, the display text is 'On' (or the `onText`), and
+     * when the value is `false`, the display text will be 'Off' (or the `offText`).
      */
     override setValue(value: boolean) {
         if (value === this.value) {
             return;
         }
 
-        this.element.textContent = value === true ? "On" : "Off";
-        this.element.setAttribute("aria-checked", String(value === true));
-
         this.value = value;
+        this._showValue();
+    }
+
+    protected _showValue() {
+        const isOn = this.value === true;
+
+        this.element.textContent = isOn
+            ? (this.on_text ?? Boolean.texts.on)
+            : (this.off_text ?? Boolean.texts.off);
+        this.element.setAttribute("aria-checked", String(isOn));
     }
 
     /**
@@ -845,7 +870,14 @@ export class Text extends HtmlElement {
         // setup the callback function
         if (typeof args.callback !== "undefined") {
             this.key_ref = (event: KeyboardEvent) => {
-                if (event.key === "Enter") {
+                // not the Enter that picks a word in an input method (for Chinese or Japanese, for example), which is
+                // still composing on its `keydown` (or has the `keyCode` 229, in Safari), nor its auto-repeat
+                if (
+                    event.key === "Enter" &&
+                    !event.isComposing &&
+                    event.keyCode !== 229 &&
+                    !event.repeat
+                ) {
                     args.callback?.(this);
                 }
             };
@@ -886,7 +918,7 @@ export class Text extends HtmlElement {
 
     override addEvents() {
         if (this.key_ref && this.input) {
-            this.input.addEventListener("keyup", this.key_ref);
+            this.input.addEventListener("keydown", this.key_ref);
         }
 
         if (this.button) {
@@ -896,7 +928,7 @@ export class Text extends HtmlElement {
 
     override removeEvents() {
         if (this.key_ref && this.input) {
-            this.input.removeEventListener("keyup", this.key_ref);
+            this.input.removeEventListener("keydown", this.key_ref);
         }
 
         if (this.button) {

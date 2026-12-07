@@ -28,6 +28,9 @@ entries of 3.0.0 first.
   `Grid.getRandomEmptyPosition()` take a generator from the utilities'
   `seededRandom()`, for the same positions from the same seed (a level made
   from a seed, or a replay).
+- `Html.Boolean` takes its own texts (`onText` and `offText`, instead of 'On'
+  and 'Off'), and `Html.Boolean.texts` changes them for all the buttons, to
+  translate them.
 
 ### Changed
 
@@ -71,6 +74,14 @@ entries of 3.0.0 first.
   the keyboard. They click it now, but not a button that was clicked: it keeps
   the focus, and the game still gets them (also when the window gets the focus
   back).
+- `Html.Text` called its callback on the Enter that picks a word in an input
+  method (for Chinese or Japanese, for example), before the player was done
+  typing. It's called when Enter is pressed now (it was when released), but not
+  while composing a word, nor on the auto-repeat of a held Enter.
+- In a right-to-left language (a page with `dir="rtl"`, in Arabic or Hebrew),
+  the space after a `preText` was on the wrong side, and the buttons of a
+  `Message` weren't at the end of their line. The engine's CSS uses the start
+  and end sides now, instead of left and right.
 
 ## [4.4.0] - 2026-11-21
 

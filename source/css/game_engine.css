@@ -23,7 +23,7 @@ body {
 
 .Game-preText {
     color: white;
-    margin-right: 5px;
+    margin-inline-end: 5px; /* after the text, also in a right-to-left language */
 }
 
 /* ---- Menu ---- */
@@ -100,7 +100,7 @@ body {
 
 .Game-Message-Buttons {
     margin-top: 10px;
-    text-align: right;
+    text-align: end;
 }
 
 .Game-Message-Buttons > * {
@@ -124,5 +124,5 @@ body {
 }
 
 .Game-Message-container .Game-Text {
-    text-align: right;
+    text-align: end;
 }
