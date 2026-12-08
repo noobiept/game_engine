@@ -524,7 +524,8 @@ export namespace Preload {
 
     /**
      * Get a loaded json file (parsed, saved in the global `DATA` object), or `undefined` when there isn't a file with
-     * that id. The data isn't checked against `T`.
+     * that id. It doesn't check that the file is json (`DATA` doesn't keep the types, the object's `getJson()` does),
+     * nor the data against `T`.
      */
     export function getJson<T = unknown>(id: string): T | undefined {
         return DATA[id] as T | undefined;
@@ -555,7 +556,7 @@ export namespace Preload {
 
     /**
      * Get a loaded json file (parsed, saved in the global `DATA` object). Throws an error naming the id when there
-     * isn't one. The data isn't checked against `T`.
+     * isn't a file with that id. Like `getJson()`, it doesn't check that the file is json, nor the data against `T`.
      */
     export function requireJson<T = unknown>(id: string): T {
         return required(getJson<T>(id), id, "json file");

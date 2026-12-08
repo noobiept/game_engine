@@ -50,12 +50,14 @@ entries of 3.0.0 first.
 - `Game.Preload` loads the files with the utilities' `Preload` (it was a copy of
   an older one), and keeps its API. What a game can notice:
     - `loadManifest()` settles once its own files are done, with only them
-      (it waited for every file that was loading, and had all of them). The
-      `complete` event still has every file, and it comes after an empty
-      manifest as well.
+      (it waited for every file that was loading, and had all of them), so
+      awaiting the last call no longer waits for the files of the others:
+      await each one whose files the game needs. The `complete` event still
+      has every file, and it comes after an empty manifest as well.
     - The getters of the object return its files with `saveGlobal` as well
-      (they returned `undefined`), and `getJson()` returns `undefined` for a
-      file that isn't json, like the other typed getters do for theirs.
+      (they returned `undefined`), and its `getJson()` returns `undefined` for
+      a file that isn't json, like the other typed getters do for theirs
+      (`Game.Preload.getJson()` still returns any file saved with that id).
     - A json file with just `null` in it loads (it failed, since the browser
       gives `null` for invalid json as well).
     - A path that isn't a valid url throws before any file is loaded, like a
