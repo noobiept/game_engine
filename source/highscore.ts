@@ -122,11 +122,8 @@ export function get(key: string): number[] | undefined {
 export function clear() {
     SCORES = Object.create(null);
 
-    // `undefined` has no json, so this removes the saved scores (without throwing where the storage can't be used)
-    if (
-        STORAGE_NAME !== null &&
-        !Utilities.saveObject(STORAGE_NAME, undefined)
-    ) {
+    // the saved scores (it returns `false` instead of throwing where the storage can't be used)
+    if (STORAGE_NAME !== null && !Utilities.removeObject(STORAGE_NAME)) {
         console.warn(
             "Couldn't clear the saved high scores (the browser blocks the storage).",
         );
