@@ -8,10 +8,11 @@
 
 > **getJson**\<`T`\>(`id`): `T` \| `undefined`
 
-Defined in: [source/preload.ts:651](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L651)
+Defined in: [source/preload.ts:530](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L530)
 
 Get a loaded json file (parsed, saved in the global `DATA` object), or `undefined` when there isn't a file with
-that id. The data isn't checked against `T`.
+that id. It doesn't check that the file is json (`DATA` doesn't keep the types, the object's `getJson()` does),
+nor the data against `T`.
 
 ## Type Parameters
 

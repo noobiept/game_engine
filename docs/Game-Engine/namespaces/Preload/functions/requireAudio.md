@@ -8,7 +8,7 @@
 
 > **requireAudio**(`id`): `AudioBuffer`
 
-Defined in: [source/preload.ts:667](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L667)
+Defined in: [source/preload.ts:546](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L546)
 
 Get a loaded audio file (decoded, saved in the global `DATA` object). Throws an error naming the id when there
 isn't one.

@@ -4,8 +4,15 @@
 
 [Game Engine](../../../../README.md) / [Preload](../README.md) / RESPONSE\_TYPE
 
-# Variable: RESPONSE\_TYPE
+# ~~Variable: RESPONSE\_TYPE~~
 
 > `const` **RESPONSE\_TYPE**: `Record`\<[`FileType`](../type-aliases/FileType.md), `XMLHttpRequestResponseType`\>
 
-Defined in: [source/preload.ts:603](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L603)
+Defined in: [source/preload.ts:481](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L481)
+
+The `XMLHttpRequest` response type of each file type.
+
+## Deprecated
+
+The engine doesn't use it anymore: the files are loaded by the utilities' `Preload` (it's removed in
+v5).

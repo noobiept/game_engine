@@ -6,7 +6,7 @@
 
 # Interface: TweenArgs
 
-Defined in: [source/tween.ts:11](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L11)
+Defined in: [source/tween.ts:12](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L12)
 
 ## Properties
 
@@ -14,4 +14,4 @@ Defined in: [source/tween.ts:11](https://github.com/noobiept/game_engine/blob/b8
 
 > `optional` **override?**: `boolean` \| `"properties"`
 
-Defined in: [source/tween.ts:15](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L15)
+Defined in: [source/tween.ts:16](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L16)

@@ -8,7 +8,7 @@
 
 > **getText**(`id`): `string` \| `undefined`
 
-Defined in: [source/preload.ts:643](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L643)
+Defined in: [source/preload.ts:521](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L521)
 
 Get a loaded text file (saved in the global `DATA` object), or `undefined` when there isn't one with that id.
 

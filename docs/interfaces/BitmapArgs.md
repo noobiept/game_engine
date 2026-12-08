@@ -6,7 +6,7 @@
 
 # Interface: BitmapArgs
 
-Defined in: [source/bitmap.ts:3](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/bitmap.ts#L3)
+Defined in: [source/bitmap.ts:3](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/bitmap.ts#L3)
 
 ## Extends
 
@@ -23,7 +23,7 @@ Defined in: [source/bitmap.ts:3](https://github.com/noobiept/game_engine/blob/b8
 
 > `readonly` `optional` **\_eventDispatcherArgsBrand?**: `undefined`
 
-Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/event_dispatcher.ts#L4)
+Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L4)
 
 #### Inherited from
 
@@ -35,7 +35,7 @@ Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_eng
 
 > `optional` **category?**: `number`
 
-Defined in: [source/element.ts:17](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/element.ts#L17)
+Defined in: [source/element.ts:18](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L18)
 
 #### Inherited from
 
@@ -47,7 +47,7 @@ Defined in: [source/element.ts:17](https://github.com/noobiept/game_engine/blob/
 
 > `optional` **collidesWith?**: `number`
 
-Defined in: [source/element.ts:21](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/element.ts#L21)
+Defined in: [source/element.ts:22](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L22)
 
 #### Inherited from
 
@@ -59,7 +59,7 @@ Defined in: [source/element.ts:21](https://github.com/noobiept/game_engine/blob/
 
 > **image**: `HTMLImageElement`
 
-Defined in: [source/bitmap.ts:4](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/bitmap.ts#L4)
+Defined in: [source/bitmap.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/bitmap.ts#L4)
 
 ---
 
@@ -67,7 +67,7 @@ Defined in: [source/bitmap.ts:4](https://github.com/noobiept/game_engine/blob/b8
 
 > `optional` **x?**: `number`
 
-Defined in: [source/element.ts:12](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/element.ts#L12)
+Defined in: [source/element.ts:13](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L13)
 
 #### Inherited from
 
@@ -79,7 +79,7 @@ Defined in: [source/element.ts:12](https://github.com/noobiept/game_engine/blob/
 
 > `optional` **y?**: `number`
 
-Defined in: [source/element.ts:13](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/element.ts#L13)
+Defined in: [source/element.ts:14](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L14)
 
 #### Inherited from
 

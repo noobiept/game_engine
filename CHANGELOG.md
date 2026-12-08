@@ -11,6 +11,16 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-08
+
+The engine is on `@drk4/utilities` v9, and uses what it brings: the usual ease
+functions for the tweens, `circleBox()`, positions from a seed, and the
+utilities' `Preload` (which loads more formats). And a start on accessibility
+and translation: `Game.Html`'s buttons work with the keyboard and screen
+readers, the canvas has a label, `Game.Keyboard` leaves the keys of a dialog or
+a focused button to it, and the texts and the layout can follow the player's
+language.
+
 ### Added
 
 - `Tween.Ease` has the usual ease functions, the `Easing` of `@drk4/utilities`
@@ -590,7 +600,8 @@ pass of breaking API-consistency cleanups.
 - A suspended `AudioContext` is now resumed automatically when a sound starts,
   so audio becomes audible after the first user interaction.
 
-[Unreleased]: https://github.com/noobiept/game_engine/compare/v4.4.0...HEAD
+[Unreleased]: https://github.com/noobiept/game_engine/compare/v4.5.0...HEAD
+[4.5.0]: https://github.com/noobiept/game_engine/releases/tag/v4.5.0
 [4.4.0]: https://github.com/noobiept/game_engine/releases/tag/v4.4.0
 [4.3.0]: https://github.com/noobiept/game_engine/releases/tag/v4.3.0
 [4.2.0]: https://github.com/noobiept/game_engine/releases/tag/v4.2.0

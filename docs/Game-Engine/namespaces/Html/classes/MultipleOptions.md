@@ -6,9 +6,10 @@
 
 # Class: MultipleOptions
 
-Defined in: [source/html.ts:470](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L470)
+Defined in: [source/html.ts:549](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L549)
 
-Multiple options button.
+Multiple options button. The options are `<button>` elements (the selected one is pressed, `aria-pressed`), in a
+group named after the `preText`.
 
 ## Extends
 
@@ -20,7 +21,7 @@ Multiple options button.
 
 > **new MultipleOptions**(`args`): `MultipleOptions`
 
-Defined in: [source/html.ts:475](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L475)
+Defined in: [source/html.ts:554](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L554)
 
 #### Parameters
 
@@ -42,7 +43,7 @@ Defined in: [source/html.ts:475](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_cleared**: `boolean`
 
-Defined in: [source/html.ts:41](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L41)
+Defined in: [source/html.ts:47](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L47)
 
 #### Inherited from
 
@@ -54,7 +55,7 @@ Defined in: [source/html.ts:41](https://github.com/noobiept/game_engine/blob/b8c
 
 > `protected` **\_is\_active**: `boolean`
 
-Defined in: [source/html.ts:39](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L39)
+Defined in: [source/html.ts:45](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L45)
 
 #### Inherited from
 
@@ -66,7 +67,7 @@ Defined in: [source/html.ts:39](https://github.com/noobiept/game_engine/blob/b8c
 
 > `protected` **\_pre\_text**: `HTMLElement` \| `null`
 
-Defined in: [source/html.ts:40](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L40)
+Defined in: [source/html.ts:46](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L46)
 
 #### Inherited from
 
@@ -78,7 +79,7 @@ Defined in: [source/html.ts:40](https://github.com/noobiept/game_engine/blob/b8c
 
 > `protected` **click\_ref**: ((`event`) => `any`) \| `null`
 
-Defined in: [source/html.ts:472](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L472)
+Defined in: [source/html.ts:551](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L551)
 
 ---
 
@@ -86,7 +87,7 @@ Defined in: [source/html.ts:472](https://github.com/noobiept/game_engine/blob/b8
 
 > **container**: `HTMLElement`
 
-Defined in: [source/html.ts:38](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L38)
+Defined in: [source/html.ts:44](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L44)
 
 #### Inherited from
 
@@ -96,25 +97,73 @@ Defined in: [source/html.ts:38](https://github.com/noobiept/game_engine/blob/b8c
 
 ### elements
 
-> `protected` **elements**: `HTMLElement`[]
+> `protected` **elements**: `HTMLButtonElement`[]
 
-Defined in: [source/html.ts:471](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L471)
+Defined in: [source/html.ts:550](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L550)
 
 ---
 
 ### selected
 
-> `protected` **selected**: `HTMLElement` \| `null`
+> `protected` **selected**: `HTMLButtonElement` \| `null`
 
-Defined in: [source/html.ts:473](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L473)
+Defined in: [source/html.ts:552](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L552)
 
 ## Methods
+
+### \_labelWithPreText()
+
+> `protected` **\_labelWithPreText**(`control`): `void`
+
+Defined in: [source/html.ts:139](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L139)
+
+Label a control with the pre text (when there's one), so screen readers name it after it.
+
+#### Parameters
+
+##### control
+
+`HTMLElement`
+
+#### Returns
+
+`void`
+
+#### Inherited from
+
+[`HtmlElement`](HtmlElement.md).[`_labelWithPreText`](HtmlElement.md#_labelwithpretext)
+
+---
+
+### \_setDisabled()
+
+> `protected` **\_setDisabled**(`disabled`): `void`
+
+Defined in: [source/html.ts:627](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L627)
+
+Disable (or enable) the element's controls, when it's set inactive (or active).
+
+#### Parameters
+
+##### disabled
+
+`boolean`
+
+#### Returns
+
+`void`
+
+#### Overrides
+
+[`HtmlElement`](HtmlElement.md).[`_setDisabled`](HtmlElement.md#_setdisabled)
+
+---
 
 ### addEvents()
 
 > **addEvents**(): `void`
 
-Defined in: [source/html.ts:545](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L545)
+Defined in: [source/html.ts:636](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L636)
 
 add the click event handler on the options.
 
@@ -132,7 +181,7 @@ add the click event handler on the options.
 
 > **clear**(): `void`
 
-Defined in: [source/html.ts:571](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L571)
+Defined in: [source/html.ts:662](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L662)
 
 Clear the object.
 
@@ -150,7 +199,7 @@ Clear the object.
 
 > **getValue**(): `string` \| `undefined`
 
-Defined in: [source/html.ts:538](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L538)
+Defined in: [source/html.ts:623](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L623)
 
 Get the string value of the currently selected option.
 
@@ -164,7 +213,7 @@ Get the string value of the currently selected option.
 
 > **isActive**(): `boolean`
 
-Defined in: [source/html.ts:116](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L116)
+Defined in: [source/html.ts:125](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L125)
 
 Check if the element is active or not currently.
 
@@ -182,7 +231,7 @@ Check if the element is active or not currently.
 
 > **isCleared**(): `boolean`
 
-Defined in: [source/html.ts:150](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L150)
+Defined in: [source/html.ts:175](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L175)
 
 Tells if the element was cleared (with `clear()`).
 
@@ -200,7 +249,7 @@ Tells if the element was cleared (with `clear()`).
 
 > **removeEvents**(): `void`
 
-Defined in: [source/html.ts:558](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L558)
+Defined in: [source/html.ts:649](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L649)
 
 Remove the click event handlers from the options elements.
 
@@ -218,7 +267,7 @@ Remove the click event handlers from the options elements.
 
 > **select**(`position`): `void`
 
-Defined in: [source/html.ts:520](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L520)
+Defined in: [source/html.ts:603](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L603)
 
 Select the active option by position.
 
@@ -240,9 +289,10 @@ The position to select.
 
 > **setActive**(`yesNo`): `void`
 
-Defined in: [source/html.ts:94](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L94)
+Defined in: [source/html.ts:102](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L102)
 
-When the element is inactive, its events are disabled, and a `.Game-inactive` css class is applied.
+When the element is inactive, its events are disabled, so are its controls (buttons and inputs), and a
+`.Game-inactive` css class is applied.
 
 #### Parameters
 

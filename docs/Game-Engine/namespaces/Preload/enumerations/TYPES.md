@@ -6,7 +6,7 @@
 
 # Enumeration: TYPES
 
-Defined in: [source/preload.ts:585](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L585)
+Defined in: [source/preload.ts:437](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L437)
 
 ## Enumeration Members
 
@@ -14,7 +14,7 @@ Defined in: [source/preload.ts:585](https://github.com/noobiept/game_engine/blob
 
 > **audio**: `3`
 
-Defined in: [source/preload.ts:589](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L589)
+Defined in: [source/preload.ts:441](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L441)
 
 ---
 
@@ -22,7 +22,7 @@ Defined in: [source/preload.ts:589](https://github.com/noobiept/game_engine/blob
 
 > **image**: `0`
 
-Defined in: [source/preload.ts:586](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L586)
+Defined in: [source/preload.ts:438](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L438)
 
 ---
 
@@ -30,7 +30,7 @@ Defined in: [source/preload.ts:586](https://github.com/noobiept/game_engine/blob
 
 > **json**: `1`
 
-Defined in: [source/preload.ts:587](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L587)
+Defined in: [source/preload.ts:439](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L439)
 
 ---
 
@@ -38,4 +38,4 @@ Defined in: [source/preload.ts:587](https://github.com/noobiept/game_engine/blob
 
 > **text**: `2`
 
-Defined in: [source/preload.ts:588](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L588)
+Defined in: [source/preload.ts:440](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L440)

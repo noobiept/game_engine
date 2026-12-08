@@ -8,7 +8,7 @@
 
 > **setFps**(`fps`): `void`
 
-Defined in: [source/game.ts:344](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/game.ts#L344)
+Defined in: [source/game.ts:346](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L346)
 
 Limit how many times per second the game is updated (the logic, and drawing the canvas).
 By default there's no limit: it's updated on every animation frame, which follows the display's refresh rate (60 times

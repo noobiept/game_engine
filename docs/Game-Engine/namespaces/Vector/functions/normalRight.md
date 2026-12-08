@@ -8,7 +8,7 @@
 
 > **normalRight**(`vector`): `object`
 
-Defined in: [source/vector.ts:70](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/vector.ts#L70)
+Defined in: [source/vector.ts:70](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/vector.ts#L70)
 
 ## Parameters
 

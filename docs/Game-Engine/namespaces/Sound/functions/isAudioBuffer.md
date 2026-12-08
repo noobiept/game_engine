@@ -8,7 +8,7 @@
 
 > **isAudioBuffer**(`value`): `value is AudioBuffer`
 
-Defined in: [source/sound.ts:242](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/sound.ts#L242)
+Defined in: [source/sound.ts:244](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L244)
 
 Tells if a value is a decoded audio file (an `AudioBuffer`), which is what `play()` takes.
 

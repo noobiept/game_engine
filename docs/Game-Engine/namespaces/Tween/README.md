@@ -6,6 +6,6 @@
 
 # Tween
 
-## Namespaces
+## Variables
 
-- [Ease](namespaces/Ease/README.md)
+- [Ease](variables/Ease.md)

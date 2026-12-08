@@ -8,7 +8,7 @@
 
 > **boxBox**(`oneX`, `oneY`, `oneWidth`, `oneHeight`, `twoX`, `twoY`, `twoWidth`, `twoHeight`): `boolean`
 
-Defined in: [source/collision-detection/collision\_detection.ts:247](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/collision-detection/collision_detection.ts#L247)
+Defined in: node\_modules/.pnpm/@drk4+utilities@9.1.0/node\_modules/@drk4/utilities/build/collision\_detection/collision\_detection.d.ts:4
 
 Detects collision between 2 boxes.
 

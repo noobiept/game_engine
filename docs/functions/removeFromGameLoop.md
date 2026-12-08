@@ -8,7 +8,7 @@
 
 > **removeFromGameLoop**(`callback`): `boolean`
 
-Defined in: [source/game.ts:592](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/game.ts#L592)
+Defined in: [source/game.ts:594](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L594)
 
 Remove a callback from the game loop (every time it was added).
 

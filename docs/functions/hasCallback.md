@@ -8,7 +8,7 @@
 
 > **\_hasCallback**(`callback`): `boolean`
 
-Defined in: [source/game.ts:611](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/game.ts#L611)
+Defined in: [source/game.ts:613](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L613)
 
 Tells if a callback is in the game loop (it was added, and wasn't removed or called as a timeout).
 

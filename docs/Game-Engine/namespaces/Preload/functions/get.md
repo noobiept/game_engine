@@ -8,7 +8,7 @@
 
 > **get**(`id`): `any`
 
-Defined in: [source/preload.ts:621](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L621)
+Defined in: [source/preload.ts:499](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L499)
 
 Get an element that was saved in the global `DATA` object.
 

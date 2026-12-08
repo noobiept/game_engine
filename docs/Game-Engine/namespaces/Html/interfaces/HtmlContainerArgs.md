@@ -6,7 +6,7 @@
 
 # Interface: HtmlContainerArgs
 
-Defined in: [source/html.ts:155](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L155)
+Defined in: [source/html.ts:180](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L180)
 
 ## Extends
 
@@ -22,7 +22,7 @@ Defined in: [source/html.ts:155](https://github.com/noobiept/game_engine/blob/b8
 
 > `optional` **children?**: [`HtmlElement`](../classes/HtmlElement.md) \| [`HtmlElement`](../classes/HtmlElement.md)[]
 
-Defined in: [source/html.ts:156](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L156)
+Defined in: [source/html.ts:181](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L181)
 
 ---
 
@@ -30,7 +30,7 @@ Defined in: [source/html.ts:156](https://github.com/noobiept/game_engine/blob/b8
 
 > `optional` **cssClass?**: `string` \| `string`[]
 
-Defined in: [source/html.ts:30](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L30)
+Defined in: [source/html.ts:36](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L36)
 
 #### Inherited from
 
@@ -42,7 +42,7 @@ Defined in: [source/html.ts:30](https://github.com/noobiept/game_engine/blob/b8c
 
 > `optional` **cssId?**: `string`
 
-Defined in: [source/html.ts:29](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L29)
+Defined in: [source/html.ts:35](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L35)
 
 #### Inherited from
 
@@ -54,7 +54,7 @@ Defined in: [source/html.ts:29](https://github.com/noobiept/game_engine/blob/b8c
 
 > `optional` **preText?**: `string`
 
-Defined in: [source/html.ts:31](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/html.ts#L31)
+Defined in: [source/html.ts:37](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L37)
 
 #### Inherited from
 

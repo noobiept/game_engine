@@ -8,7 +8,7 @@
 
 > **isAvailable**(): `boolean`
 
-Defined in: [source/sound.ts:287](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/sound.ts#L287)
+Defined in: [source/sound.ts:289](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L289)
 
 Tells if the module is working properly or not.
 When it isn't, calling the functions (like `Game.Sound.play()`) won't give you an error, but no sound will be played.

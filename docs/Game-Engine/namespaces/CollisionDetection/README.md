@@ -19,6 +19,7 @@
 - [addElement](functions/addElement.md)
 - [boxBox](functions/boxBox.md)
 - [checkCollision](functions/checkCollision.md)
+- [circleBox](functions/circleBox.md)
 - [circleCircle](functions/circleCircle.md)
 - [circlePoint](functions/circlePoint.md)
 - [clear](functions/clear.md)

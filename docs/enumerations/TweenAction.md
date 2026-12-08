@@ -6,7 +6,7 @@
 
 # Enumeration: TweenAction
 
-Defined in: [source/tween.ts:3](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L3)
+Defined in: [source/tween.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L4)
 
 ## Enumeration Members
 
@@ -14,7 +14,7 @@ Defined in: [source/tween.ts:3](https://github.com/noobiept/game_engine/blob/b8c
 
 > **call**: `2`
 
-Defined in: [source/tween.ts:6](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L6)
+Defined in: [source/tween.ts:7](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L7)
 
 ---
 
@@ -22,7 +22,7 @@ Defined in: [source/tween.ts:6](https://github.com/noobiept/game_engine/blob/b8c
 
 > **properties**: `0`
 
-Defined in: [source/tween.ts:4](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L4)
+Defined in: [source/tween.ts:5](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L5)
 
 ---
 
@@ -30,4 +30,4 @@ Defined in: [source/tween.ts:4](https://github.com/noobiept/game_engine/blob/b8c
 
 > **wait**: `1`
 
-Defined in: [source/tween.ts:5](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L5)
+Defined in: [source/tween.ts:6](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L6)

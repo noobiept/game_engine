@@ -6,7 +6,7 @@
 
 # Class: Tween
 
-Defined in: [source/tween.ts:61](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L61)
+Defined in: [source/tween.ts:62](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L62)
 
 Basic Usage:
 
@@ -40,7 +40,7 @@ Examples -- `2048`, `basic_example`, `clone`, `multiple_canvas`, `tween`
 
 > **new Tween**(`element`, `options?`): `Tween`
 
-Defined in: [source/tween.ts:73](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L73)
+Defined in: [source/tween.ts:74](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L74)
 
 #### Parameters
 
@@ -62,7 +62,7 @@ Defined in: [source/tween.ts:73](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_active**: `boolean`
 
-Defined in: [source/tween.ts:70](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L70)
+Defined in: [source/tween.ts:71](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L71)
 
 ---
 
@@ -70,7 +70,7 @@ Defined in: [source/tween.ts:70](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_count**: `number`
 
-Defined in: [source/tween.ts:68](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L68)
+Defined in: [source/tween.ts:69](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L69)
 
 ---
 
@@ -78,7 +78,7 @@ Defined in: [source/tween.ts:68](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_current\_step**: [`TweenStep`](../type-aliases/TweenStep.md) \| `null`
 
-Defined in: [source/tween.ts:66](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L66)
+Defined in: [source/tween.ts:67](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L67)
 
 ---
 
@@ -86,7 +86,7 @@ Defined in: [source/tween.ts:66](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_element**: `Record`\<`string`, `any`\>
 
-Defined in: [source/tween.ts:64](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L64)
+Defined in: [source/tween.ts:65](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L65)
 
 ---
 
@@ -94,7 +94,7 @@ Defined in: [source/tween.ts:64](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_override\_properties**: `boolean`
 
-Defined in: [source/tween.ts:71](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L71)
+Defined in: [source/tween.ts:72](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L72)
 
 ---
 
@@ -102,7 +102,7 @@ Defined in: [source/tween.ts:71](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_start\_properties**: `TweenProperties` \| `null`
 
-Defined in: [source/tween.ts:67](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L67)
+Defined in: [source/tween.ts:68](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L68)
 
 ---
 
@@ -110,7 +110,7 @@ Defined in: [source/tween.ts:67](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_steps**: [`TweenStep`](../type-aliases/TweenStep.md)[]
 
-Defined in: [source/tween.ts:65](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L65)
+Defined in: [source/tween.ts:66](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L66)
 
 ---
 
@@ -118,7 +118,7 @@ Defined in: [source/tween.ts:65](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_update**: ((`delta`) => `any`) \| `null`
 
-Defined in: [source/tween.ts:69](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L69)
+Defined in: [source/tween.ts:70](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L70)
 
 ---
 
@@ -126,7 +126,7 @@ Defined in: [source/tween.ts:69](https://github.com/noobiept/game_engine/blob/b8
 
 > `static` **\_tweens**: `Tween`[] = `[]`
 
-Defined in: [source/tween.ts:62](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L62)
+Defined in: [source/tween.ts:63](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L63)
 
 ## Methods
 
@@ -134,7 +134,7 @@ Defined in: [source/tween.ts:62](https://github.com/noobiept/game_engine/blob/b8
 
 > `protected` **\_deactivate**(): `void`
 
-Defined in: [source/tween.ts:233](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L233)
+Defined in: [source/tween.ts:235](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L235)
 
 Stop updating the tween (when it's taken out of the tweens list).
 
@@ -148,7 +148,7 @@ Stop updating the tween (when it's taken out of the tweens list).
 
 > `protected` **\_removeProperties**(`properties`): `void`
 
-Defined in: [source/tween.ts:187](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L187)
+Defined in: [source/tween.ts:189](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L189)
 
 Stop animating some properties. A step left with nothing to animate still takes its time, so the steps after it
 (a `.call()`) keep their timing.
@@ -169,7 +169,7 @@ Stop animating some properties. A step left with nothing to animate still takes 
 
 > `protected` **\_takeOverProperties**(`properties`): `void`
 
-Defined in: [source/tween.ts:175](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L175)
+Defined in: [source/tween.ts:177](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L177)
 
 Take some properties out of the element's other tweens (for `override: "properties"`, when the step that animates
 them starts).
@@ -190,7 +190,7 @@ them starts).
 
 > **call**(`callback`): `Tween`
 
-Defined in: [source/tween.ts:162](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L162)
+Defined in: [source/tween.ts:164](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L164)
 
 Call a given function.
 
@@ -214,7 +214,7 @@ The tween object for chaining.
 
 > **nextStep**(`leftover?`): `void`
 
-Defined in: [source/tween.ts:244](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L244)
+Defined in: [source/tween.ts:246](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L246)
 
 Move unto the next step in the tween animation.
 
@@ -236,7 +236,7 @@ Time (in seconds) left over from the previous step, which is applied to this ste
 
 > `protected` **propertiesUpdate**(`deltaTime`): `void`
 
-Defined in: [source/tween.ts:315](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L315)
+Defined in: [source/tween.ts:317](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L317)
 
 .to() tick logic.
 
@@ -258,7 +258,7 @@ Time elapsed since the last update.
 
 > **remove**(): `void`
 
-Defined in: [source/tween.ts:220](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L220)
+Defined in: [source/tween.ts:222](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L222)
 
 Remove the tween (it stops, and the remaining steps aren't run).
 
@@ -272,7 +272,7 @@ Remove the tween (it stops, and the remaining steps aren't run).
 
 > **start**(): `Tween`
 
-Defined in: [source/tween.ts:95](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L95)
+Defined in: [source/tween.ts:96](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L96)
 
 Start the tween animation.
 
@@ -288,7 +288,7 @@ The tween object, to keep it (and `remove()` it later): `const slide = new Tween
 
 > **to**(`properties`, `duration`, `ease?`): `Tween`
 
-Defined in: [source/tween.ts:114](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L114)
+Defined in: [source/tween.ts:116](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L116)
 
 Set the end value of some properties, and the animation duration.
 
@@ -308,9 +308,10 @@ Duration of the animation.
 
 ##### ease?
 
-(`value`) => `number`
+`EasingFunction`
 
-Ease function, that describes how the value of the property will progress between the animation.
+Ease function, that describes how the value of the property will progress between the animation
+(one of `Tween.Ease`, like `Tween.Ease.quadOut`; `linear` by default).
 
 #### Returns
 
@@ -324,7 +325,7 @@ The tween object for chaining.
 
 > **wait**(`duration`): `Tween`
 
-Defined in: [source/tween.ts:147](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L147)
+Defined in: [source/tween.ts:149](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L149)
 
 Wait for some time doing nothing.
 
@@ -348,7 +349,7 @@ The tween object for chaining.
 
 > `protected` **waitUpdate**(`deltaTime`): `void`
 
-Defined in: [source/tween.ts:296](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L296)
+Defined in: [source/tween.ts:298](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L298)
 
 .wait() tick logic.
 
@@ -370,7 +371,7 @@ Time elapsed since the last update.
 
 > `static` **getTween**(`element`): `Tween` \| `null`
 
-Defined in: [source/tween.ts:358](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L358)
+Defined in: [source/tween.ts:360](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L360)
 
 Returns an existing tween of an element, or null if there's no active tween working on the element.
 
@@ -394,7 +395,7 @@ The associated tween object.
 
 > `static` **removeAll**(): `void`
 
-Defined in: [source/tween.ts:409](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L409)
+Defined in: [source/tween.ts:411](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L411)
 
 Remove all the tween animations.
 
@@ -408,7 +409,7 @@ Remove all the tween animations.
 
 > `static` **removeProperties**(`element`, `properties`): `void`
 
-Defined in: [source/tween.ts:380](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L380)
+Defined in: [source/tween.ts:382](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L382)
 
 Stop animating some properties of an element, in all its tweens (they keep animating the rest, and their
 `.call()` steps still run). For an element moved somewhere at once while a tween moves it (a teleport):
@@ -440,7 +441,7 @@ The names of the properties.
 
 > `static` **removeTweens**(`element`): `void`
 
-Defined in: [source/tween.ts:395](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L395)
+Defined in: [source/tween.ts:397](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L397)
 
 Remove all the tweens of an element.
 
@@ -462,7 +463,7 @@ The element associated with the tweens we want to remove.
 
 > `static` **update**(`deltaTime`): `void`
 
-Defined in: [source/tween.ts:422](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/tween.ts#L422)
+Defined in: [source/tween.ts:424](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L424)
 
 Gets called in the game loop, to update all the tween animations.
 

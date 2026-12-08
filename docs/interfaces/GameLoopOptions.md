@@ -6,7 +6,7 @@
 
 # Interface: GameLoopOptions
 
-Defined in: [source/game.ts:40](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/game.ts#L40)
+Defined in: [source/game.ts:40](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L40)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [source/game.ts:40](https://github.com/noobiept/game_engine/blob/b8c
 
 > `optional` **delay?**: `number`
 
-Defined in: [source/game.ts:41](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/game.ts#L41)
+Defined in: [source/game.ts:41](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L41)
 
 ---
 
@@ -22,4 +22,4 @@ Defined in: [source/game.ts:41](https://github.com/noobiept/game_engine/blob/b8c
 
 > `optional` **interval?**: `boolean`
 
-Defined in: [source/game.ts:42](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/game.ts#L42)
+Defined in: [source/game.ts:42](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L42)

@@ -6,7 +6,10 @@
 
 # Class: Preload
 
-Defined in: [source/preload.ts:150](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L150)
+Defined in: [source/preload.ts:217](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L217)
+
+Loads the files of a game (images, audio, json and text), with the `Preload` of `@drk4/utilities`. The audio files
+are decoded for `Sound.play()`.
 
 Basic Usage:
 
@@ -35,20 +38,31 @@ Basic Usage:
 Get the files the game can't run without with `requireImage()`, `requireAudio()`, `requireJson()` or `requireText()`,
 which throw an error naming the id when there's no such file (after `loadManifest()` resolved, that can only be a
 wrong id). Get the optional ones with `getImage()`, `getAudio()`, `getJson()` or `getText()` (on the object, or on
-`Game.Preload` with
-`saveGlobal`). They return `undefined` for a file that wasn't loaded (or is of another type), which TypeScript
-makes you check. `get()` returns `any`.
+`Game.Preload` with `saveGlobal`). They return `undefined` for a file that wasn't loaded (or is of another type), which
+TypeScript makes you check. `get()` returns `any`.
+
+The type of a file comes from its extension (ignoring the case, and the url's query/hash), see `Preload.EXTENSIONS`:
+
+- `image` (png, jpg, jpeg, gif, webp, avif, svg, bmp, ico) -- an `HTMLImageElement`
+- `json` (json) -- the parsed value
+- `text` (txt) -- a string
+- `audio` (ogg, oga, opus, mp3, wav, m4a, aac, flac, weba) -- an `AudioBuffer`, which `Sound.play()` takes
+
+A file with another extension throws, unless its type is given to `load()` (`Preload.TYPES`).
 
 Events (the listeners are typed, see `PreloadEvents`):
 
 - `complete` -- `listener( data: PreloadCompleteData );`
-  Dispatched once all the files were dealt with (loaded or failed). More files can be loaded from the listener.
+  Dispatched once all the files that are loading were dealt with (loaded or failed), also after an empty manifest. More
+  files can be loaded from the listener.
 - `error` -- `listener( data: PreloadErrorData );`
   Dispatched for every file that fails to load: network errors and timeouts (`event`), error statuses (`status`), and files that
   can't be parsed or decoded (`error`).
 - `abort` -- `listener( data: { id: string; event: ProgressEvent; } );`
 - `progress` -- `listener( progress: number );`
 - `fileload` -- `listener( data: { id: string; data: Object; } );`
+
+A listener that throws doesn't stop the loading (its error is reported, with `reportError()`).
 
 The `path` is used as is, so don't build it from untrusted data (a url parameter, user input, etc) without validating it first.
 
@@ -64,7 +78,7 @@ Examples -- `clone`, `minesweeper`, `multiple_canvas`, `preload`, `sprite`
 
 > **new Preload**(`args?`): `Preload`
 
-Defined in: [source/preload.ts:161](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L161)
+Defined in: [source/preload.ts:222](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L222)
 
 #### Parameters
 
@@ -82,35 +96,11 @@ Defined in: [source/preload.ts:161](https://github.com/noobiept/game_engine/blob
 
 ## Properties
 
-### \_data
-
-> `protected` **\_data**: `Record`\<`string`, `any`\>
-
-Defined in: [source/preload.ts:153](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L153)
-
----
-
-### \_failed\_ids
-
-> `protected` **\_failed\_ids**: `string`[]
-
-Defined in: [source/preload.ts:156](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L156)
-
----
-
-### \_file\_progress
-
-> `protected` **\_file\_progress**: `Map`\<`string`, `number`\>
-
-Defined in: [source/preload.ts:158](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L158)
-
----
-
 ### \_listeners
 
 > `protected` **\_listeners**: `Map`\<`string`, `ListenerEntry`[]\>
 
-Defined in: [source/event\_dispatcher.ts:34](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/event_dispatcher.ts#L34)
+Defined in: [source/event\_dispatcher.ts:34](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L34)
 
 #### Inherited from
 
@@ -118,35 +108,11 @@ Defined in: [source/event\_dispatcher.ts:34](https://github.com/noobiept/game_en
 
 ---
 
-### \_loaded\_ids
+### \_preload
 
-> `protected` **\_loaded\_ids**: `string`[]
+> `protected` **\_preload**: `Preload`\<`AudioBuffer`\>
 
-Defined in: [source/preload.ts:157](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L157)
-
----
-
-### \_loaded\_items
-
-> `protected` **\_loaded\_items**: `number`
-
-Defined in: [source/preload.ts:155](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L155)
-
----
-
-### \_pending\_manifests
-
-> `protected` **\_pending\_manifests**: `PendingManifest`[]
-
-Defined in: [source/preload.ts:159](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L159)
-
----
-
-### \_total\_items
-
-> `protected` **\_total\_items**: `number`
-
-Defined in: [source/preload.ts:154](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L154)
+Defined in: [source/preload.ts:220](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L220)
 
 ---
 
@@ -154,169 +120,23 @@ Defined in: [source/preload.ts:154](https://github.com/noobiept/game_engine/blob
 
 > **saveGlobal**: `boolean`
 
-Defined in: [source/preload.ts:151](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L151)
+Defined in: [source/preload.ts:218](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L218)
 
 ---
 
 ### timeout
 
-> **timeout**: `number`
+> `readonly` **timeout**: `number`
 
-Defined in: [source/preload.ts:152](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L152)
+Defined in: [source/preload.ts:219](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L219)
 
 ## Methods
-
-### \_failed\_to\_load()
-
-> `protected` **\_failed\_to\_load**(`id`): `void`
-
-Defined in: [source/preload.ts:242](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L242)
-
-An element failed to load. We'll keep track of its id, to send it later on the 'complete' event.
-
-#### Parameters
-
-##### id
-
-`string`
-
-#### Returns
-
-`void`
-
----
-
-### \_loaded()
-
-> `protected` **\_loaded**(`id`, `data`): `void`
-
-Defined in: [source/preload.ts:194](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L194)
-
-An element just finished being loaded, add it to the `data` object (either the global or the object) and dispatch the relevant events.
-
-#### Parameters
-
-##### id
-
-`string`
-
-The id of the loaded element.
-
-##### data
-
-`any`
-
-Its data.
-
-#### Returns
-
-`void`
-
----
-
-### \_loading\_complete()
-
-> `protected` **\_loading\_complete**(): `void`
-
-Defined in: [source/preload.ts:255](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L255)
-
-All the elements were dealt with. Dispatch the `complete` event with a list of the loaded ids, and another list with the ids that failed to load as well.
-
-#### Returns
-
-`void`
-
----
-
-### \_on\_abort()
-
-> `protected` **\_on\_abort**(`event`, `id`): `void`
-
-Defined in: [source/preload.ts:304](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L304)
-
-Dispatch the `abort` event, and count the file as failed (even if a listener throws).
-
-#### Parameters
-
-##### event
-
-`ProgressEvent`\<`EventTarget`\>
-
-The event to dispatch.
-
-##### id
-
-`string`
-
-The id of the element.
-
-#### Returns
-
-`void`
-
----
-
-### \_on\_error()
-
-> `protected` **\_on\_error**(`id`, `details`): `void`
-
-Defined in: [source/preload.ts:290](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L290)
-
-Dispatch the `error` event, and count the file as failed (even if a listener throws).
-
-#### Parameters
-
-##### id
-
-`string`
-
-The id of the element.
-
-##### details
-
-`Omit`\<[`PreloadErrorData`](../interfaces/PreloadErrorData.md), `"id"`\>
-
-What went wrong.
-
-#### Returns
-
-`void`
-
----
-
-### \_on\_progress()
-
-> `protected` **\_on\_progress**(`event`, `id`): `void`
-
-Defined in: [source/preload.ts:318](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L318)
-
-Dispatch the current progress percentage (of all the files being loaded).
-
-#### Parameters
-
-##### event
-
-`ProgressEvent`
-
-The event that was triggered.
-
-##### id
-
-`string`
-
-The id of the file.
-
-#### Returns
-
-`void`
-
----
 
 ### addEventListener()
 
 > **addEventListener**\<`K`\>(`type`, `listener`): `boolean`
 
-Defined in: [source/preload.ts:220](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L220)
+Defined in: [source/preload.ts:272](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L272)
 
 Add a listener to one of the events (see `PreloadEvents` for the data each one gets).
 
@@ -352,7 +172,7 @@ If it was successfully added (`false` when it isn't a function, or was already a
 
 > **dispatchEvent**(`type`, `data?`): `void`
 
-Defined in: [source/event\_dispatcher.ts:125](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/event_dispatcher.ts#L125)
+Defined in: [source/event\_dispatcher.ts:125](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L125)
 
 Dispatches an event, which will trigger the listeners of that event.
 
@@ -384,7 +204,7 @@ Data to be sent to every listener.
 
 > **get**(`id`): `any`
 
-Defined in: [source/preload.ts:519](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L519)
+Defined in: [source/preload.ts:371](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L371)
 
 Get a previously loaded file (as `any`). See `getImage()`, `getAudio()`, `getJson()` and `getText()` for typed
 versions.
@@ -407,7 +227,7 @@ The id of the file.
 
 > **getAudio**(`id`): `AudioBuffer` \| `undefined`
 
-Defined in: [source/preload.ts:533](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L533)
+Defined in: [source/preload.ts:385](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L385)
 
 Get a loaded audio file (decoded), or `undefined` when there isn't one with that id.
 
@@ -427,7 +247,7 @@ Get a loaded audio file (decoded), or `undefined` when there isn't one with that
 
 > **getImage**(`id`): `HTMLImageElement` \| `undefined`
 
-Defined in: [source/preload.ts:526](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L526)
+Defined in: [source/preload.ts:378](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L378)
 
 Get a loaded image, or `undefined` when there isn't one with that id.
 
@@ -447,9 +267,9 @@ Get a loaded image, or `undefined` when there isn't one with that id.
 
 > **getJson**\<`T`\>(`id`): `T` \| `undefined`
 
-Defined in: [source/preload.ts:548](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L548)
+Defined in: [source/preload.ts:400](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L400)
 
-Get a loaded json file (parsed), or `undefined` when there isn't a file with that id. The data isn't checked
+Get a loaded json file (parsed), or `undefined` when there isn't one with that id. The data isn't checked
 against `T`.
 
 #### Type Parameters
@@ -474,7 +294,7 @@ against `T`.
 
 > **getText**(`id`): `string` \| `undefined`
 
-Defined in: [source/preload.ts:540](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L540)
+Defined in: [source/preload.ts:392](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L392)
 
 Get a loaded text file, or `undefined` when there isn't one with that id.
 
@@ -494,7 +314,7 @@ Get a loaded text file, or `undefined` when there isn't one with that id.
 
 > **hasListeners**(`type`): `boolean`
 
-Defined in: [source/event\_dispatcher.ts:146](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/event_dispatcher.ts#L146)
+Defined in: [source/event\_dispatcher.ts:146](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L146)
 
 Check if there are listeners to a particular event type.
 
@@ -522,7 +342,7 @@ If there are listeners or not.
 
 > **load**(`id`, `path`, `typeId?`): `void`
 
-Defined in: [source/preload.ts:350](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L350)
+Defined in: [source/preload.ts:299](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L299)
 
 Load a file.
 
@@ -550,20 +370,24 @@ Type of the file to load. If not provided then it will try to determine the type
 
 `void`
 
+#### Throws
+
+When the file's type isn't supported, or its path isn't a valid url (then it isn't loaded).
+
 ---
 
 ### loadManifest()
 
 > **loadManifest**(`manifest`, `basePath?`): `Promise`\<[`PreloadCompleteData`](../interfaces/PreloadCompleteData.md)\>
 
-Defined in: [source/preload.ts:468](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L468)
+Defined in: [source/preload.ts:327](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L327)
 
 Load several files.
 
-The returned promise resolves once all the files were dealt with (like the `complete` event, with its data), or
-rejects with a `PreloadError` when any file that isn't `optional` fails to load. Awaiting it makes a missing
-file an error, instead of a game that starts without it. The events are dispatched as well, and a game that
-uses them instead can ignore the promise (its rejection isn't reported as unhandled).
+The returned promise resolves once the manifest's files were dealt with (with the ones that loaded, and the ones
+that failed), or rejects with a `PreloadError` when any file that isn't `optional` fails to load. Awaiting it
+makes a missing file an error, instead of a game that starts without it. The events are dispatched as well, and a
+game that uses them instead can ignore the promise (its rejection isn't reported as unhandled).
 
 #### Parameters
 
@@ -575,7 +399,7 @@ Has the information about the files (`optional` ones don't fail the promise).
 
 ##### basePath?
 
-`string`
+`string` = `""`
 
 Base path for all the files in the manifest.
 
@@ -583,13 +407,17 @@ Base path for all the files in the manifest.
 
 `Promise`\<[`PreloadCompleteData`](../interfaces/PreloadCompleteData.md)\>
 
+#### Throws
+
+When a file's type isn't supported, or its path isn't a valid url (then none of the files is loaded).
+
 ---
 
 ### removeAllEventListeners()
 
 > **removeAllEventListeners**(): `void`
 
-Defined in: [source/event\_dispatcher.ts:109](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/event_dispatcher.ts#L109)
+Defined in: [source/event\_dispatcher.ts:109](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L109)
 
 Remove all the event listeners.
 
@@ -607,7 +435,7 @@ Remove all the event listeners.
 
 > **removeEventListener**\<`K`\>(`type`, `listener?`): `boolean`
 
-Defined in: [source/preload.ts:232](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L232)
+Defined in: [source/preload.ts:284](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L284)
 
 Remove a listener of an event, or all its listeners (when `listener` isn't given).
 
@@ -643,7 +471,7 @@ If it was successfully removed.
 
 > **requireAudio**(`id`): `AudioBuffer`
 
-Defined in: [source/preload.ts:563](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L563)
+Defined in: [source/preload.ts:415](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L415)
 
 Get a loaded audio file (decoded). Throws an error naming the id when there isn't one (see `requireImage()`).
 
@@ -663,7 +491,7 @@ Get a loaded audio file (decoded). Throws an error naming the id when there isn'
 
 > **requireImage**(`id`): `HTMLImageElement`
 
-Defined in: [source/preload.ts:556](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L556)
+Defined in: [source/preload.ts:408](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L408)
 
 Get a loaded image. Throws an error naming the id when there isn't one (for the files the game can't run
 without: after `loadManifest()` resolved, that can only be a wrong id).
@@ -684,7 +512,7 @@ without: after `loadManifest()` resolved, that can only be a wrong id).
 
 > **requireJson**\<`T`\>(`id`): `T`
 
-Defined in: [source/preload.ts:578](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L578)
+Defined in: [source/preload.ts:430](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L430)
 
 Get a loaded json file (parsed). Throws an error naming the id when there isn't one (see `requireImage()`). The
 data isn't checked against `T`.
@@ -711,7 +539,7 @@ data isn't checked against `T`.
 
 > **requireText**(`id`): `string`
 
-Defined in: [source/preload.ts:570](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L570)
+Defined in: [source/preload.ts:422](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L422)
 
 Get a loaded text file. Throws an error naming the id when there isn't one (see `requireImage()`).
 

@@ -8,7 +8,7 @@
 
 > **getType**(`file`): [`FileType`](../type-aliases/FileType.md) \| `null`
 
-Defined in: [source/preload.ts:692](https://github.com/noobiept/game_engine/blob/b8c8fe900b1340a274a9159c6f865702e6210cb0/source/preload.ts#L692)
+Defined in: [source/preload.ts:571](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L571)
 
 Determine the type of a file based on its extension (ignoring the case, and the url's query/hash).
 
