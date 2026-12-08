@@ -270,6 +270,10 @@ describe("Game.setFixedTimestep()", function () {
         driver.run(2);
         expect(drawn[drawn.length - 1].opacity).toBe(0);
 
+        rect.opacity = 1.5;
+        driver.run(2);
+        expect(drawn[drawn.length - 1].opacity).toBe(1);
+
         // and in between the steps
         Game.setFixedTimestep(1 / 30);
         Game.addToGameLoop(function () {

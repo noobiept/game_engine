@@ -280,6 +280,107 @@ describe("Keyboard", function () {
         button.remove();
     });
 
+    test("a button reached with Tab after the window got the focus back gets Enter and Space", async function () {
+        const button = document.createElement("button");
+        document.body.appendChild(button);
+
+        // back from another window, then the player goes to the button with Tab
+        window.dispatchEvent(new FocusEvent("focus"));
+        await new Promise((resolve) => setTimeout(resolve));
+        key("keydown", "Tab", { key: "Tab" });
+        button.focus();
+
+        expect(
+            key("keydown", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(false);
+        key("keyup", "Space", { key: " ", target: button });
+        expect(controls.wasPressed("fire")).toBe(false);
+
+        button.remove();
+    });
+
+    test("Tab from a text field that stops its keys still reaches a button with the keyboard", function () {
+        const input = document.createElement("input");
+        const button = document.createElement("button");
+
+        input.addEventListener("keydown", (event) => event.stopPropagation());
+        document.body.append(input, button);
+
+        input.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        input.focus();
+        key("keydown", "Tab", { key: "Tab", target: input });
+        button.focus();
+
+        expect(
+            key("keydown", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(false);
+        key("keyup", "Space", { key: " ", target: button });
+        expect(controls.wasPressed("fire")).toBe(false);
+
+        input.remove();
+        button.remove();
+    });
+
+    test("a clicked button whose pointerdown doesn't bubble still doesn't get Enter and Space", function () {
+        const button = document.createElement("button");
+
+        button.addEventListener("pointerdown", (event) =>
+            event.stopPropagation(),
+        );
+        document.body.appendChild(button);
+
+        key("keydown", "Tab", { key: "Tab" }); // the last input was a key
+        button.dispatchEvent(
+            new PointerEvent("pointerdown", { bubbles: true }),
+        );
+        button.focus();
+
+        expect(
+            key("keydown", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(true);
+        expect(controls.wasPressed("fire")).toBe(true);
+        key("keyup", "Space", { key: " ", target: button });
+
+        button.remove();
+    });
+
+    test("Enter and Space on a focusable canvas reached with Tab are for the game, but Enter on a link goes to it", function () {
+        const canvas = Game.getCanvas().getHtmlCanvasElement();
+
+        canvas.tabIndex = 0;
+        key("keydown", "Tab", { key: "Tab" });
+        canvas.focus();
+
+        expect(
+            key("keydown", "Space", { key: " ", target: canvas })
+                .defaultPrevented,
+        ).toBe(true);
+        expect(controls.wasPressed("fire")).toBe(true);
+        key("keyup", "Space", { key: " ", target: canvas });
+        canvas.removeAttribute("tabindex");
+
+        const menu = new Keyboard({ confirm: "Enter" });
+        const link = document.createElement("a");
+
+        link.href = "#help";
+        document.body.appendChild(link);
+        key("keydown", "Tab", { key: "Tab" });
+        link.focus();
+
+        expect(
+            key("keydown", "Enter", { key: "Enter", target: link })
+                .defaultPrevented,
+        ).toBe(false);
+        expect(menu.wasPressed("confirm")).toBe(false);
+        key("keyup", "Enter", { key: "Enter", target: link });
+
+        menu.destroy();
+        link.remove();
+    });
+
     test("no key is for the game while a modal dialog is open (wherever the focus is), unlike a non-modal one", function () {
         const dialog = document.createElement("dialog");
         dialog.setAttribute("open", ""); // like `show()`

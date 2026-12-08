@@ -475,6 +475,90 @@ describe("Preload", function () {
         );
     });
 
+    test("an audio file that can't be decoded fails (an error event, and a rejected loadManifest())", async function () {
+        vi.stubGlobal(
+            "AudioContext",
+            class {
+                state = "running";
+                destination = {};
+                onstatechange = null;
+
+                createGain() {
+                    return { gain: { value: 1 }, connect() {} };
+                }
+
+                decodeAudioData() {
+                    return Promise.reject(
+                        new DOMException(
+                            "Unable to decode audio data",
+                            "EncodingError",
+                        ),
+                    );
+                }
+            },
+        );
+        vi.resetModules();
+
+        const Sound = await import("./sound");
+        const module = await import("./preload");
+
+        Sound.init();
+
+        const preload = new module.Preload();
+        const events = record(preload as unknown as Preload);
+        const promise = preload.loadManifest([
+            { id: "music", path: "music.ogg" },
+        ]);
+
+        request("music.ogg").succeed(new ArrayBuffer(8));
+        await flushPromises();
+
+        expect(events.map((event) => event.type)).toEqual([
+            "error",
+            "complete",
+        ]);
+        expect(events[0].data).toEqual({
+            id: "music",
+            error: expect.objectContaining({ name: "EncodingError" }),
+        });
+        expect(events[1].data).toEqual({ failedIds: ["music"], loadedIds: [] });
+
+        const error = await promise.catch((error: unknown) => error);
+
+        expect(error).toBeInstanceOf(module.PreloadError);
+        expect((error as PreloadError).failedIds).toEqual(["music"]);
+    });
+
+    test("with saveGlobal, a file is on Game.Preload even when a fileload listener throws", function () {
+        vi.spyOn(window, "reportError").mockImplementation(() => {});
+        const preload = new Preload({ saveGlobal: true });
+
+        preload.addEventListener("fileload", () => {
+            throw new Error("listener error");
+        });
+        preload.load("level", "level.json");
+        request("level.json").succeed('{ "cars": 3 }');
+
+        expect(Preload.getJson("level")).toEqual({ cars: 3 });
+
+        delete Preload.DATA["level"];
+    });
+
+    test("a json file with just null in it loads", function () {
+        const preload = new Preload();
+        const events = record(preload);
+
+        preload.load("a", "a.json");
+        request("a.json").succeed("null");
+
+        expect(events).toEqual([
+            { type: "fileload", data: { id: "a", data: null } },
+            { type: "complete", data: { failedIds: [], loadedIds: ["a"] } },
+        ]);
+        expect(preload.getJson("a")).toBe(null);
+        expect(preload.requireJson("a")).toBe(null);
+    });
+
     test("an audio file is decoded into the AudioBuffer that Sound.play() takes", async function () {
         const buffer = { duration: 10 } as AudioBuffer;
 
