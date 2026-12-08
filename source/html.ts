@@ -878,6 +878,9 @@ export class Text extends HtmlElement {
                     event.keyCode !== 229 &&
                     !event.repeat
                 ) {
+                    // the rest of this key press (its `keypress`) goes to where the focus is then, so it would click
+                    // a button that the callback moves the focus to
+                    event.preventDefault();
                     args.callback?.(this);
                 }
             };

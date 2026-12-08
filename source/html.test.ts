@@ -376,6 +376,35 @@ describe("Text", function () {
         expect(callback).toHaveBeenCalledTimes(1);
     });
 
+    test("the Enter that calls the callback doesn't go on to click a button that the callback moves the focus to", function () {
+        const next = document.createElement("button");
+        const text = new Text({ callback: () => next.focus() });
+        const input = text.container.querySelector("input") as HTMLInputElement;
+
+        document.body.append(text.container, next);
+
+        // its default action is the `keypress` that goes to where the focus is then (which jsdom doesn't send)
+        const enter = new KeyboardEvent("keydown", {
+            key: "Enter",
+            cancelable: true,
+        });
+        input.dispatchEvent(enter);
+        expect(document.activeElement).toBe(next);
+        expect(enter.defaultPrevented).toBe(true);
+
+        // an Enter that doesn't call it keeps its default action (picking a word in an input method)
+        const composing = new KeyboardEvent("keydown", {
+            key: "Enter",
+            isComposing: true,
+            cancelable: true,
+        });
+        input.dispatchEvent(composing);
+        expect(composing.defaultPrevented).toBe(false);
+
+        text.container.remove();
+        next.remove();
+    });
+
     test("the input is named after the pre text, and it's disabled while inactive (and its button too)", function () {
         const callback = vi.fn();
         const text = new Text({ preText: "Name", buttonText: "Ok", callback });

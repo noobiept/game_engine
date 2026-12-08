@@ -103,7 +103,9 @@ entries of 3.0.0 first.
 - `Html.Text` called its callback on the Enter that picks a word in an input
   method (for Chinese or Japanese, for example), before the player was done
   typing. It's called when Enter is pressed now (it was when released), but not
-  while composing a word, nor on the auto-repeat of a held Enter.
+  while composing a word, nor on the auto-repeat of a held Enter. That Enter
+  does nothing else, so it doesn't click a button that the callback moves the
+  focus to.
 - In a right-to-left language (a page with `dir="rtl"`, in Arabic or Hebrew),
   the space after a `preText` was on the wrong side, and the buttons of a
   `Message` weren't at the end of their line. The engine's CSS uses the start
