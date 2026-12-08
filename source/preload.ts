@@ -3,7 +3,7 @@ import * as Utilities from "@drk4/utilities";
 import * as Sound from "./sound";
 
 export interface PreloadArgs extends EventDispatcherArgs {
-    saveGlobal?: boolean; // save to global 'data' object, or to this object's 'data'
+    saveGlobal?: boolean; // save the files on `Game.Preload` as well (to get them from there), not only on this object
     timeout?: number; // time (in seconds) a file can take to load, before it fails (default 0, no limit)
 }
 
@@ -18,7 +18,8 @@ export interface PreloadErrorData {
 }
 
 /**
- * Data of the `complete` event.
+ * Data of the `complete` event (all the files that were loading), and what `loadManifest()` resolves with (the files of
+ * the manifest).
  */
 export interface PreloadCompleteData {
     failedIds: string[]; // the files that couldn't be loaded (check it before starting the game)
@@ -39,7 +40,7 @@ export interface PreloadManifestEntry {
  */
 export class PreloadError extends Error {
     failedIds: string[]; // the files of the manifest that failed and aren't optional
-    data: PreloadCompleteData; // the data of the `complete` event (all the files that loaded/failed)
+    data: PreloadCompleteData; // the files of the manifest that loaded, and the ones that failed (optional or not)
 
     constructor(failedIds: string[], data: PreloadCompleteData) {
         super(`Couldn't load: ${failedIds.join(", ")}.`);
@@ -48,12 +49,6 @@ export class PreloadError extends Error {
         this.failedIds = failedIds;
         this.data = data;
     }
-}
-
-interface PendingManifest {
-    required: Set<string>;
-    resolve: (data: PreloadCompleteData) => void;
-    reject: (error: PreloadError) => void;
 }
 
 function asImage(data: unknown) {
@@ -95,12 +90,73 @@ export interface PreloadEvents {
     fileload: { id: string; data: any };
 }
 
-// the 2xx statuses, 304 (from the cache) and 0 (the `file://` protocol)
-function isSuccessStatus(status: number) {
-    return (status >= 200 && status < 300) || status === 304 || status === 0;
+/**
+ * The data of the utilities' `complete` event, or of what their `loadManifest()` resolves with (without their deprecated
+ * `failed_ids` and `loaded_ids`).
+ */
+function completeData({
+    failedIds,
+    loadedIds,
+}: Utilities.PreloadResult): PreloadCompleteData {
+    return { failedIds, loadedIds };
 }
 
 /**
+ * The data of the utilities' `error` event, with only what applies to the failure (theirs has the event and the status
+ * of every failure).
+ */
+function errorData({
+    id,
+    event,
+    status,
+    error,
+}: Utilities.PreloadEvents["error"]): PreloadErrorData {
+    // a network error, or the request took longer than the `timeout` (which has a `TimeoutError` as well)
+    if (event.type === "error" || event.type === "timeout") {
+        return { id, event };
+    }
+
+    // the file couldn't be parsed or decoded
+    if (error !== undefined) {
+        return { id, error };
+    }
+
+    return { id, status };
+}
+
+/**
+ * Decode an audio file into the `AudioBuffer` that `Sound.play()` takes (with the engine's audio context).
+ */
+function decodeAudio(data: ArrayBuffer) {
+    return new Promise<AudioBuffer>((resolve, reject) => {
+        if (!Sound.decodeAudio(data, resolve, reject)) {
+            reject(new Error("Audio isn't supported."));
+        }
+    });
+}
+
+/**
+ * Throws when the path isn't a valid url, which the request can't open (the utilities' `Preload` would reject its promise
+ * instead, which a game that uses the events doesn't see). So a wrong path throws from the call that loads it, before
+ * any file is loaded.
+ */
+function checkPath(path: string) {
+    // (without a page, like in tests that fake the requests, there's no base url to check it with)
+    if (typeof document === "undefined") {
+        return;
+    }
+
+    try {
+        new URL(path, document.baseURI);
+    } catch {
+        throw new Error(`Invalid path: ${path}`);
+    }
+}
+
+/**
+ * Loads the files of a game (images, audio, json and text), with the `Preload` of `@drk4/utilities`. The audio files
+ * are decoded for `Sound.play()`.
+ *
  * Basic Usage:
  *
  *     const preload = new Game.Preload({ saveGlobal: true });
@@ -128,14 +184,23 @@ function isSuccessStatus(status: number) {
  * Get the files the game can't run without with `requireImage()`, `requireAudio()`, `requireJson()` or `requireText()`,
  * which throw an error naming the id when there's no such file (after `loadManifest()` resolved, that can only be a
  * wrong id). Get the optional ones with `getImage()`, `getAudio()`, `getJson()` or `getText()` (on the object, or on
- * `Game.Preload` with
- * `saveGlobal`). They return `undefined` for a file that wasn't loaded (or is of another type), which TypeScript
- * makes you check. `get()` returns `any`.
+ * `Game.Preload` with `saveGlobal`). They return `undefined` for a file that wasn't loaded (or is of another type), which
+ * TypeScript makes you check. `get()` returns `any`.
+ *
+ * The type of a file comes from its extension (ignoring the case, and the url's query/hash), see `Preload.EXTENSIONS`:
+ *
+ * - `image` (png, jpg, jpeg, gif, webp, avif, svg, bmp, ico) -- an `HTMLImageElement`
+ * - `json` (json) -- the parsed value
+ * - `text` (txt) -- a string
+ * - `audio` (ogg, oga, opus, mp3, wav, m4a, aac, flac, weba) -- an `AudioBuffer`, which `Sound.play()` takes
+ *
+ * A file with another extension throws, unless its type is given to `load()` (`Preload.TYPES`).
  *
  * Events (the listeners are typed, see `PreloadEvents`):
  *
  * - `complete` -- `listener( data: PreloadCompleteData );`
- *   Dispatched once all the files were dealt with (loaded or failed). More files can be loaded from the listener.
+ *   Dispatched once all the files that are loading were dealt with (loaded or failed), also after an empty manifest. More
+ *   files can be loaded from the listener.
  * - `error` -- `listener( data: PreloadErrorData );`
  *   Dispatched for every file that fails to load: network errors and timeouts (`event`), error statuses (`status`), and files that
  *   can't be parsed or decoded (`error`).
@@ -143,20 +208,16 @@ function isSuccessStatus(status: number) {
  * - `progress` -- `listener( progress: number );`
  * - `fileload` -- `listener( data: { id: string; data: Object; } );`
  *
+ * A listener that throws doesn't stop the loading (its error is reported, with `reportError()`).
+ *
  * The `path` is used as is, so don't build it from untrusted data (a url parameter, user input, etc) without validating it first.
  *
  * Examples -- `clone`, `minesweeper`, `multiple_canvas`, `preload`, `sprite`
  */
 export class Preload extends EventDispatcher {
     saveGlobal: boolean;
-    timeout: number; // time (in seconds) a file can take to load (0 is no limit)
-    protected _data: Record<string, any>;
-    protected _total_items: number;
-    protected _loaded_items: number;
-    protected _failed_ids: string[]; // list of the ids that failed to load
-    protected _loaded_ids: string[]; // list of the ids that were successfully loaded
-    protected _file_progress: Map<string, number>; // progress (0 to 1) of the files that are loading
-    protected _pending_manifests: PendingManifest[]; // the `loadManifest()` promises waiting for the files to load
+    readonly timeout: number; // time (in seconds) a file can take to load (0 is no limit)
+    protected _preload: Utilities.Preload<AudioBuffer>; // loads the files
 
     constructor(args?: PreloadArgs) {
         super(args);
@@ -174,42 +235,33 @@ export class Preload extends EventDispatcher {
             }
         }
 
-        this._total_items = 0;
-        this._loaded_items = 0;
         this.saveGlobal = saveGlobal;
         this.timeout = timeout;
-        this._data = Object.create(null);
-        this._failed_ids = [];
-        this._loaded_ids = [];
-        this._file_progress = new Map();
-        this._pending_manifests = [];
-    }
+        this._preload = new Utilities.Preload<AudioBuffer>({
+            timeout: timeout * 1000,
+            decodeAudio: decodeAudio,
+        });
 
-    /**
-     * An element just finished being loaded, add it to the `data` object (either the global or the object) and dispatch the relevant events.
-     *
-     * @param id The id of the loaded element.
-     * @param data Its data.
-     */
-    protected _loaded(id: string, data: any) {
-        if (this.saveGlobal) {
-            Preload.DATA[id] = data;
-        } else {
-            this._data[id] = data;
-        }
-
-        // the file still counts as dealt with when a listener throws
-        try {
-            this.dispatchEvent("fileload", { id: id, data: data });
-        } finally {
-            this._file_progress.delete(id);
-            this._loaded_items++;
-            this._loaded_ids.push(id);
-
-            if (this._loaded_items >= this._total_items) {
-                this._loading_complete();
+        // its events, with the engine's data
+        this._preload.addEventListener("fileload", (data) => {
+            if (this.saveGlobal) {
+                Preload.DATA[data.id] = data.data;
             }
-        }
+
+            this.dispatchEvent("fileload", data);
+        });
+        this._preload.addEventListener("error", (data) => {
+            this.dispatchEvent("error", errorData(data));
+        });
+        this._preload.addEventListener("abort", (data) => {
+            this.dispatchEvent("abort", data);
+        });
+        this._preload.addEventListener("progress", (progress) => {
+            this.dispatchEvent("progress", progress);
+        });
+        this._preload.addEventListener("complete", (data) => {
+            this.dispatchEvent("complete", completeData(data));
+        });
     }
 
     /**
@@ -237,275 +289,75 @@ export class Preload extends EventDispatcher {
     }
 
     /**
-     * An element failed to load. We'll keep track of its id, to send it later on the 'complete' event.
-     */
-    protected _failed_to_load(id: string) {
-        this._file_progress.delete(id);
-        this._loaded_items++;
-        this._failed_ids.push(id);
-
-        if (this._loaded_items >= this._total_items) {
-            this._loading_complete();
-        }
-    }
-
-    /**
-     * All the elements were dealt with. Dispatch the `complete` event with a list of the loaded ids, and another list with the ids that failed to load as well.
-     */
-    protected _loading_complete() {
-        const data: PreloadCompleteData = {
-            failedIds: this._failed_ids,
-            loadedIds: this._loaded_ids,
-        };
-
-        // reset before dispatching, so the listener can load more files
-        this._failed_ids = [];
-        this._loaded_ids = [];
-        this._loaded_items = 0;
-        this._total_items = 0;
-        this._file_progress.clear();
-
-        // settle the `loadManifest()` promises first (a `complete` listener that throws would stop the dispatch)
-        for (const pending of this._pending_manifests.splice(0)) {
-            const failed = data.failedIds.filter((id) =>
-                pending.required.has(id),
-            );
-
-            if (failed.length > 0) {
-                pending.reject(new PreloadError(failed, data));
-            } else {
-                pending.resolve(data);
-            }
-        }
-
-        this.dispatchEvent("complete", data);
-    }
-
-    /**
-     * Dispatch the `error` event, and count the file as failed (even if a listener throws).
-     *
-     * @param id The id of the element.
-     * @param details What went wrong.
-     */
-    protected _on_error(id: string, details: Omit<PreloadErrorData, "id">) {
-        try {
-            this.dispatchEvent("error", { id: id, ...details });
-        } finally {
-            this._failed_to_load(id);
-        }
-    }
-
-    /**
-     * Dispatch the `abort` event, and count the file as failed (even if a listener throws).
-     *
-     * @param event The event to dispatch.
-     * @param id The id of the element.
-     */
-    protected _on_abort(event: ProgressEvent<EventTarget>, id: string) {
-        try {
-            this.dispatchEvent("abort", { event: event, id: id });
-        } finally {
-            this._failed_to_load(id);
-        }
-    }
-
-    /**
-     * Dispatch the current progress percentage (of all the files being loaded).
-     *
-     * @param event The event that was triggered.
-     * @param id The id of the file.
-     */
-    protected _on_progress(event: ProgressEvent, id: string) {
-        if (this._total_items === 0) {
-            return;
-        }
-
-        this._file_progress.set(
-            id,
-            event.lengthComputable && event.total > 0
-                ? event.loaded / event.total
-                : 0,
-        );
-
-        let filesProgress = 0;
-
-        for (const value of this._file_progress.values()) {
-            filesProgress += value;
-        }
-
-        const progress = Math.round(
-            ((filesProgress + this._loaded_items) / this._total_items) * 100,
-        );
-
-        this.dispatchEvent("progress", progress);
-    }
-
-    /**
      * Load a file.
      *
      * @param id The id to be used later on to get the element.
      * @param path Path to the file.
      * @param typeId Type of the file to load. If not provided then it will try to determine the type from the file extension.
+     * @throws When the file's type isn't supported, or its path isn't a valid url (then it isn't loaded).
      */
     load(id: string, path: string, typeId?: Preload.TYPES) {
-        let type: Preload.FileType | null;
-
-        if (typeof typeId === "undefined") {
-            type = Preload.getType(path);
-        } else {
-            type = Preload.TYPES[typeId] as Preload.FileType;
-        }
+        const type =
+            typeof typeId === "undefined"
+                ? Preload.getType(path)
+                : (Preload.TYPES[typeId] as Preload.FileType | undefined);
 
         if (!type) {
             throw new Error("Invalid file type.");
         }
 
-        this._total_items++;
+        checkPath(path);
 
-        const request = new XMLHttpRequest();
-
-        request.open("get", path, true);
-        request.responseType = Preload.RESPONSE_TYPE[type];
-        request.timeout = this.timeout * 1000;
-
-        // add the request events
-        request.addEventListener("error", (event) => {
-            this._on_error(id, { event: event });
-        });
-        request.addEventListener("timeout", (event) => {
-            this._on_error(id, { event: event });
-        });
-        request.addEventListener("abort", (event) => {
-            this._on_abort(event, id);
-        });
-        request.addEventListener("progress", (event) => {
-            this._on_progress(event, id);
-        });
-        request.addEventListener(
-            "load",
-            () => {
-                // failed to load
-                if (!isSuccessStatus(request.status)) {
-                    this._on_error(id, { status: request.status });
-                    return;
-                }
-
-                let response = request.response;
-
-                if (type === "image") {
-                    const image = new Image();
-                    const imageUrl = window.URL.createObjectURL(response);
-
-                    image.onerror = () => {
-                        window.URL.revokeObjectURL(imageUrl);
-                        this._on_error(id, {
-                            error: new Error("The image couldn't be decoded."),
-                        });
-                    };
-                    image.onload = () => {
-                        window.URL.revokeObjectURL(imageUrl);
-                        this._loaded(id, image);
-                    };
-                    image.src = imageUrl;
-                } else if (type === "json") {
-                    // for the browsers that don't return the object, but a string instead
-                    if (typeof response === "string") {
-                        try {
-                            response = JSON.parse(response);
-                        } catch (error) {
-                            this._on_error(id, { error: error });
-                            return;
-                        }
-                    }
-
-                    // the browser gives `null` when the content isn't valid json
-                    if (response === null) {
-                        this._on_error(id, {
-                            error: new Error("The file isn't valid json."),
-                        });
-                        return;
-                    }
-
-                    this._loaded(id, response);
-                } else if (type === "audio") {
-                    const isAvailable = Sound.decodeAudio(
-                        response,
-                        (audioBuffer: AudioBuffer) => {
-                            this._loaded(id, audioBuffer);
-                        },
-                        (error: DOMException) => {
-                            this._on_error(id, { error: error });
-                        },
-                    );
-
-                    // in case the 'decodeAudio()' call wasn't possible
-                    if (!isAvailable) {
-                        this._on_error(id, {
-                            error: new Error("Audio isn't supported."),
-                        });
-                    }
-                } else {
-                    this._loaded(id, response);
-                }
-            },
-            false,
-        );
-
-        request.send();
+        // (with the type and the path checked, it only resolves: a file that fails is in the events)
+        void this._preload.load(id, path, { type: type });
     }
 
     /**
      * Load several files.
      *
-     * The returned promise resolves once all the files were dealt with (like the `complete` event, with its data), or
-     * rejects with a `PreloadError` when any file that isn't `optional` fails to load. Awaiting it makes a missing
-     * file an error, instead of a game that starts without it. The events are dispatched as well, and a game that
-     * uses them instead can ignore the promise (its rejection isn't reported as unhandled).
+     * The returned promise resolves once the manifest's files were dealt with (with the ones that loaded, and the ones
+     * that failed), or rejects with a `PreloadError` when any file that isn't `optional` fails to load. Awaiting it
+     * makes a missing file an error, instead of a game that starts without it. The events are dispatched as well, and a
+     * game that uses them instead can ignore the promise (its rejection isn't reported as unhandled).
      *
      * @param manifest Has the information about the files (`optional` ones don't fail the promise).
      * @param basePath Base path for all the files in the manifest.
+     * @throws When a file's type isn't supported, or its path isn't a valid url (then none of the files is loaded).
      */
-    loadManifest(manifest: PreloadManifestEntry[], basePath?: string) {
-        const length = manifest.length;
-
-        if (typeof basePath === "undefined") {
-            basePath = "";
-        }
-
+    loadManifest(manifest: PreloadManifestEntry[], basePath = "") {
         // check all the files first, so an invalid one doesn't leave the others loading
-        for (const file of manifest) {
-            if (!Preload.getType(basePath + file.path)) {
+        const files = manifest.map((file) => {
+            const path = basePath + file.path;
+            const type = Preload.getType(path);
+
+            if (!type) {
                 throw new Error(`Invalid file type: ${file.path}`);
             }
-        }
 
-        // nothing to wait for (an empty manifest, with no other files loading)
-        if (length === 0 && this._total_items === 0) {
-            return Promise.resolve<PreloadCompleteData>({
-                failedIds: [],
-                loadedIds: [],
-            });
-        }
+            checkPath(path);
 
-        const promise = new Promise<PreloadCompleteData>((resolve, reject) => {
-            const required = new Set(
-                manifest
-                    .filter((file) => !file.optional)
-                    .map((file) => file.id),
-            );
-
-            this._pending_manifests.push({ required, resolve, reject });
+            return {
+                id: file.id,
+                path: path,
+                type: type,
+                optional: file.optional,
+            };
         });
+
+        const promise = this._preload
+            .loadManifest(files, { rejectOnError: true })
+            .then(completeData, (error: unknown) => {
+                throw error instanceof Utilities.PreloadError
+                    ? new PreloadError(
+                          error.failedIds,
+                          completeData(error.result),
+                      )
+                    : error;
+            });
 
         // a game that uses the events instead (and doesn't await it) doesn't get an unhandled rejection, but an
         // `await` still throws
         promise.catch(() => {});
-
-        for (let a = 0; a < length; a++) {
-            const file = manifest[a];
-
-            this.load(file.id, basePath + file.path);
-        }
 
         return promise;
     }
@@ -517,36 +369,36 @@ export class Preload extends EventDispatcher {
      * @param id The id of the file.
      */
     get(id: string) {
-        return this._data[id];
+        return this._preload.get(id);
     }
 
     /**
      * Get a loaded image, or `undefined` when there isn't one with that id.
      */
     getImage(id: string) {
-        return asImage(this._data[id]);
+        return this._preload.getImage(id);
     }
 
     /**
      * Get a loaded audio file (decoded), or `undefined` when there isn't one with that id.
      */
     getAudio(id: string) {
-        return asAudio(this._data[id]);
+        return this._preload.getAudio(id);
     }
 
     /**
      * Get a loaded text file, or `undefined` when there isn't one with that id.
      */
     getText(id: string) {
-        return asText(this._data[id]);
+        return this._preload.getText(id);
     }
 
     /**
-     * Get a loaded json file (parsed), or `undefined` when there isn't a file with that id. The data isn't checked
+     * Get a loaded json file (parsed), or `undefined` when there isn't one with that id. The data isn't checked
      * against `T`.
      */
     getJson<T = unknown>(id: string): T | undefined {
-        return this._data[id] as T | undefined;
+        return this._preload.getJson<T>(id);
     }
 
     /**
@@ -589,17 +441,43 @@ export namespace Preload {
         audio,
     }
 
-    // file extensions of each type
+    // the name of each type
     export type FileType = "image" | "json" | "text" | "audio";
 
+    // file extensions of each type
     export const EXTENSIONS: Record<FileType, string[]> = {
-        image: ["png", "jpg", "jpeg"],
+        image: [
+            "png",
+            "jpg",
+            "jpeg",
+            "gif",
+            "webp",
+            "avif",
+            "svg",
+            "bmp",
+            "ico",
+        ],
         json: ["json"],
         text: ["txt"],
-        audio: ["ogg", "mp3"],
+        audio: [
+            "ogg",
+            "oga",
+            "opus",
+            "mp3",
+            "wav",
+            "m4a",
+            "aac",
+            "flac",
+            "weba",
+        ],
     };
 
-    // XMLHttpRequest response type of each file type
+    /**
+     * The `XMLHttpRequest` response type of each file type.
+     *
+     * @deprecated The engine doesn't use it anymore: the files are loaded by the utilities' `Preload` (it's removed in
+     * v5).
+     */
     export const RESPONSE_TYPE: Record<FileType, XMLHttpRequestResponseType> = {
         image: "blob",
         json: "json",

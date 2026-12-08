@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Preload, PreloadError } from "./preload";
 
@@ -68,6 +69,13 @@ function record(preload: Preload) {
     return events;
 }
 
+/**
+ * Let the promises that are already settled run their callbacks (an audio file is decoded asynchronously).
+ */
+function flushPromises() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 beforeEach(function () {
     FakeRequest.all = [];
     vi.stubGlobal("XMLHttpRequest", FakeRequest);
@@ -75,6 +83,7 @@ beforeEach(function () {
 
 afterEach(function () {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 describe("Preload", function () {
@@ -85,15 +94,15 @@ describe("Preload", function () {
         preload.load("a", "a.json");
         preload.load("b", "b.json");
         request("a.json").fail("error");
-        request("b.json").succeed({ value: 1 });
+        request("b.json").succeed('{ "value": 1 }');
 
         expect(events.map((event) => event.type)).toEqual([
             "error",
             "fileload",
             "complete",
         ]);
-        expect(events[0].data.id).toBe("a");
-        expect(events[0].data.event).toBeInstanceOf(Event);
+        expect(events[0].data).toEqual({ id: "a", event: expect.any(Event) });
+        expect(events[1].data).toEqual({ id: "b", data: { value: 1 } });
         expect(events[2].data).toEqual({ failedIds: ["a"], loadedIds: ["b"] });
     });
 
@@ -104,6 +113,7 @@ describe("Preload", function () {
         preload.load("a", "a.json");
         preload.load("b", "b.json");
 
+        expect(preload.timeout).toBe(2);
         expect(request("a.json").timeout).toBe(2000);
 
         request("a.json").fail("abort");
@@ -114,6 +124,8 @@ describe("Preload", function () {
             "error",
             "complete",
         ]);
+        expect(events[0].data).toEqual({ id: "a", event: expect.any(Event) });
+        expect(events[1].data).toEqual({ id: "b", event: expect.any(Event) });
         expect(events[2].data.failedIds).toEqual(["a", "b"]);
     });
 
@@ -153,35 +165,37 @@ describe("Preload", function () {
         preload.load("a", "a.json");
         preload.load("b", "b.json");
         request("a.json").succeed("{ not json");
-        request("b.json").succeed(null); // what the browser gives for invalid json
+        request("b.json").succeed(""); // an empty file
 
         const errors = events.filter((event) => event.type === "error");
 
         expect(errors).toHaveLength(2);
-        expect(errors[0].data.error).toBeInstanceOf(SyntaxError);
-        expect(errors[1].data.error).toBeInstanceOf(Error);
+        expect(errors[0].data).toEqual({
+            id: "a",
+            error: expect.any(SyntaxError),
+        });
+        expect(errors[1].data.error).toBeInstanceOf(SyntaxError);
         expect(preload.get("a")).toBe(undefined);
     });
 
-    test("a listener that throws doesn't stop the loading from completing", function () {
+    test("a listener that throws doesn't stop the loading from completing (its error is reported)", function () {
+        const reportError = vi
+            .spyOn(window, "reportError")
+            .mockImplementation(() => {});
         const preload = new Preload();
+        const error = new Error("listener error");
         let completed = 0;
 
         preload.addEventListener("fileload", () => {
-            throw new Error("listener error");
+            throw error;
         });
         preload.addEventListener("complete", () => completed++);
         preload.load("a", "a.txt");
+        request("a.txt").succeed("data");
 
-        // calling the internal method directly, since a request's listener error isn't thrown back to the caller
-        expect(() =>
-            (
-                preload as unknown as {
-                    _loaded: (id: string, data: any) => void;
-                }
-            )._loaded("a", "data"),
-        ).toThrow("listener error");
+        expect(reportError).toHaveBeenCalledWith(error);
         expect(completed).toBe(1);
+        expect(preload.get("a")).toBe("data");
     });
 
     test("the complete event's lists aren't changed afterwards, and more files can be loaded from its listener", function () {
@@ -222,25 +236,26 @@ describe("Preload", function () {
 
     test("ids with the name of an object property are plain ids", function () {
         const preload = new Preload();
-        const data = { value: 1 };
 
         preload.load("__proto__", "a.json");
-        request("a.json").succeed(data);
+        request("a.json").succeed('{ "value": 1 }');
 
-        expect(preload.get("__proto__")).toBe(data);
+        expect(preload.get("__proto__")).toEqual({ value: 1 });
         expect(preload.get("toString")).toBe(undefined);
         expect(preload.get("value")).toBe(undefined);
     });
 
     test("getType() uses the file name's extension (ignoring the case and the url's query/hash)", function () {
         expect(Preload.getType("image.PNG")).toBe("image");
+        expect(Preload.getType("image.webp")).toBe("image");
+        expect(Preload.getType("jump.wav")).toBe("audio");
         expect(Preload.getType("data.json?v=2")).toBe("json");
         expect(Preload.getType("notes.txt#top")).toBe("text");
         expect(Preload.getType("/steal?q=.json")).toBe(null);
         expect(Preload.getType("folder.v2/file")).toBe(null);
     });
 
-    test("loadManifest() resolves with the complete data once all the files loaded", async function () {
+    test("loadManifest() resolves with the files once they all loaded", async function () {
         const preload = new Preload();
         const promise = preload.loadManifest(
             [
@@ -250,7 +265,7 @@ describe("Preload", function () {
             "data/",
         );
 
-        request("data/a.json").succeed({ value: 1 });
+        request("data/a.json").succeed('{ "value": 1 }');
         request("data/b.txt").succeed("text");
 
         await expect(promise).resolves.toEqual({
@@ -268,7 +283,7 @@ describe("Preload", function () {
             { id: "music", path: "music.txt", optional: true },
         ]);
 
-        request("level.json").succeed({ value: 1 });
+        request("level.json").succeed('{ "value": 1 }');
         request("map.json").succeed("x", 404);
         request("music.txt").fail("error");
 
@@ -276,10 +291,10 @@ describe("Preload", function () {
 
         expect(error).toBeInstanceOf(PreloadError);
         expect((error as PreloadError).failedIds).toEqual(["map"]);
-        expect((error as PreloadError).data.failedIds).toEqual([
-            "map",
-            "music",
-        ]);
+        expect((error as PreloadError).data).toEqual({
+            failedIds: ["map", "music"],
+            loadedIds: ["level"],
+        });
 
         // the events are dispatched as well
         expect(
@@ -312,7 +327,7 @@ describe("Preload", function () {
             { id: "music", path: "music.txt", optional: true },
         ]);
 
-        request("level.json").succeed({ value: 1 });
+        request("level.json").succeed('{ "value": 1 }');
         request("music.txt").fail("timeout");
 
         await expect(promise).resolves.toEqual({
@@ -322,6 +337,9 @@ describe("Preload", function () {
     });
 
     test("loadManifest() settles even when a complete listener throws", async function () {
+        const reportError = vi
+            .spyOn(window, "reportError")
+            .mockImplementation(() => {});
         const preload = new Preload();
 
         preload.addEventListener("complete", () => {
@@ -330,36 +348,171 @@ describe("Preload", function () {
 
         const promise = preload.loadManifest([{ id: "a", path: "a.txt" }]);
 
-        // calling the internal method directly, since a request's listener error isn't thrown back to the caller
-        expect(() =>
-            (
-                preload as unknown as {
-                    _loaded: (id: string, data: any) => void;
-                }
-            )._loaded("a", "data"),
-        ).toThrow("listener error");
+        request("a.txt").succeed("data");
 
         await expect(promise).resolves.toEqual({
             failedIds: [],
             loadedIds: ["a"],
         });
+        expect(reportError).toHaveBeenCalledTimes(1);
     });
 
-    test("loadManifest() with an empty manifest resolves right away, and an invalid file type throws before loading anything", async function () {
+    test("loadManifest() resolves with its own files (the complete event has the files of all the calls)", async function () {
         const preload = new Preload();
+        const events = record(preload);
+        const first = preload.loadManifest([{ id: "a", path: "a.txt" }]);
+        const second = preload.loadManifest([{ id: "b", path: "b.txt" }]);
+
+        // the first one is done before the other
+        request("a.txt").succeed("a");
+        await expect(first).resolves.toEqual({
+            failedIds: [],
+            loadedIds: ["a"],
+        });
+
+        request("b.txt").fail("error");
+
+        const error = await second.catch((error: unknown) => error);
+
+        expect((error as PreloadError).data).toEqual({
+            failedIds: ["b"],
+            loadedIds: [],
+        });
+        expect(events.filter((event) => event.type === "complete")).toEqual([
+            { type: "complete", data: { failedIds: ["b"], loadedIds: ["a"] } },
+        ]);
+    });
+
+    test("loadManifest() with an empty manifest resolves, and dispatches the complete event", async function () {
+        const preload = new Preload();
+        const events = record(preload);
 
         await expect(preload.loadManifest([])).resolves.toEqual({
             failedIds: [],
             loadedIds: [],
         });
+        expect(events).toEqual([
+            { type: "complete", data: { failedIds: [], loadedIds: [] } },
+        ]);
+    });
+
+    test("a file with an invalid type or path throws before loading anything", function () {
+        const preload = new Preload();
 
         expect(() =>
             preload.loadManifest([
                 { id: "a", path: "a.json" },
                 { id: "b", path: "b.unknown" },
             ]),
-        ).toThrow("Invalid file type");
+        ).toThrow("Invalid file type: b.unknown");
+        expect(() =>
+            preload.loadManifest([
+                { id: "a", path: "a.json" },
+                { id: "b", path: "http://[b.json" },
+            ]),
+        ).toThrow("Invalid path: http://[b.json");
+        expect(() => preload.load("a", "a.unknown")).toThrow(
+            "Invalid file type.",
+        );
+        expect(() => preload.load("a", "a.txt", 7 as Preload.TYPES)).toThrow(
+            "Invalid file type.",
+        );
+        expect(() => preload.load("a", "http://[a.txt")).toThrow(
+            "Invalid path",
+        );
         expect(FakeRequest.all).toHaveLength(0);
+    });
+
+    test("without a page (in tests that fake the requests), the path isn't checked", function () {
+        const preload = new Preload();
+
+        vi.stubGlobal("document", undefined);
+        preload.load("a", "a.txt");
+        vi.unstubAllGlobals();
+        vi.stubGlobal("XMLHttpRequest", FakeRequest);
+
+        request("a.txt").succeed("a");
+        expect(preload.getText("a")).toBe("a");
+    });
+
+    test("a file loaded with a type is that type, whatever its extension", function () {
+        const preload = new Preload();
+
+        preload.load("notes", "notes.json", Preload.TYPES.text);
+        request("notes.json").succeed('{ "value": 1 }');
+
+        expect(preload.getText("notes")).toBe('{ "value": 1 }');
+        expect(preload.getJson("notes")).toBe(undefined);
+    });
+
+    test("with saveGlobal, the files are on Game.Preload as well", function () {
+        const preload = new Preload({ saveGlobal: true });
+
+        preload.load("level", "level.json");
+        request("level.json").succeed('{ "cars": 3 }');
+
+        expect(Preload.requireJson("level")).toEqual({ cars: 3 });
+        expect(Preload.get("level")).toBe(preload.get("level"));
+
+        delete Preload.DATA["level"];
+    });
+
+    test("an audio file fails where audio isn't supported", async function () {
+        const preload = new Preload();
+        const events = record(preload);
+
+        preload.load("music", "music.ogg");
+        expect(request("music.ogg").responseType).toBe("arraybuffer");
+        request("music.ogg").succeed(new ArrayBuffer(8));
+        await flushPromises();
+
+        expect(events.map((event) => event.type)).toEqual([
+            "error",
+            "complete",
+        ]);
+        expect(events[0].data.error).toEqual(
+            new Error("Audio isn't supported."),
+        );
+    });
+
+    test("an audio file is decoded into the AudioBuffer that Sound.play() takes", async function () {
+        const buffer = { duration: 10 } as AudioBuffer;
+
+        // a new `Sound` module (it keeps its audio context in the module), with a fake audio context
+        vi.stubGlobal(
+            "AudioContext",
+            class {
+                state = "running";
+                destination = {};
+                onstatechange = null;
+
+                createGain() {
+                    return { gain: { value: 1 }, connect() {} };
+                }
+
+                decodeAudioData(
+                    _data: ArrayBuffer,
+                    onSuccess: (buffer: AudioBuffer) => void,
+                ) {
+                    onSuccess(buffer);
+                }
+            },
+        );
+        vi.resetModules();
+
+        const Sound = await import("./sound");
+        const module = await import("./preload");
+
+        Sound.init();
+
+        const preload = new module.Preload({ saveGlobal: true });
+
+        preload.load("music", "music.mp3");
+        request("music.mp3").succeed(new ArrayBuffer(8));
+        await flushPromises();
+
+        expect(preload.requireAudio("music")).toBe(buffer);
+        expect(module.Preload.getAudio("music")).toBe(buffer);
     });
 
     test("the require*() getters return the file, or throw an error naming the id", function () {
@@ -368,7 +521,7 @@ describe("Preload", function () {
         preload.load("text", "a.txt");
         preload.load("data", "b.json");
         request("a.txt").succeed("hello");
-        request("b.json").succeed({ value: 1 });
+        request("b.json").succeed('{ "value": 1 }');
 
         expect(preload.requireText("text")).toBe("hello");
         expect(preload.requireJson<{ value: number }>("data").value).toBe(1);
@@ -389,11 +542,12 @@ describe("Preload", function () {
         preload.load("text", "a.txt");
         preload.load("data", "b.json");
         request("a.txt").succeed("hello");
-        request("b.json").succeed({ value: 1 });
+        request("b.json").succeed('{ "value": 1 }');
 
         expect(preload.getText("text")).toBe("hello");
         expect(preload.getText("data")).toBe(undefined);
         expect(preload.getJson<{ value: number }>("data")?.value).toBe(1);
+        expect(preload.getJson("text")).toBe(undefined);
         expect(preload.getJson("missing")).toBe(undefined);
         expect(preload.getImage("text")).toBe(undefined);
         expect(preload.getAudio("text")).toBe(undefined);

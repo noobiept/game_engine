@@ -35,6 +35,9 @@ entries of 3.0.0 first.
   screen readers: the canvas is an image named after it (`role="img"`). They
   can't tell what's drawn on a canvas, so they leave out one without a label. A
   `Canvas` takes a `label` as well.
+- `Game.Preload` loads more formats: gif, webp, avif, svg, bmp and ico images,
+  and oga, opus, wav, m4a, aac, flac and weba audio files (the ones the
+  utilities' `Preload` loads, see `Preload.EXTENSIONS`).
 
 ### Changed
 
@@ -44,6 +47,24 @@ entries of 3.0.0 first.
   utilities as well can update them separately (section 8 of the
   [migration guide](MIGRATION.md) has the changes games are most likely to
   notice).
+- `Game.Preload` loads the files with the utilities' `Preload` (it was a copy of
+  an older one), and keeps its API. What a game can notice:
+    - `loadManifest()` settles once its own files are done, with only them
+      (it waited for every file that was loading, and had all of them). The
+      `complete` event still has every file, and it comes after an empty
+      manifest as well.
+    - The getters of the object return its files with `saveGlobal` as well
+      (they returned `undefined`), and `getJson()` returns `undefined` for a
+      file that isn't json, like the other typed getters do for theirs.
+    - A json file with just `null` in it loads (it failed, since the browser
+      gives `null` for invalid json as well).
+    - A path that isn't a valid url throws before any file is loaded, like a
+      file of an unknown type (`loadManifest()` threw after the files before
+      it started loading).
+    - `timeout` is read-only (it's given to the constructor). The protected
+      methods and properties are gone (a class that extends `Preload` could
+      use them), and `Preload.RESPONSE_TYPE` is deprecated (the engine doesn't
+      use it anymore).
 - `HighScore.init()` no longer warns when the storage can't be read (it starts
   with no scores, as before). Adding a score that can't be saved still warns.
 - `Game.Html`'s buttons are `<button>` elements (they were `<span>`s, which only
