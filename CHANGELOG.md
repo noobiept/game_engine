@@ -108,6 +108,11 @@ entries of 3.0.0 first.
   the space after a `preText` was on the wrong side, and the buttons of a
   `Message` weren't at the end of their line. The engine's CSS uses the start
   and end sides now, instead of left and right.
+- An audio file that can't be decoded was reported twice: in the `error` event
+  of `Game.Preload`, and as an unhandled promise rejection (an
+  `Uncaught (in promise) EncodingError` in the console). `Sound.decodeAudio()`
+  uses the promise of the browser's `decodeAudioData()` now, instead of its
+  callbacks.
 
 ## [4.4.0] - 2026-11-21
 

@@ -211,7 +211,9 @@ export function decodeAudio(
         return false;
     }
 
-    CTX.decodeAudioData(data, successCallback, errorCallback);
+    // its promise instead of its callbacks: with the callbacks, the browser rejects the promise as well (for a file that
+    // can't be decoded), which would be an unhandled rejection
+    CTX.decodeAudioData(data).then(successCallback, errorCallback);
     return true;
 }
 

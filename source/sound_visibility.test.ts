@@ -10,6 +10,7 @@ class FakeAudioContext {
     static initialState: "running" | "suspended" = "running";
     static autoplayAllowed = true; // if `resume()` works (browsers only allow it after the user interacted with the page)
     static slowResume = false; // if `resume()` only finishes when the test calls `finishResume()` (like a browser)
+    static decodeFails = false; // if `decodeAudioData()` fails (the data isn't audio)
 
     onstatechange: (() => void) | null = null;
     pendingResume: (() => void) | null = null;
@@ -71,6 +72,26 @@ class FakeAudioContext {
         this.pendingResume?.();
         this.pendingResume = null;
     }
+
+    // like a browser, it calls the callbacks (when they're given), and settles its promise as well
+    decodeAudioData(
+        _data: ArrayBuffer,
+        onSuccess?: (buffer: AudioBuffer) => void,
+        onError?: (error: DOMException) => void,
+    ) {
+        if (FakeAudioContext.decodeFails) {
+            const error = new DOMException(
+                "Unable to decode audio data",
+                "EncodingError",
+            );
+
+            queueMicrotask(() => onError?.(error));
+            return Promise.reject(error);
+        }
+
+        queueMicrotask(() => onSuccess?.(BUFFER));
+        return Promise.resolve(BUFFER);
+    }
 }
 
 const BUFFER = { duration: 10 } as AudioBuffer;
@@ -92,6 +113,7 @@ async function initSound(state: "running" | "suspended" = "running") {
 beforeEach(function () {
     FakeAudioContext.autoplayAllowed = true;
     FakeAudioContext.slowResume = false;
+    FakeAudioContext.decodeFails = false;
     setDocumentHidden(false);
     vi.stubGlobal("AudioContext", FakeAudioContext);
 });
@@ -186,6 +208,35 @@ describe("Sound while the page is hidden", function () {
 
         expect(Sound.play(lookalike)).toBe(null);
         expect(Preload.getAudio("lookalike")).toBe(undefined);
+    });
+});
+
+describe("Sound.decodeAudio()", function () {
+    test("calls the callback of what happened, once (without an unhandled rejection for data that isn't audio)", async function () {
+        const unhandled: unknown[] = [];
+        const onUnhandled = (reason: unknown) => unhandled.push(reason);
+
+        process.on("unhandledRejection", onUnhandled);
+
+        const { Sound } = await initSound();
+        const onSuccess = vi.fn();
+        const onError = vi.fn();
+
+        expect(Sound.decodeAudio(new ArrayBuffer(8), onSuccess, onError)).toBe(
+            true,
+        );
+        FakeAudioContext.decodeFails = true;
+        Sound.decodeAudio(new ArrayBuffer(8), onSuccess, onError);
+
+        // let the rejection be reported, if it's unhandled
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        process.off("unhandledRejection", onUnhandled);
+
+        expect(onSuccess).toHaveBeenCalledTimes(1);
+        expect(onSuccess).toHaveBeenCalledWith(BUFFER);
+        expect(onError).toHaveBeenCalledTimes(1);
+        expect(onError.mock.calls[0][0].name).toBe("EncodingError");
+        expect(unhandled).toEqual([]);
     });
 });
 

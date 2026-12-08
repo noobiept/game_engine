@@ -490,11 +490,8 @@ describe("Preload", function () {
                     return { gain: { value: 1 }, connect() {} };
                 }
 
-                decodeAudioData(
-                    _data: ArrayBuffer,
-                    onSuccess: (buffer: AudioBuffer) => void,
-                ) {
-                    onSuccess(buffer);
+                decodeAudioData() {
+                    return Promise.resolve(buffer);
                 }
             },
         );
