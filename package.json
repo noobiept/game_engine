@@ -94,6 +94,6 @@
         "docs:build": "typedoc --plugin typedoc-plugin-markdown --out docs/ source/index.ts --name \"Game Engine\" --readme none --formatWithPrettier"
     },
     "dependencies": {
-        "@drk4/utilities": "^9.0.0"
+        "@drk4/utilities": "^9.1.0"
     }
 }

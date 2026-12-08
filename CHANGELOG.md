@@ -38,7 +38,7 @@ entries of 3.0.0 first.
 
 ### Changed
 
-- `@drk4/utilities` is updated to v9 (see its
+- `@drk4/utilities` is updated to v9 (9.1.0, see its
   [changelog](https://github.com/noobiept/utilities/blob/master/CHANGELOG.md)).
   The engine has its own copy of what it uses, so a game that imports the
   utilities as well can update them separately (section 8 of the

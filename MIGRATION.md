@@ -32,7 +32,7 @@ TypeScript's [`noImplicitOverride`](https://www.typescriptlang.org/tsconfig/#noI
 `Game.Utilities` is gone, so `@drk4/utilities` becomes a direct dependency, and the engine requires v9 of it. Update both together, to the latest 4.x (this guide uses what was added up to v4.4, like `Cooldown`, the game loop events, `Game.Timeout`, `Game.Stopwatch` and `override: "properties"`):
 
 ```sh
-pnpm add @drk4/game-engine@^4.4.0 @drk4/utilities@^9.0.0
+pnpm add @drk4/game-engine@^4.4.0 @drk4/utilities@^9.1.0
 ```
 
 Then check the version that was installed (`pnpm list @drk4/game-engine`). With pnpm's `minimumReleaseAge` setting, releases newer than that age aren't installed right away:
@@ -185,7 +185,7 @@ Most games don't need to do anything for these, but check the ones a game uses:
 
 The utilities have breaking changes of their own (see [its changelog](https://github.com/noobiept/utilities/blob/master/CHANGELOG.md)). The ones games are most likely to notice, from v8:
 
-- The utilities' own `Preload` (not `Game.Preload`) dispatches `error` for HTTP error statuses and for files that can't be parsed or decoded. A game that uses it and only listens to `complete` should check its `failed_ids` (with an underscore, unlike `Game.Preload`'s `failedIds`) before starting, or a missing file only shows up later as a crash when it's used.
+- The utilities' own `Preload` (not `Game.Preload`) dispatches `error` for HTTP error statuses and for files that can't be parsed or decoded. A game that uses it and only listens to `complete` should check its `failedIds` (`failed_ids` before v9.1) before starting, or a missing file only shows up later as a crash when it's used.
 - `Timer` counts real elapsed time. Its `onTick` is still called once per interval callback, but the browser slows those down in a background tab, and then the time jumps several seconds at once. Read `getTimeMilliseconds()` instead of counting `onTick` calls. A `Timer` also keeps running while the game loop is paused (a hidden page). Stopping it on the loop's `pause` event loses up to an interval each time, and a timer started while the loop is paused gets no `pause` event. Before v8, a `Timer` added its interval on each callback, which browsers run about once a second in a background tab, so a timer with an interval under a second nearly stopped while the page was hidden. Either way, what a hidden page does to a time is a decision to make (see "A measured time" in section 6).
 - `Dialog` titles and bodies given as strings are set as plain text. Pass an `HTMLElement` for markup.
 - A modal `Dialog` takes the focus when it opens, and makes the page behind it inert. A game that styles the dialog itself (instead of importing the utilities' `dialog.css`) should add `.dialog:focus { outline: none; }`, or the browser draws its focus ring around the whole dialog when it's opened from a key press.
@@ -200,6 +200,8 @@ And from v9:
 - `createEnum()` was removed. Use an `as const` object, or a TypeScript `enum` where the name is looked up from the value (`Value[value]`, like the `minesweeper` example does).
 - The utilities' own `EventDispatcher` (not the engine's) returns a function that removes the listener from `addEventListener()`, and a listener that throws no longer stops the others (its error is reported instead).
 - `round()` rounds a negative half away from zero, like a positive one (`round(-2.5, 0)` is `-3`).
+
+And from v9.1, a few names are deprecated (they still work, and are removed in v10): the `failed_ids` and `loaded_ids` of `Preload`'s results (use `failedIds` and `loadedIds`), the `partial_daytime` and `short_string` formats of `timeToString()` and `Timer` (use `partialDaytime` and `shortString`), and a string as the third argument of `withTimeout()` (use `{ message }`).
 
 ## 9. Testing the update
 
