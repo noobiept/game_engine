@@ -347,7 +347,7 @@ export class Tween {
             const start = startProperties[property];
             const end = step.end_properties[property];
 
-            this._element[property] = start + (end - start) * value;
+            this._element[property] = Utilities.lerp(start, end, value);
         }
     }
 

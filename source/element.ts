@@ -205,11 +205,11 @@ export abstract class Element extends EventDispatcher {
             turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
 
         ctx.globalAlpha *= drawnOpacity(
-            lerp(this._previous_opacity, this.opacity, alpha),
+            Utilities.lerp(this._previous_opacity, this.opacity, alpha),
         );
         ctx.translate(
-            lerp(this._previous_x, this._x, alpha),
-            lerp(this._previous_y, this._y, alpha),
+            Utilities.lerp(this._previous_x, this._x, alpha),
+            Utilities.lerp(this._previous_y, this._y, alpha),
         );
         ctx.scale(
             lerpScale(this._previous_scale_x, this.scaleX, alpha),
@@ -764,12 +764,6 @@ export abstract class Element extends EventDispatcher {
     }
 }
 
-// not the utilities' `lerp`, which is exact at the ends instead: this one keeps a value that doesn't change exactly as
-// it is (the other one moves some by a rounding error), and the drawing never needs the end (`alpha` is below 1)
-function lerp(from: number, to: number, alpha: number) {
-    return from + (to - from) * alpha;
-}
-
 /**
  * The canvas ignores a `globalAlpha` outside of 0 to 1 (it keeps the one it had), so an opacity past them (from a tween
  * with an ease function that goes past the end value, like `backOut`) would be drawn fully opaque.
@@ -783,5 +777,5 @@ function drawnOpacity(opacity: number) {
  * through `0`) between the two steps.
  */
 function lerpScale(from: number, to: number, alpha: number) {
-    return from * to < 0 ? to : lerp(from, to, alpha);
+    return from * to < 0 ? to : Utilities.lerp(from, to, alpha);
 }

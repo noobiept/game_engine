@@ -139,6 +139,33 @@ describe("Game.setFixedTimestep()", function () {
         expect(drawn[drawn.length - 1].x).toBeGreaterThanOrEqual(rect.x - 1);
     });
 
+    test("an element that doesn't move is drawn exactly where it is (not off by a rounding error)", function () {
+        const rect = new Rectangle({
+            x: 123.4,
+            y: 45.6,
+            width: 10,
+            height: 10,
+            color: "red",
+        });
+
+        rect.opacity = 0.7;
+        rect.scaleX = 1.3;
+        Game.addElement(rect);
+        Game.setFixedTimestep(1 / 60);
+
+        // a second at 144Hz, with the frames at many points between two steps
+        driver.run(144, 144);
+
+        expect(drawn).toHaveLength(144);
+
+        for (const draw of drawn) {
+            expect(draw.x).toBe(123.4);
+            expect(draw.y).toBe(45.6);
+            expect(draw.opacity).toBe(0.7);
+            expect(draw.scaleX).toBe(1.3);
+        }
+    });
+
     test("an element moved with resetInterpolation(), or just added, is drawn where it is", function () {
         const rect = new Rectangle({ width: 10, height: 10, color: "red" });
         let teleport = false;
