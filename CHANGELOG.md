@@ -97,9 +97,9 @@ entries of 3.0.0 first.
   a modal one is open.
 - `Game.Keyboard` kept a bound Enter or Space from clicking a button that the
   player went to with the keyboard (Tab), so a game's menu couldn't be used from
-  the keyboard. They click it now, but not a button that was clicked: it keeps
-  the focus, and the game still gets them (also when the window gets the focus
-  back).
+  the keyboard. They click it now (and Enter follows a link), but not a button
+  that was clicked: it keeps the focus, and the game still gets them (also when
+  the focus comes back to it from another window, or from a dialog).
 - `Html.Text` called its callback on the Enter that picks a word in an input
   method (for Chinese or Japanese, for example), before the player was done
   typing. It's called when Enter is pressed now (it was when released), but not

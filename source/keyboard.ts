@@ -21,8 +21,10 @@ let KEYBOARD_INPUT = false; // the last input was from the keyboard (not a point
 let KEYBOARD_FOCUSED: EventTarget | null = null; // the element that got the focus from the keyboard
 let REFOCUSING = false; // the window is getting the focus back (and its element too, but not from the keyboard)
 
-// the elements that Enter and Space click (the form fields get all the keys already)
-const CLICKABLE = "button, a[href], summary, [role='button']";
+// the elements that Enter and Space click (the form fields get all the keys already), but Space doesn't follow a link
+// (it scrolls the page)
+const CLICKED_BY_ENTER = "button, a[href], summary, [role='button']";
+const CLICKED_BY_SPACE = "button, summary, [role='button']";
 
 /**
  * Keyboard controls: name the game's actions and bind keys to them when the game starts, then the game code only asks
@@ -39,9 +41,9 @@ const CLICKABLE = "button, a[href], summary, [role='button']";
  * - Keys typed in a form field (an `<input>`, `<textarea>`, `<select>` or an editable element) are ignored. So are the
  *   keys that go to a `<dialog>`, and all of them while a modal one is open, so Enter and Space click its buttons and
  *   Escape closes it (like with the utilities' `Dialog`, which moves the focus to its buttons). Enter and Space also
- *   click a button (or link) that the player went to with the keyboard, but not one that was clicked: it keeps the
- *   focus, and the game still gets them. Take the focus away from a button that starts the game (hide the menu, or
- *   call its `blur()`), or they keep clicking it.
+ *   click a button that the player went to with the keyboard (and Enter follows a link), but not one that was
+ *   clicked: it keeps the focus, and the game still gets them. Take the focus away from a button that starts the
+ *   game (hide the menu, or call its `blur()`), or they keep clicking it.
  * - The bound keys don't do their default browser action (the arrows and space scroll the page), see `preventDefault`.
  *   With `Ctrl`, `Cmd` or `Alt` held they do, so the browser's shortcuts keep working (`Cmd + R` reloads the page).
  *
@@ -223,10 +225,25 @@ function onPointerDown() {
 }
 
 function onFocusIn(event: FocusEvent) {
+    const target = event.target;
+    const from = event.relatedTarget; // the element that had the focus
+
     // the element that had the focus before the window lost it gets it back, the same way it got it
-    if (!REFOCUSING) {
-        KEYBOARD_FOCUSED = KEYBOARD_INPUT ? event.target : null;
+    if (REFOCUSING) {
+        return;
     }
+
+    // the focus goes into a dialog (the keys that go there are left to it anyway), or back from one that was closed
+    // (the browser gives it back to the element that had it before): that element keeps the way it got the focus, as
+    // a key that closed the dialog didn't move the focus to it
+    if (
+        (target instanceof Element && target.closest("dialog") !== null) ||
+        (from instanceof Element && from.closest("dialog:not([open])") !== null)
+    ) {
+        return;
+    }
+
+    KEYBOARD_FOCUSED = KEYBOARD_INPUT ? target : null;
 }
 
 function onWindowFocus() {
@@ -296,7 +313,8 @@ function preventDefault(event: KeyboardEvent) {
 /**
  * If the key is for the game. It isn't when it goes to a form field (what's typed there isn't for the game) or to a
  * dialog (Enter and Space click its buttons, Escape closes it), or while a modal dialog is open (the page behind it
- * is inert, wherever the focus is). Nor is Enter or Space on a button that the player went to with the keyboard.
+ * is inert, wherever the focus is). Nor is Enter or Space on a button that the player went to with the keyboard (or
+ * Enter on a link).
  */
 function isForTheGame(event: KeyboardEvent) {
     const target = event.target;
@@ -309,8 +327,8 @@ function isForTheGame(event: KeyboardEvent) {
             target.isContentEditable ||
             target.closest("dialog") !== null ||
             (target === KEYBOARD_FOCUSED &&
-                (event.key === "Enter" || event.key === " ") &&
-                target.matches(CLICKABLE)))
+                ((event.key === "Enter" && target.matches(CLICKED_BY_ENTER)) ||
+                    (event.key === " " && target.matches(CLICKED_BY_SPACE)))))
     ) {
         return false;
     }
@@ -320,8 +338,14 @@ function isForTheGame(event: KeyboardEvent) {
 
 function isModalDialogOpen() {
     for (const dialog of document.querySelectorAll("dialog[open]")) {
-        if (dialog.matches(":modal")) {
-            return true;
+        // the `:modal` selector is from Chrome 105, Firefox 103 and Safari 15.6, it throws in the browsers before
+        // them (where only the keys that go to the dialog are left to it)
+        try {
+            if (dialog.matches(":modal")) {
+                return true;
+            }
+        } catch {
+            return false;
         }
     }
 
@@ -339,12 +363,15 @@ function clearKeys() {
 }
 
 /**
- * Let go of all the keys, and forget the `Keyboard` objects (for tests, see `resetGame()` in
+ * Let go of all the keys, and forget the `Keyboard` objects and how the focus moved (for tests, see `resetGame()` in
  * `@drk4/game-engine/testing`).
  */
 export function _reset() {
     clearKeys();
     ALL_KEYBOARDS.clear();
+    KEYBOARD_INPUT = false;
+    KEYBOARD_FOCUSED = null;
+    REFOCUSING = false;
 }
 
 /**

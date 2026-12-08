@@ -112,6 +112,68 @@ describe("@drk4/game-engine/testing", function () {
         expect(event.defaultPrevented).toBe(false);
     });
 
+    test("resetGame() forgets how the focus moved, so a key of a test doesn't make a button of the next one reached with the keyboard", function () {
+        const button = document.createElement("button");
+        document.body.appendChild(button);
+        new Keyboard({ fire: "Space" }); // (the engine listens to the keys from the first one on)
+
+        function tab() {
+            document.body.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    code: "Tab",
+                    key: "Tab",
+                    bubbles: true,
+                }),
+            );
+        }
+
+        // if Space on the button is for the game (instead of clicking it)
+        function spaceIsForTheGame() {
+            const controls = new Keyboard({ fire: "Space" });
+            const event = new KeyboardEvent("keydown", {
+                code: "Space",
+                key: " ",
+                bubbles: true,
+                cancelable: true,
+            });
+
+            button.dispatchEvent(event);
+            button.dispatchEvent(
+                new KeyboardEvent("keyup", {
+                    code: "Space",
+                    key: " ",
+                    bubbles: true,
+                }),
+            );
+            controls.destroy();
+
+            return event.defaultPrevented;
+        }
+
+        // the test before ended with a key, and this one focuses the button
+        tab();
+        resetGame();
+        button.focus();
+        expect(spaceIsForTheGame()).toBe(true);
+
+        // the test before reached the button with the keyboard, and it still has the focus
+        button.blur();
+        tab();
+        button.focus();
+        resetGame();
+        expect(spaceIsForTheGame()).toBe(true);
+
+        // the test before ended as the window got the focus back, and this one reaches the button with the keyboard
+        button.blur();
+        window.dispatchEvent(new FocusEvent("focus"));
+        resetGame();
+        tab();
+        button.focus();
+        expect(spaceIsForTheGame()).toBe(false);
+
+        button.remove();
+    });
+
     test("resetGame() works before Game.init() too", function () {
         expect(() => resetGame()).not.toThrow();
     });

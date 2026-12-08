@@ -347,7 +347,80 @@ describe("Keyboard", function () {
         button.remove();
     });
 
-    test("Enter and Space on a focusable canvas reached with Tab are for the game, but Enter on a link goes to it", function () {
+    test("a button keeps the way it got the focus when a dialog that was closed with a key gives it back", function () {
+        const help = document.createElement("button");
+        const dialog = document.createElement("dialog");
+        const ok = document.createElement("button");
+
+        dialog.appendChild(ok);
+        document.body.append(help, dialog);
+
+        // the button opens the dialog, and once it's closed with a key the browser gives the focus back to the button
+        // (like `showModal()` and `close()` do, which jsdom doesn't have)
+        function openAndCloseTheDialog(closeKey: string) {
+            dialog.setAttribute("open", "");
+            ok.focus();
+            key("keydown", closeKey, { key: closeKey, target: ok });
+            dialog.removeAttribute("open");
+            help.focus();
+            key("keyup", closeKey, { key: closeKey, target: help });
+        }
+
+        // clicked: the game still gets Enter and Space
+        help.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        help.focus();
+        openAndCloseTheDialog("Enter");
+
+        expect(
+            key("keydown", "Space", { key: " ", target: help })
+                .defaultPrevented,
+        ).toBe(true);
+        expect(controls.isHeld("fire")).toBe(true);
+        key("keyup", "Space", { key: " ", target: help });
+
+        // reached with the keyboard: they still click it
+        help.blur();
+        key("keydown", "Tab", { key: "Tab" });
+        help.focus();
+        openAndCloseTheDialog("Escape");
+
+        expect(
+            key("keydown", "Space", { key: " ", target: help })
+                .defaultPrevented,
+        ).toBe(false);
+        expect(controls.isHeld("fire")).toBe(false);
+        key("keyup", "Space", { key: " ", target: help });
+
+        help.remove();
+        dialog.remove();
+    });
+
+    test("a button reached with Tab from a dialog that is still open gets Enter and Space", function () {
+        const dialog = document.createElement("dialog");
+        const close = document.createElement("button");
+        const button = document.createElement("button");
+
+        dialog.appendChild(close);
+        dialog.setAttribute("open", ""); // like `show()`
+        document.body.append(dialog, button);
+
+        close.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        close.focus();
+        key("keydown", "Tab", { key: "Tab", target: close });
+        button.focus();
+
+        expect(
+            key("keydown", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(false);
+        expect(controls.isHeld("fire")).toBe(false);
+        key("keyup", "Space", { key: " ", target: button });
+
+        dialog.remove();
+        button.remove();
+    });
+
+    test("Enter and Space on a focusable canvas reached with Tab are for the game, and so is Space on a link (only Enter follows it)", function () {
         const canvas = Game.getCanvas().getHtmlCanvasElement();
 
         canvas.tabIndex = 0;
@@ -377,6 +450,14 @@ describe("Keyboard", function () {
         expect(menu.wasPressed("confirm")).toBe(false);
         key("keyup", "Enter", { key: "Enter", target: link });
 
+        // Space scrolls the page there (unless the game keeps it from that)
+        expect(
+            key("keydown", "Space", { key: " ", target: link })
+                .defaultPrevented,
+        ).toBe(true);
+        expect(controls.isHeld("fire")).toBe(true);
+        key("keyup", "Space", { key: " ", target: link });
+
         menu.destroy();
         link.remove();
     });
@@ -397,6 +478,25 @@ describe("Keyboard", function () {
 
         expect(key("keydown", "ArrowRight").defaultPrevented).toBe(false);
         expect(controls.isHeld("right")).toBe(false);
+
+        dialog.remove();
+    });
+
+    test("the keys still work while a dialog is open in a browser where the :modal selector throws (before it had it)", function () {
+        const dialog = document.createElement("dialog");
+        dialog.setAttribute("open", "");
+        document.body.appendChild(dialog);
+
+        vi.spyOn(dialog, "matches").mockImplementation((selectors: string) => {
+            throw new DOMException(
+                `'${selectors}' is not a valid selector`,
+                "SyntaxError",
+            );
+        });
+
+        expect(key("keydown", "Space").defaultPrevented).toBe(true);
+        expect(controls.isHeld("fire")).toBe(true);
+        key("keyup", "Space");
 
         dialog.remove();
     });
