@@ -21,7 +21,7 @@ export type TweenStep =
           action: TweenAction.properties;
           duration: number;
           end_properties: TweenProperties;
-          ease: (value: number) => number;
+          ease: Utilities.EasingFunction;
       }
     | {
           action: TweenAction.wait;
@@ -116,7 +116,7 @@ export class Tween {
     to(
         properties: TweenProperties,
         duration: number,
-        ease?: (value: number) => number,
+        ease?: Utilities.EasingFunction,
     ) {
         if (typeof ease === "undefined") {
             ease = Tween.Ease.linear;

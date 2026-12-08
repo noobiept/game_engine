@@ -1,3 +1,4 @@
+import type { EasingName } from "@drk4/utilities";
 import { Game, runOnLoad } from "../shared";
 
 runOnLoad(function () {
@@ -40,7 +41,7 @@ runOnLoad(function () {
 
     // example 2: the same move with different ease functions (they start and end together, but go at a different
     // speed on the way, and some go past the end)
-    const eases: (keyof typeof Game.Tween.Ease)[] = [
+    const eases: EasingName[] = [
         "linear",
         "quadIn",
         "quadOut",
