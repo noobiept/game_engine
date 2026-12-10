@@ -1,7 +1,7 @@
 import { Game, runOnLoad } from "../shared";
 
-runOnLoad(function () {
-    Game.init({ container: document.body, width: 300, height: 300 });
+runOnLoad(async function () {
+    await Game.init({ container: document.body, width: 300, height: 300 });
 
     const container = new Game.Container();
 

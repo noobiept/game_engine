@@ -15,8 +15,8 @@ const Main: MainState = {
     restart: function () {},
 };
 
-runOnLoad(function () {
-    Game.init({ container: document.body, width: 400, height: 400 });
+runOnLoad(async function () {
+    await Game.init({ container: document.body, width: 400, height: 400 });
 
     // set up the game menu
     const menu = new Game.Html.HtmlContainer({ cssId: "GameMenu" });

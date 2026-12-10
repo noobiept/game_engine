@@ -1,4 +1,5 @@
 import { Element, ElementArgs } from "./element";
+import type { Renderer } from "./renderer/renderer";
 
 export interface BitmapArgs extends ElementArgs {
     image: HTMLImageElement;
@@ -31,11 +32,10 @@ export class Bitmap extends Element {
         this._source_y = 0;
     }
 
-    drawElement(ctx: CanvasRenderingContext2D) {
-        ctx.save();
-        ctx.beginPath();
-        this._applyTransform(ctx);
-        ctx.drawImage(
+    drawElement(renderer: Renderer) {
+        renderer.save();
+        this._applyTransform(renderer);
+        renderer.drawImage(
             this._image,
             this._source_x,
             this._source_y,
@@ -46,7 +46,7 @@ export class Bitmap extends Element {
             this._width,
             this._height,
         );
-        ctx.restore();
+        renderer.restore();
     }
 
     clone() {

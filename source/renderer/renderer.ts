@@ -1,0 +1,181 @@
+import { Canvas2DRenderer } from "./canvas_2d_renderer";
+
+/**
+ * What draws the game: `"2d"` is the canvas' 2d context.
+ */
+export type RendererType = "2d";
+
+/**
+ * An image a renderer can draw (all or part of it).
+ */
+export type RendererImage =
+    HTMLImageElement | HTMLCanvasElement | ImageBitmap | OffscreenCanvas;
+
+/**
+ * How `Renderer.drawText()` draws its lines.
+ */
+export interface TextStyle {
+    font: string; // a CSS font, like `"20px monospace"`
+    color: string; // a CSS color
+    fill: boolean; // fill the text, or only draw its outline
+    textAlign: CanvasTextAlign;
+    textBaseline: CanvasTextBaseline;
+    lineHeight: number; // the distance between the lines, in pixels
+}
+
+/**
+ * What the elements draw themselves with. Each canvas has its own (`Canvas.getRenderer()`), and the canvas gives it
+ * to the elements' `drawElement()`.
+ *
+ * It works like the canvas' 2d context: the positions are in the current coordinate system, which `translate()`,
+ * `scale()` and `rotate()` change, and `save()`/`restore()` keep and bring back the coordinate system and the
+ * opacity. The colors are CSS colors (`"red"`, `"#fff"`, `"rgba(0, 0, 0, 0.5)"`).
+ *
+ * A custom element draws itself in its own coordinate system, centered on its position:
+ *
+ *     class Coin extends Game.Circle {
+ *         override drawElement(renderer: Game.Renderer) {
+ *             renderer.save();
+ *             this._applyTransform(renderer); // the element's opacity, position, scale and rotation
+ *
+ *             renderer.fillCircle(0, 0, this.radius, "gold");
+ *             renderer.fillRect(-2, -6, 4, 12, "darkgoldenrod");
+ *
+ *             renderer.restore();
+ *         }
+ *     }
+ *
+ * For what the renderer doesn't draw (paths, gradients), see `draw2D()`.
+ *
+ * Examples -- `custom_element`
+ */
+export interface Renderer {
+    /**
+     * Start a new frame: clear the canvas. Called by the canvas, before it draws its elements.
+     */
+    beginFrame(): void;
+
+    /**
+     * Finish the frame. Called by the canvas, after it draws its elements.
+     */
+    endFrame(): void;
+
+    /**
+     * Keep the current coordinate system and opacity, to bring them back with `restore()`.
+     */
+    save(): void;
+
+    /**
+     * Bring back the coordinate system and opacity of the last `save()`.
+     */
+    restore(): void;
+
+    /**
+     * Move the coordinate system.
+     */
+    translate(x: number, y: number): void;
+
+    /**
+     * Scale the coordinate system (a negative scale flips it).
+     */
+    scale(x: number, y: number): void;
+
+    /**
+     * Rotate the coordinate system, clockwise.
+     *
+     * @param angle In radians.
+     */
+    rotate(angle: number): void;
+
+    /**
+     * Multiply the opacity of what's drawn next by this value (between `0` and `1`).
+     */
+    multiplyOpacity(opacity: number): void;
+
+    /**
+     * Fill a rectangle, from its top-left corner.
+     */
+    fillRect(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        color: string,
+    ): void;
+
+    /**
+     * Draw the outline of a rectangle, from its top-left corner. The line is centered on the rectangle's edges.
+     *
+     * @param lineWidth The line's width, in pixels (`1` by default).
+     */
+    strokeRect(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        color: string,
+        lineWidth?: number,
+    ): void;
+
+    /**
+     * Fill a circle, from its center.
+     */
+    fillCircle(x: number, y: number, radius: number, color: string): void;
+
+    /**
+     * Draw a part of an image (the source rectangle) in the destination rectangle, scaled to fit it.
+     */
+    drawImage(
+        image: RendererImage,
+        sourceX: number,
+        sourceY: number,
+        sourceWidth: number,
+        sourceHeight: number,
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+    ): void;
+
+    /**
+     * Draw lines of text, the first one at the given position, and each one below the other (`style.lineHeight`
+     * apart).
+     */
+    drawText(
+        x: number,
+        y: number,
+        lines: readonly string[],
+        style: TextStyle,
+    ): void;
+
+    /**
+     * Draw with the canvas' 2d context, for what the renderer doesn't draw itself (paths, gradients, shadows). The
+     * `draw` function gets the context in the current coordinate system and opacity, and draws in the given box (from
+     * its top-left corner). What it draws outside the box is cut off: a renderer that doesn't use the 2d context draws
+     * the box on a separate canvas first. The context is restored after it, so `draw` can change its settings.
+     */
+    draw2D(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        draw: (ctx: CanvasRenderingContext2D) => void,
+    ): void;
+}
+
+/**
+ * Prepare to draw with the given renderer (called by `Game.init()`). It's asynchronous, as WebGPU has to ask for the
+ * device.
+ */
+export async function _setUp(type: RendererType) {
+    if (type !== "2d") {
+        throw new TypeError(`Unknown renderer: "${type}" (use "2d").`);
+    }
+}
+
+/**
+ * Create the renderer that draws on the given canvas.
+ */
+export function _createRenderer(canvas: HTMLCanvasElement): Renderer {
+    return new Canvas2DRenderer(canvas);
+}

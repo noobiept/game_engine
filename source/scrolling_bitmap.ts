@@ -1,4 +1,5 @@
 import { Bitmap, BitmapArgs } from "./bitmap";
+import type { Renderer } from "./renderer/renderer";
 import { hasReached, timePast } from "./time";
 
 /**
@@ -152,16 +153,15 @@ export class ScrollingBitmap extends Bitmap {
     /**
      * Used for the horizontal movement (left or right).
      */
-    protected _draw_horizontal(ctx: CanvasRenderingContext2D) {
-        ctx.save();
-        ctx.beginPath();
-        this._applyTransform(ctx);
+    protected _draw_horizontal(renderer: Renderer) {
+        renderer.save();
+        this._applyTransform(renderer);
 
         const firstWidth = this._width - this._ref_position;
         const secondWidth = this._ref_position;
 
         if (firstWidth > 0) {
-            ctx.drawImage(
+            renderer.drawImage(
                 this._image,
                 this._source_x + this._ref_position,
                 this._source_y,
@@ -175,7 +175,7 @@ export class ScrollingBitmap extends Bitmap {
         }
 
         if (secondWidth > 0) {
-            ctx.drawImage(
+            renderer.drawImage(
                 this._image,
                 this._source_x,
                 this._source_y,
@@ -188,22 +188,21 @@ export class ScrollingBitmap extends Bitmap {
             );
         }
 
-        ctx.restore();
+        renderer.restore();
     }
 
     /**
      * Used for the vertical movement (top or bottom).
      */
-    protected _draw_vertical(ctx: CanvasRenderingContext2D) {
-        ctx.save();
-        ctx.beginPath();
-        this._applyTransform(ctx);
+    protected _draw_vertical(renderer: Renderer) {
+        renderer.save();
+        this._applyTransform(renderer);
 
         const firstHeight = this._height - this._ref_position;
         const secondHeight = this._ref_position;
 
         if (firstHeight > 0) {
-            ctx.drawImage(
+            renderer.drawImage(
                 this._image,
                 this._source_x,
                 this._source_y + this._ref_position,
@@ -217,7 +216,7 @@ export class ScrollingBitmap extends Bitmap {
         }
 
         if (secondHeight > 0) {
-            ctx.drawImage(
+            renderer.drawImage(
                 this._image,
                 this._source_x,
                 this._source_y,
@@ -230,7 +229,7 @@ export class ScrollingBitmap extends Bitmap {
             );
         }
 
-        ctx.restore();
+        renderer.restore();
     }
 
     /**

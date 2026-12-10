@@ -6,7 +6,7 @@
 A small TypeScript-first 2D game engine for browser games rendered with the HTML canvas. It provides the pieces most simple games need:
 
 - **Canvas & game loop** — automatic canvas setup and a frame loop you can hook into.
-- **Drawable elements** — rectangles, circles, text, bitmaps, and sprites.
+- **Drawable elements** — rectangles, circles, text, bitmaps, and sprites, and your own elements drawn through a renderer.
 - **Input & events** — mouse and event handling on any element.
 - **Tweens** — animate element properties over time.
 - **Assets & sound** — preload images, audio, JSON, and text, plus sound playback.
@@ -28,6 +28,7 @@ The full API reference is in [docs/README.md](docs/README.md), and runnable exam
 - [Tweens](#tweens)
 - [Game loop](#game-loop)
 - [Collision detection](#collision-detection)
+- [Custom elements](#custom-elements)
 - [Accessibility and translation](#accessibility-and-translation)
 - [Testing](#testing)
 - [Documentation](#documentation)
@@ -80,11 +81,11 @@ When your game extends the engine's classes, enable [`noImplicitOverride`](https
 
 ## Upgrading
 
-The changes in each version are in the [changelog](CHANGELOG.md). To update a game from v3 to v4, follow the [migration guide](MIGRATION.md).
+The changes in each version are in the [changelog](CHANGELOG.md). To update a game from v4 to v5, or from v3 to v4, follow the [migration guide](MIGRATION.md).
 
 ## Getting started
 
-`Game.init()` creates the canvas, attaches it to the page, and starts the game loop. After that, create elements and add them to the canvas with `Game.addElement()`.
+`Game.init()` creates the canvas, attaches it to the page, and starts the game loop. It returns a promise: wait for it (`await Game.init(...)`), then create elements and add them to the canvas with `Game.addElement()`.
 
 This example creates a movable player, keeps it inside the canvas, updates text each frame, and uses a tween when the player is clicked.
 
@@ -96,7 +97,7 @@ const WIDTH = 480;
 const HEIGHT = 320;
 const SPEED = 180; // Player movement, in pixels per second.
 
-Game.init({ container: document.body, width: WIDTH, height: HEIGHT });
+await Game.init({ container: document.body, width: WIDTH, height: HEIGHT });
 
 // Name the actions, and bind keys to them (the arrows or WASD).
 const controls = new Game.Keyboard({
@@ -430,7 +431,40 @@ const collision = new Game.CollisionDetection.SpatialPartition({
     partitions: 10,
 });
 
-Game.init({ container: document.body, width: 400, height: 400, collision });
+await Game.init({
+    container: document.body,
+    width: 400,
+    height: 400,
+    collision,
+});
+```
+
+## Custom elements
+
+An element draws itself in `drawElement()`, with the canvas' renderer. To draw something of your own, extend an element and draw with the renderer in its coordinate system, centered on the element's position: it has rectangles, circles, images and text, and `save()`/`restore()`, `translate()`, `scale()`, `rotate()` and `multiplyOpacity()` like the canvas' 2d context.
+
+```ts
+class Coin extends Game.Circle {
+    override drawElement(renderer: Game.Renderer) {
+        renderer.save();
+        this._applyTransform(renderer); // the element's opacity, position, scale and rotation
+
+        renderer.fillCircle(0, 0, this.radius, "gold");
+        renderer.fillRect(-2, -6, 4, 12, "darkgoldenrod");
+
+        renderer.restore();
+    }
+}
+```
+
+For what the renderer doesn't draw (paths, gradients, shadows), `draw2D()` gives the 2d context, to draw in a box around the element. What's outside the box is cut off, so make it big enough. The `custom_element` example draws a star with it:
+
+```ts
+renderer.draw2D(-size, -size, size * 2, size * 2, (ctx) => {
+    ctx.beginPath();
+    // ...the star's points
+    ctx.fill();
+});
 ```
 
 ## Accessibility and translation
@@ -447,7 +481,7 @@ What's on the canvas is up to the game. Screen readers can't tell what's drawn o
 ```ts
 import { announce } from "@drk4/utilities";
 
-Game.init({
+await Game.init({
     container: document.body,
     width: 400,
     height: 400,
@@ -472,6 +506,7 @@ A game can be tested with a test runner like [Vitest](https://vitest.dev/), in a
 
 - `stubCanvasContext()` gives the canvas a 2d context that does nothing (jsdom doesn't draw).
 - `stubAnimationFrames()` keeps the game loop from running by itself, so the game is updated with `Game.step(deltaTime)`.
+- `RecordingRenderer` draws nothing, but records what an element draws with it (`element.draw(renderer)`), to check it.
 - `resetGame()` leaves the engine as if it was just loaded, so a test doesn't affect the next one: the game is taken out of the page, and its game loop callbacks, tweens, held keys and preloaded files are removed.
 
 ```ts
@@ -483,11 +518,11 @@ import {
 } from "@drk4/game-engine/testing";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-beforeEach(function () {
+beforeEach(async function () {
     stubCanvasContext();
     stubAnimationFrames();
 
-    Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({ container: document.body, width: 400, height: 400 });
     Game.stopGameLoop();
 });
 

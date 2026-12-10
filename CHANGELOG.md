@@ -11,6 +11,41 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+The elements draw through a renderer instead of the canvas' 2d context, the first
+step towards drawing with WebGPU as well. Custom elements change how they draw,
+and `Game.init()` has to be awaited: see the [migration guide](MIGRATION.md).
+
+### Changed
+
+- **Breaking**: the elements draw themselves with a renderer
+  (`Game.Renderer`), which each canvas has (`getRenderer()`), instead of the
+  canvas' 2d context. `drawElement()`, `draw()` and `_applyTransform()` take
+  it. It fills and outlines rectangles, fills circles, draws images (or a part
+  of them) and text, and has `save()`, `restore()`, `translate()`, `scale()`,
+  `rotate()` and `multiplyOpacity()` for the coordinate system and the
+  opacity. For the rest (paths, gradients), `draw2D()` gives the 2d context,
+  to draw in a box (what's outside it is cut off).
+- **Breaking**: `Canvas.getCanvasContext()` is replaced by `getRenderer()`.
+- **Breaking**: `Game.init()` returns a promise, and sets up the game once it
+  resolves (never right away), so wait for it before adding elements. It takes
+  a `renderer` option (only `"2d"` for now), and rejects an unknown one,
+  keeping the previous game.
+
+### Added
+
+- `RecordingRenderer` in `@drk4/game-engine/testing`: a renderer that draws
+  nothing, but records what's drawn with it, to check how an element draws
+  itself.
+
+### Fixed
+
+- **Breaking**: a `Text` is measured with its own font, and again when its
+  `fontSize` or `fontFamily` changes. It was measured with the canvas' default
+  font (`10px sans-serif`), so its width, and the area of its mouse events and
+  collisions, were smaller than the text that's drawn.
+- A `Text` can be created before `Game.init()` (it measured itself with the
+  game's canvas).
+
 ## [4.5.0] - 2026-12-08
 
 The engine is on `@drk4/utilities` v9, and uses what it brings: the usual ease

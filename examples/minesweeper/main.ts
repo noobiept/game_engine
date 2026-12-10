@@ -22,8 +22,8 @@ const Main: MainState = {
     selectDifficulty: function () {},
 };
 
-runOnLoad(function () {
-    Game.init({
+runOnLoad(async function () {
+    await Game.init({
         container: document.body,
         width: 400,
         height: 400,

@@ -1,8 +1,8 @@
 import { Game, runOnLoad } from "../shared";
 import { Input, Unit, UnitState } from "./parallax_unit";
 
-runOnLoad(function () {
-    Game.init({ container: document.body, width: 272, height: 160 });
+runOnLoad(async function () {
+    await Game.init({ container: document.body, width: 272, height: 160 });
 
     const path = "../assets/";
     const preload = new Game.Preload({ saveGlobal: true });

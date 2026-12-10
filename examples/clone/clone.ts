@@ -16,8 +16,8 @@ runOnLoad(function () {
     preload.loadManifest(manifest, "../assets/");
 });
 
-function start() {
-    Game.init({ container: document.body, width: 400, height: 400 });
+async function start() {
+    await Game.init({ container: document.body, width: 400, height: 400 });
 
     const startX = 20;
 

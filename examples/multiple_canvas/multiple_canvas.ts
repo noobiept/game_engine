@@ -10,11 +10,11 @@ runOnLoad(function () {
     );
 });
 
-function start() {
+async function start() {
     const width = 272;
     const height = 160;
 
-    Game.init({ container: document.body, width: width, height: height });
+    await Game.init({ container: document.body, width: width, height: height });
 
     const canvas1 = Game.getCanvas();
     const canvas2 = new Game.Canvas({

@@ -1,4 +1,5 @@
 import { Element, ElementArgs } from "./element";
+import type { Renderer } from "./renderer/renderer";
 
 /**
  * Get the elements given as `Element`, `...Element` or `Element[]`, in a new array (the given array can be one that
@@ -295,11 +296,11 @@ export class Container extends Element {
     /**
      * Draw all the elements in the container.
      *
-     * @param ctx The canvas rendering context.
+     * @param renderer What draws on the canvas.
      */
-    override draw(ctx: CanvasRenderingContext2D) {
-        ctx.save();
-        this._applyTransform(ctx);
+    override draw(renderer: Renderer) {
+        renderer.save();
+        this._applyTransform(renderer);
 
         const length = this._children.length;
         let child;
@@ -308,20 +309,20 @@ export class Container extends Element {
             child = this._children[a];
 
             if (child.visible) {
-                child.drawElement(ctx);
+                child.drawElement(renderer);
             }
         }
 
-        ctx.restore();
+        renderer.restore();
     }
 
     /**
      * Normally draws the element, but in the case of the container just draw its children.
      *
-     * @param ctx The canvas rendering context.
+     * @param renderer What draws on the canvas.
      */
-    drawElement(ctx: CanvasRenderingContext2D) {
-        this.draw(ctx); // to allow containers to be inside containers
+    drawElement(renderer: Renderer) {
+        this.draw(renderer); // to allow containers to be inside containers
     }
 
     /**

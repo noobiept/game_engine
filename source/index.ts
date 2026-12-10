@@ -9,6 +9,12 @@ export * from "./game";
 export * from "./event_dispatcher";
 export * from "./element";
 export * from "./canvas";
+export type {
+    Renderer,
+    RendererImage,
+    RendererType,
+    TextStyle,
+} from "./renderer/renderer";
 export * from "./container";
 export * from "./bitmap";
 export * from "./circle";

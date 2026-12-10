@@ -38,12 +38,12 @@ function stepsWhen(steps: number, check: () => boolean) {
 
 let driver: ReturnType<typeof createFrameDriver>;
 
-beforeEach(function () {
+beforeEach(async function () {
     stubCanvasContext();
     driver = createFrameDriver();
     setDocumentHidden(false);
 
-    Game.init({ container: document.body, width: 100, height: 100 });
+    await Game.init({ container: document.body, width: 100, height: 100 });
     Game.stopGameLoop();
 });
 

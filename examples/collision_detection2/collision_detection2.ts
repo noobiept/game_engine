@@ -5,8 +5,8 @@ const CATEGORIES = {
     enemy: 2,
 };
 
-runOnLoad(function () {
-    Game.init({ container: document.body, width: 400, height: 400 });
+runOnLoad(async function () {
+    await Game.init({ container: document.body, width: 400, height: 400 });
     Game.activateMouseMoveEvents(50);
 
     // add the player

@@ -10,8 +10,8 @@ const ALL_FOOD: Food[] = [];
 let TAIL_SIZE: Game.Text;
 const COLLISION_CALLBACKS: (() => void)[] = [];
 
-runOnLoad(function () {
-    Game.init({ container: document.body, width: 400, height: 400 });
+runOnLoad(async function () {
+    await Game.init({ container: document.body, width: 400, height: 400 });
     setGameOver(gameOver);
     start();
 });

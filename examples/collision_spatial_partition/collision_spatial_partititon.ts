@@ -5,7 +5,7 @@ const CATEGORIES = {
     red: 2,
 };
 
-runOnLoad(function () {
+runOnLoad(async function () {
     const width = 400;
     const height = 400;
 
@@ -15,7 +15,7 @@ runOnLoad(function () {
         partitions: 4,
     });
 
-    Game.init({
+    await Game.init({
         container: document.body,
         width: width,
         height: height,

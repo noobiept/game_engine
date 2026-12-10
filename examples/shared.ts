@@ -3,7 +3,7 @@ import "../source/css/game_engine.css";
 
 export { Game };
 
-export function runOnLoad(callback: () => void) {
+export function runOnLoad(callback: () => void | Promise<void>) {
     if (document.readyState === "complete") {
         queueMicrotask(callback);
         return;

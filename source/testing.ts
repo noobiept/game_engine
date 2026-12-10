@@ -7,11 +7,11 @@
  *     import * as Game from '@drk4/game-engine';
  *     import { resetGame, stubAnimationFrames, stubCanvasContext } from '@drk4/game-engine/testing';
  *
- *     beforeEach( function() {
+ *     beforeEach( async function() {
  *         stubCanvasContext(); // jsdom doesn't draw on a canvas
  *         stubAnimationFrames(); // the game is updated by hand, with `Game.step()`
  *
- *         Game.init({ container: document.body, width: 400, height: 400 });
+ *         await Game.init({ container: document.body, width: 400, height: 400 });
  *         Game.stopGameLoop();
  *     });
  *
@@ -32,6 +32,7 @@
 import * as Game from "./game";
 import * as Keyboard from "./keyboard";
 import { Preload } from "./preload";
+import type { Renderer } from "./renderer/renderer";
 import * as Sound from "./sound";
 import { Tween } from "./tween";
 
@@ -39,7 +40,8 @@ let restoreCanvas: (() => void) | null = null;
 let restoreFrames: (() => void) | null = null;
 
 /**
- * Give the canvas elements a 2d context that does nothing (jsdom doesn't implement it, so `Game.init()` would throw).
+ * Give the canvas elements a 2d context that does nothing (jsdom doesn't implement it, so `Game.init()` would reject,
+ * and a `Text` would throw).
  * `measureText()` gives 10 pixels per character. Calling it again does nothing.
  *
  * @return A function that puts back the original `getContext()`.
@@ -126,5 +128,107 @@ export function resetGame() {
 
     for (const id of Object.keys(Preload.DATA)) {
         delete Preload.DATA[id];
+    }
+}
+
+/**
+ * A call that a `RecordingRenderer` recorded: the method's name and its arguments.
+ */
+export type RecordedCall = {
+    [Method in keyof Renderer]: {
+        method: Method;
+        args: Parameters<Renderer[Method]>;
+    };
+}[keyof Renderer];
+
+/**
+ * A renderer that draws nothing, but records what's drawn with it, to check how an element draws itself.
+ *
+ *     const renderer = new RecordingRenderer();
+ *
+ *     ship.draw( renderer );
+ *
+ *     expect( renderer.callsTo( 'drawImage' ) ).toHaveLength( 1 );
+ *     expect( renderer.calls ).toContainEqual({ method: 'translate', args: [ 100, 50 ] });
+ *
+ * `draw2D()` doesn't call its function: get it from the recorded arguments to call it with a context.
+ */
+export class RecordingRenderer implements Renderer {
+    /**
+     * Every call, in order (only with the arguments that were given).
+     */
+    readonly calls: RecordedCall[] = [];
+
+    /**
+     * @return The arguments of each call to the given method, in order.
+     */
+    callsTo<Method extends keyof Renderer>(
+        method: Method,
+    ): Parameters<Renderer[Method]>[] {
+        const args = [];
+
+        for (const call of this.calls) {
+            if (call.method === method) {
+                args.push(call.args as Parameters<Renderer[Method]>);
+            }
+        }
+
+        return args;
+    }
+
+    beginFrame(...args: Parameters<Renderer["beginFrame"]>) {
+        this.calls.push({ method: "beginFrame", args });
+    }
+
+    endFrame(...args: Parameters<Renderer["endFrame"]>) {
+        this.calls.push({ method: "endFrame", args });
+    }
+
+    save(...args: Parameters<Renderer["save"]>) {
+        this.calls.push({ method: "save", args });
+    }
+
+    restore(...args: Parameters<Renderer["restore"]>) {
+        this.calls.push({ method: "restore", args });
+    }
+
+    translate(...args: Parameters<Renderer["translate"]>) {
+        this.calls.push({ method: "translate", args });
+    }
+
+    scale(...args: Parameters<Renderer["scale"]>) {
+        this.calls.push({ method: "scale", args });
+    }
+
+    rotate(...args: Parameters<Renderer["rotate"]>) {
+        this.calls.push({ method: "rotate", args });
+    }
+
+    multiplyOpacity(...args: Parameters<Renderer["multiplyOpacity"]>) {
+        this.calls.push({ method: "multiplyOpacity", args });
+    }
+
+    fillRect(...args: Parameters<Renderer["fillRect"]>) {
+        this.calls.push({ method: "fillRect", args });
+    }
+
+    strokeRect(...args: Parameters<Renderer["strokeRect"]>) {
+        this.calls.push({ method: "strokeRect", args });
+    }
+
+    fillCircle(...args: Parameters<Renderer["fillCircle"]>) {
+        this.calls.push({ method: "fillCircle", args });
+    }
+
+    drawImage(...args: Parameters<Renderer["drawImage"]>) {
+        this.calls.push({ method: "drawImage", args });
+    }
+
+    drawText(...args: Parameters<Renderer["drawText"]>) {
+        this.calls.push({ method: "drawText", args });
+    }
+
+    draw2D(...args: Parameters<Renderer["draw2D"]>) {
+        this.calls.push({ method: "draw2D", args });
     }
 }

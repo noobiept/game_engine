@@ -1,4 +1,5 @@
 import { Element, ElementArgs } from "./element";
+import type { Renderer } from "./renderer/renderer";
 
 export interface RectangleArgs extends ElementArgs {
     width: number;
@@ -39,31 +40,30 @@ export class Rectangle extends Element {
     /**
      * Draw this element.
      *
-     * @param ctx The canvas rendering context.
+     * @param renderer What draws on the canvas.
      */
-    drawElement(ctx: CanvasRenderingContext2D) {
-        ctx.save();
-        ctx.beginPath();
-        this._applyTransform(ctx);
+    drawElement(renderer: Renderer) {
+        renderer.save();
+        this._applyTransform(renderer);
 
         if (this.fill) {
-            ctx.fillStyle = this.color;
-            ctx.fillRect(
+            renderer.fillRect(
                 -this._half_width,
                 -this._half_height,
                 this._width,
                 this._height,
+                this.color,
             );
         } else {
-            ctx.strokeStyle = this.color;
-            ctx.strokeRect(
+            renderer.strokeRect(
                 -this._half_width,
                 -this._half_height,
                 this._width,
                 this._height,
+                this.color,
             );
         }
-        ctx.restore();
+        renderer.restore();
     }
 
     clone() {

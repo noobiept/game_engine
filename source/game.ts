@@ -8,11 +8,15 @@ import * as Sound from "./sound";
 import { Canvas } from "./canvas";
 import { Tween } from "./tween";
 import { hasReached, timePast } from "./time";
+import {
+    _setUp as setUpRenderer,
+    type RendererType,
+} from "./renderer/renderer";
 
 /**
  * Basic usage:
  *
- *     Game.init({ container: document.body, width: 400, height: 400 });
+ *     await Game.init({ container: document.body, width: 400, height: 400 });
  *
  *     const rect = new Game.Rectangle({
  *             x: 200,
@@ -86,17 +90,24 @@ export interface InitArgs {
     height: number; // canvas height
     collision?: CollisionDetectionAlgorithm; // collision detection algorithm (default: the 'CheckAll' algorithm)
     label?: string; // what the game is, for screen readers, like 'Minesweeper board' (the canvas is an image named after it)
+    renderer?: RendererType; // what draws the game (default: `"2d"`, the canvas' 2d context)
 }
 
 /**
- * Initialize the canvas/game loop/etc.
+ * Initialize the canvas/game loop/etc. Wait for it (`await Game.init(...)`) before adding elements: the canvas is
+ * created once the renderer is ready, which is never right away.
  *
  * Calling it again replaces the previous game: its canvas are taken out of the page (and their elements are detached),
  * and a new canvas/collision detection is set up. The game loop callbacks and the tweens are kept.
  *
  * @param args Initialization options.
+ * @return Resolves once the game is ready. Rejects with an unknown `renderer` (the previous game, if any, is kept).
  */
-export function init(args: InitArgs) {
+export async function init(args: InitArgs) {
+    // the 2d renderer is ready right away, but the game is still set up after it (like with a renderer that has to
+    // wait), so a game that doesn't wait for `init()` finds out with any renderer
+    await setUpRenderer(args.renderer ?? "2d");
+
     if (INITIALIZED) {
         teardown();
     }

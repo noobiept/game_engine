@@ -5,13 +5,13 @@ import { setTowerDefenseState } from "./state";
 import { Terrain } from "./terrain";
 import { Tower } from "./tower";
 
-runOnLoad(function () {
-    Main.init();
+runOnLoad(async function () {
+    await Main.init();
 });
 
 interface MainState {
     SQUARE_SIZE: number;
-    init: () => void;
+    init: () => Promise<void>;
     start: () => void;
     getNextPosition: (column: number, line: number) => GridPosition;
     restart: () => void;
@@ -26,7 +26,7 @@ interface MainState {
 
 export const Main: MainState = {
     SQUARE_SIZE: 25,
-    init: function () {},
+    init: async function () {},
     start: function () {},
     getNextPosition: function () {
         return { column: 0, line: 0 };
@@ -105,8 +105,8 @@ const CATEGORIES = {
     creep: 2,
 };
 
-Main.init = function () {
-    Game.init({ container: document.body, width: 400, height: 400 });
+Main.init = async function () {
+    await Game.init({ container: document.body, width: 400, height: 400 });
 
     TERRAINS_CONTAINER = new Game.Container();
     BULLETS_CONTAINER = new Game.Container();

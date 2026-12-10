@@ -12,12 +12,12 @@ import {
 
 let driver: ReturnType<typeof createFrameDriver>;
 
-beforeEach(function () {
+beforeEach(async function () {
     stubCanvasContext();
     driver = createFrameDriver();
     setDocumentHidden(false);
 
-    Game.init({ container: document.body, width: 100, height: 100 });
+    await Game.init({ container: document.body, width: 100, height: 100 });
 });
 
 afterEach(function () {
@@ -225,12 +225,12 @@ describe("Starting and stopping the game loop", function () {
         expect(Game.getCanvas().getAllChildren()).toHaveLength(0);
     });
 
-    test("init() again replaces the previous game", function () {
+    test("init() again replaces the previous game", async function () {
         const firstCanvas = Game.getCanvas();
         const rect = new Rectangle({ width: 1, height: 1, color: "red" });
         Game.addElement(rect);
 
-        Game.init({ container: document.body, width: 50, height: 50 });
+        await Game.init({ container: document.body, width: 50, height: 50 });
 
         expect(Game.getCanvas()).not.toBe(firstCanvas);
         expect(Game.getCanvas().width).toBe(50);
@@ -245,8 +245,40 @@ describe("Starting and stopping the game loop", function () {
         expect(Game.getCanvas().getAllChildren()).toEqual([rect]);
     });
 
-    test("init() names the game's canvas after the label, for screen readers", function () {
-        Game.init({
+    test("init() sets up the game once it resolves, not right away", async function () {
+        const firstCanvas = Game.getCanvas();
+        const ready = Game.init({
+            container: document.body,
+            width: 50,
+            height: 50,
+            renderer: "2d",
+        });
+
+        expect(Game.getCanvas()).toBe(firstCanvas);
+
+        await ready;
+        expect(Game.getCanvas()).not.toBe(firstCanvas);
+        expect(Game.getCanvas().width).toBe(50);
+    });
+
+    test("init() rejects an unknown renderer, and keeps the previous game", async function () {
+        const firstCanvas = Game.getCanvas();
+
+        await expect(
+            Game.init({
+                container: document.body,
+                width: 50,
+                height: 50,
+                renderer: "webgl" as any,
+            }),
+        ).rejects.toThrow(TypeError);
+
+        expect(Game.getCanvas()).toBe(firstCanvas);
+        expect(firstCanvas.getHtmlCanvasElement().isConnected).toBe(true);
+    });
+
+    test("init() names the game's canvas after the label, for screen readers", async function () {
+        await Game.init({
             container: document.body,
             width: 50,
             height: 50,
@@ -312,10 +344,10 @@ describe("Game loop events (pause/resume)", function () {
         remove();
     });
 
-    test("init() resumes the loop, and the listeners are kept when it's called again", function () {
+    test("init() resumes the loop, and the listeners are kept when it's called again", async function () {
         const { events, remove } = recordEvents();
 
-        Game.init({ container: document.body, width: 100, height: 100 });
+        await Game.init({ container: document.body, width: 100, height: 100 });
 
         expect(events).toEqual(["pause:stopped", "resume:running"]);
         remove();

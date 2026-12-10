@@ -1,4 +1,5 @@
 import { Element, ElementArgs } from "./element";
+import type { Renderer } from "./renderer/renderer";
 import * as Vector from "./vector";
 
 // number of sides of the polygon used as the circle's shape in the collision detection
@@ -86,14 +87,11 @@ export class Circle extends Element {
         this.vertices = vertices;
     }
 
-    drawElement(ctx: CanvasRenderingContext2D) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.fillStyle = this.color;
-        this._applyTransform(ctx);
-        ctx.arc(0, 0, this._radius, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.restore();
+    drawElement(renderer: Renderer) {
+        renderer.save();
+        this._applyTransform(renderer);
+        renderer.fillCircle(0, 0, this._radius, this.color);
+        renderer.restore();
     }
 
     clone() {

@@ -1,3 +1,74 @@
+# Migrating from v4 to v5
+
+v5 draws through a renderer instead of the canvas' 2d context, so that the engine can draw with WebGPU as well. A game that only uses the engine's elements changes how it starts (step 1). A game with its own elements also changes how they draw (step 2). Every change is listed in the [changelog](CHANGELOG.md).
+
+## 1. Wait for `Game.init()`
+
+`Game.init()` returns a promise, and sets up the game once it resolves, never right away. Code that adds elements right after it without waiting throws, because there's no canvas yet:
+
+```ts
+// v4
+Game.init({ container: document.body, width: 400, height: 400 });
+Game.addElement(player);
+
+// v5
+await Game.init({ container: document.body, width: 400, height: 400 });
+Game.addElement(player);
+```
+
+The function that calls it becomes `async`, and so do the ones that need the game to be ready after calling that one. In tests, the `beforeEach()` that calls it becomes `async` as well.
+
+The compiler doesn't report a missing `await`. ESLint's [`no-floating-promises`](https://typescript-eslint.io/rules/no-floating-promises/) does (it needs [linting with type information](https://typescript-eslint.io/getting-started/typed-linting/)).
+
+## 2. Custom elements draw with the renderer
+
+`drawElement()`, `draw()` and `_applyTransform()` take a `Game.Renderer` instead of a `CanvasRenderingContext2D`, so the compiler reports each element that overrides them. The renderer works like the 2d context for the coordinate system, and draws what the engine's elements draw:
+
+| v4 (the 2d context)                                         | v5 (the renderer)                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------- |
+| `save()`, `restore()`, `translate()`, `scale()`, `rotate()` | the same                                                |
+| `ctx.globalAlpha *= opacity`                                | `renderer.multiplyOpacity(opacity)`                     |
+| `ctx.fillStyle = color; ctx.fillRect(x, y, w, h)`           | `renderer.fillRect(x, y, w, h, color)`                  |
+| `ctx.strokeStyle = color; ctx.strokeRect(x, y, w, h)`       | `renderer.strokeRect(x, y, w, h, color, lineWidth)`     |
+| `ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fill()`         | `renderer.fillCircle(x, y, radius, color)`              |
+| `ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h)`          | `renderer.drawImage(image, sx, sy, sw, sh, x, y, w, h)` |
+| `ctx.fillText(text, x, y)`, `ctx.strokeText()`              | `renderer.drawText(x, y, lines, style)`                 |
+
+Draw the rest (paths, gradients, shadows) in `draw2D()`, which gives the 2d context to draw in a box around the element, from its top-left corner. What's outside the box is cut off, with every renderer, so make it big enough: a line's width, and its sharp corners (`lineJoin`), go past the shape it outlines.
+
+```ts
+// v4
+override drawElement(ctx: CanvasRenderingContext2D) {
+    ctx.save();
+    this._applyTransform(ctx);
+    drawStar(ctx, this.radius);
+    ctx.restore();
+}
+
+// v5
+override drawElement(renderer: Game.Renderer) {
+    renderer.save();
+    this._applyTransform(renderer);
+
+    const size = this.radius + 2; // the outline is 2 pixels wide
+    renderer.draw2D(-size, -size, size * 2, size * 2, (ctx) => {
+        drawStar(ctx, this.radius);
+    });
+
+    renderer.restore();
+}
+```
+
+## 3. `getCanvasContext()` is gone
+
+`Canvas.getCanvasContext()` is replaced by `getRenderer()`. To measure a text, use the `width` of a `Game.Text`, or a 2d context of your own (`document.createElement("canvas").getContext("2d")`).
+
+## 4. Check the size of the texts
+
+A `Text` is now measured with its own font. In v4, it was measured with the canvas' default font (`10px sans-serif`), so its `width` was smaller than the text that's drawn: less than half, with the default `20px monospace`. The area of its mouse events and collisions grows with it. Check the code that places things after a text's `width`, and the texts that are clicked.
+
+---
+
 # Migrating from v3 to v4
 
 v4 renames `remove()` to `destroy()`, changes what removing an element means, runs the game loop at the display's refresh rate, and fixes many bugs in ways that change how existing games behave. This guide goes through what to check, in order. Every change is listed in the [changelog](CHANGELOG.md).

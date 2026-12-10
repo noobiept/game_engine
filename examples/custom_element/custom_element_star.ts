@@ -29,45 +29,53 @@ export class Star extends Game.Circle {
         this.spikes = args.spikes;
     }
 
-    override drawElement(ctx: CanvasRenderingContext2D) {
-        ctx.save();
+    override drawElement(renderer: Game.Renderer) {
+        renderer.save();
 
         // the opacity, position, scale and rotation (between the last two steps, with `Game.setFixedTimestep()`)
-        this._applyTransform(ctx);
+        this._applyTransform(renderer);
 
-        const step = Math.PI / this.spikes;
-        let rotation = -Math.PI / 2;
+        // the renderer has no paths, so draw the star with the 2d context, in a box around it (the outline is half
+        // outside the points)
+        const lineWidth = 2;
+        const size = this.outer_radius + lineWidth;
 
-        ctx.beginPath();
-        ctx.moveTo(0, -this.outer_radius);
+        renderer.draw2D(-size, -size, size * 2, size * 2, (ctx) => {
+            const step = Math.PI / this.spikes;
+            let rotation = -Math.PI / 2;
 
-        let x, y;
+            ctx.beginPath();
+            ctx.moveTo(0, -this.outer_radius);
 
-        for (let a = 0; a < this.spikes; a++) {
-            x = Math.cos(rotation) * this.outer_radius;
-            y = Math.sin(rotation) * this.outer_radius;
+            let x, y;
 
-            ctx.lineTo(x, y);
+            for (let a = 0; a < this.spikes; a++) {
+                x = Math.cos(rotation) * this.outer_radius;
+                y = Math.sin(rotation) * this.outer_radius;
 
-            rotation += step;
+                ctx.lineTo(x, y);
 
-            x = Math.cos(rotation) * this.inner_radius;
-            y = Math.sin(rotation) * this.inner_radius;
+                rotation += step;
 
-            ctx.lineTo(x, y);
+                x = Math.cos(rotation) * this.inner_radius;
+                y = Math.sin(rotation) * this.inner_radius;
 
-            rotation += step;
-        }
+                ctx.lineTo(x, y);
 
-        ctx.closePath();
+                rotation += step;
+            }
 
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = this.stroke_color;
-        ctx.stroke();
-        ctx.fillStyle = this.fill_color;
-        ctx.fill();
+            ctx.closePath();
 
-        ctx.restore();
+            ctx.lineWidth = lineWidth;
+            ctx.lineJoin = "round"; // a sharp corner would go further out than the box
+            ctx.strokeStyle = this.stroke_color;
+            ctx.stroke();
+            ctx.fillStyle = this.fill_color;
+            ctx.fill();
+        });
+
+        renderer.restore();
     }
 
     override clone() {

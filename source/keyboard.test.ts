@@ -49,12 +49,12 @@ function makeControls() {
 
 let controls: ReturnType<typeof makeControls>;
 
-beforeEach(function () {
+beforeEach(async function () {
     stubCanvasContext();
     createFrameDriver();
     setDocumentHidden(false);
 
-    Game.init({ container: document.body, width: 100, height: 100 });
+    await Game.init({ container: document.body, width: 100, height: 100 });
     Game.stopGameLoop();
 
     controls = makeControls();

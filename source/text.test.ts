@@ -4,10 +4,10 @@ import { Text } from "./text";
 import * as Game from "./game";
 import { flushMicrotasks, stubCanvasContext } from "../tests/helpers";
 
-beforeEach(function () {
+beforeEach(async function () {
     // the fake context measures 10 pixels per character
     stubCanvasContext();
-    Game.init({ container: document.body, width: 100, height: 100 });
+    await Game.init({ container: document.body, width: 100, height: 100 });
     Game.stopGameLoop();
 });
 
@@ -42,6 +42,39 @@ describe("Text", function () {
         expect(font()).toBe("30px monospace");
         expect(text.fontSize).toBe(30);
         expect(text.fontFamily).toBe("monospace");
+    });
+
+    test("is measured with its own font, again when the font changes", function () {
+        // a context whose characters are as wide as the font size
+        let font = "10px sans-serif";
+        const context = {
+            get font() {
+                return font;
+            },
+            set font(value: string) {
+                font = value;
+            },
+            measureText: (line: string) => ({
+                width: line.length * parseInt(font),
+            }),
+        };
+
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+            context as any,
+        );
+
+        const text = new Text({ text: "abc", fontSize: 20 });
+        expect(text.width).toBe(60);
+
+        text.fontSize = 10;
+        expect(text.width).toBe(30);
+
+        text.fontFamily = "serif";
+        expect(font).toBe("10px serif");
+
+        text.text = "ab\nabcd";
+        expect(text.width).toBe(40);
+        expect(text.height).toBe(20);
     });
 
     test("is destroyed once the timeout passes", async function () {

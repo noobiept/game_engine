@@ -78,12 +78,12 @@ function recordDrawing() {
 let driver: ReturnType<typeof createFrameDriver>;
 let drawn: ReturnType<typeof recordDrawing>;
 
-beforeEach(function () {
+beforeEach(async function () {
     drawn = recordDrawing();
     driver = createFrameDriver();
     setDocumentHidden(false);
 
-    Game.init({ container: document.body, width: 100, height: 100 });
+    await Game.init({ container: document.body, width: 100, height: 100 });
 });
 
 afterEach(function () {

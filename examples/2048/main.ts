@@ -16,8 +16,8 @@ const Main: MainState = {
     addRandomBlock: function () {},
 };
 
-runOnLoad(function () {
-    Game.init({ container: document.body, width: 400, height: 400 });
+runOnLoad(async function () {
+    await Game.init({ container: document.body, width: 400, height: 400 });
 
     Main.start();
 });

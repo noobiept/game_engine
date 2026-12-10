@@ -5,7 +5,12 @@ import { Keyboard } from "./keyboard";
 import { Preload } from "./preload";
 import { Rectangle } from "./rectangle";
 import { Tween } from "./tween";
-import { resetGame, stubAnimationFrames, stubCanvasContext } from "./testing";
+import {
+    RecordingRenderer,
+    resetGame,
+    stubAnimationFrames,
+    stubCanvasContext,
+} from "./testing";
 
 let restore: (() => void)[] = [];
 
@@ -19,14 +24,38 @@ afterEach(function () {
     restore = [];
 });
 
-function startGame() {
+async function startGame() {
     restore.push(stubCanvasContext(), stubAnimationFrames());
 
-    Game.init({ container: document.body, width: 100, height: 100 });
+    await Game.init({ container: document.body, width: 100, height: 100 });
     Game.stopGameLoop();
 }
 
 describe("@drk4/game-engine/testing", function () {
+    test("RecordingRenderer records each call with the arguments given, and lists those of one method", function () {
+        const renderer = new RecordingRenderer();
+        const draw = () => {};
+
+        renderer.save();
+        renderer.strokeRect(1, 2, 3, 4, "red");
+        renderer.strokeRect(5, 6, 7, 8, "blue", 2);
+        renderer.draw2D(0, 0, 10, 10, draw);
+        renderer.restore();
+
+        expect(renderer.calls).toEqual([
+            { method: "save", args: [] },
+            { method: "strokeRect", args: [1, 2, 3, 4, "red"] },
+            { method: "strokeRect", args: [5, 6, 7, 8, "blue", 2] },
+            { method: "draw2D", args: [0, 0, 10, 10, draw] },
+            { method: "restore", args: [] },
+        ]);
+        expect(renderer.callsTo("strokeRect")).toEqual([
+            [1, 2, 3, 4, "red"],
+            [5, 6, 7, 8, "blue", 2],
+        ]);
+        expect(renderer.callsTo("fillRect")).toEqual([]);
+    });
+
     test("stubCanvasContext() gives the canvas a 2d context (and puts the original back)", function () {
         const original = HTMLCanvasElement.prototype.getContext;
         const undo = stubCanvasContext();
@@ -54,8 +83,8 @@ describe("@drk4/game-engine/testing", function () {
         expect(window.requestAnimationFrame).toBe(original);
     });
 
-    test("a game can be started and updated with Game.step()", function () {
-        startGame();
+    test("a game can be started and updated with Game.step()", async function () {
+        await startGame();
 
         const rect = new Rectangle({ width: 10, height: 10, color: "red" });
         Game.addElement(rect);
@@ -65,8 +94,8 @@ describe("@drk4/game-engine/testing", function () {
         expect(rect.x).toBeCloseTo(1);
     });
 
-    test("resetGame() leaves nothing of the game for the next test", function () {
-        startGame();
+    test("resetGame() leaves nothing of the game for the next test", async function () {
+        await startGame();
 
         const rect = new Rectangle({ width: 10, height: 10, color: "red" });
         let callbacks = 0;
@@ -94,7 +123,7 @@ describe("@drk4/game-engine/testing", function () {
         expect(controls.isHeld("fire")).toBe(false);
 
         // a new game doesn't run the old game's callbacks or listeners
-        startGame();
+        await startGame();
         Game.step(1 / 60);
         Game.startGameLoop();
         Game.stopGameLoop();

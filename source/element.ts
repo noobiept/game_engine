@@ -2,6 +2,7 @@ import * as Utilities from "@drk4/utilities";
 import { Vertices } from "./collision-detection/collision_detection";
 import type { Canvas } from "./canvas";
 import type { Container } from "./container";
+import type { Renderer } from "./renderer/renderer";
 import { EventDispatcher } from "./event_dispatcher";
 import { EventDispatcherArgs } from "./event_dispatcher";
 import * as CollisionDetection from "./collision-detection/collision_detection";
@@ -168,34 +169,34 @@ export abstract class Element extends EventDispatcher {
     /**
      * Draws just this element.
      *
-     * @param ctx Canvas context.
+     * @param renderer What draws on the canvas.
      */
-    abstract drawElement(ctx: CanvasRenderingContext2D): void;
+    abstract drawElement(renderer: Renderer): void;
 
     /**
      * Draws this element, and all of its _children.
      *
-     * @param ctx Canvas context.
+     * @param renderer What draws on the canvas.
      */
-    draw(ctx: CanvasRenderingContext2D) {
-        this.drawElement(ctx);
+    draw(renderer: Renderer) {
+        this.drawElement(renderer);
     }
 
     /**
-     * Apply this element's opacity, position, scale and rotation to the canvas context (used when drawing it).
+     * Apply this element's opacity, position, scale and rotation to the renderer (used when drawing it).
      * With a fixed update rate (see `Game.setFixedTimestep()`), they're between the ones of the last two steps, so the
      * element moves smoothly on displays that refresh faster than the steps.
      *
-     * @param ctx Canvas context.
+     * @param renderer What draws on the canvas.
      */
-    protected _applyTransform(ctx: CanvasRenderingContext2D) {
+    protected _applyTransform(renderer: Renderer) {
         const alpha = Game._getRenderAlpha();
 
         if (alpha >= 1 || !this._has_previous) {
-            ctx.globalAlpha *= drawnOpacity(this.opacity);
-            ctx.translate(this._x, this._y);
-            ctx.scale(this.scaleX, this.scaleY);
-            ctx.rotate(this._rotation);
+            renderer.multiplyOpacity(drawnOpacity(this.opacity));
+            renderer.translate(this._x, this._y);
+            renderer.scale(this.scaleX, this.scaleY);
+            renderer.rotate(this._rotation);
             return;
         }
 
@@ -204,18 +205,20 @@ export abstract class Element extends EventDispatcher {
         const shortestTurn =
             turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
 
-        ctx.globalAlpha *= drawnOpacity(
-            Utilities.lerp(this._previous_opacity, this.opacity, alpha),
+        renderer.multiplyOpacity(
+            drawnOpacity(
+                Utilities.lerp(this._previous_opacity, this.opacity, alpha),
+            ),
         );
-        ctx.translate(
+        renderer.translate(
             Utilities.lerp(this._previous_x, this._x, alpha),
             Utilities.lerp(this._previous_y, this._y, alpha),
         );
-        ctx.scale(
+        renderer.scale(
             lerpScale(this._previous_scale_x, this.scaleX, alpha),
             lerpScale(this._previous_scale_y, this.scaleY, alpha),
         );
-        ctx.rotate(this._previous_rotation + shortestTurn * alpha);
+        renderer.rotate(this._previous_rotation + shortestTurn * alpha);
     }
 
     /**

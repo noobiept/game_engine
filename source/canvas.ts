@@ -1,4 +1,5 @@
 import { Element } from "./element";
+import { _createRenderer, type Renderer } from "./renderer/renderer";
 import * as Utilities from "@drk4/utilities";
 
 /**
@@ -39,7 +40,7 @@ export interface CanvasArgs {
  */
 export class Canvas {
     _canvas: HTMLCanvasElement;
-    protected _ctx: CanvasRenderingContext2D;
+    protected _renderer: Renderer;
 
     protected _width: number;
     protected _height: number;
@@ -52,13 +53,7 @@ export class Canvas {
     constructor(args: CanvasArgs) {
         this._canvas = document.createElement("canvas");
         this._canvas.className = "Game-Canvas";
-        const ctx = this._canvas.getContext("2d");
-
-        if (ctx === null) {
-            throw new Error("Unable to create 2D canvas context.");
-        }
-
-        this._ctx = ctx;
+        this._renderer = _createRenderer(this._canvas);
 
         this._canvas.width = this._width = args.width;
         this._canvas.height = this._height = args.height;
@@ -250,17 +245,20 @@ export class Canvas {
      * Draw all the elements added to the canvas.
      */
     draw() {
-        this._ctx.clearRect(0, 0, this._width, this._height);
-
+        const renderer = this._renderer;
         const length = this._children.length;
+
+        renderer.beginFrame();
 
         for (let a = 0; a < length; a++) {
             const element = this._children[a];
 
             if (element.visible) {
-                element.draw(this._ctx);
+                element.draw(renderer);
             }
         }
+
+        renderer.endFrame();
     }
 
     /**
@@ -351,10 +349,10 @@ export class Canvas {
     }
 
     /**
-     * @return The 2d canvas rendering context object.
+     * @return What draws on this canvas (it's given to the elements' `drawElement()`).
      */
-    getCanvasContext() {
-        return this._ctx;
+    getRenderer() {
+        return this._renderer;
     }
 
     /**

@@ -16,9 +16,9 @@ function makeRect() {
     return new Rectangle({ width: 10, height: 10, color: "red" });
 }
 
-beforeEach(function () {
+beforeEach(async function () {
     stubCanvasContext();
-    Game.init({ container: document.body, width: 100, height: 100 });
+    await Game.init({ container: document.body, width: 100, height: 100 });
     Game.stopGameLoop();
     Tween.removeAll();
 });

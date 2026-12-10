@@ -1,8 +1,8 @@
 import * as Utilities from "@drk4/utilities";
 import { Game, makeButton, runOnLoad } from "../shared";
 
-runOnLoad(function () {
-    Game.init({ container: document.body, width: 400, height: 400 });
+runOnLoad(async function () {
+    await Game.init({ container: document.body, width: 400, height: 400 });
 
     const preload = new Game.Preload({ saveGlobal: true });
 
