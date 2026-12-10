@@ -261,6 +261,58 @@ describe("Starting and stopping the game loop", function () {
         expect(Game.getCanvas().width).toBe(50);
     });
 
+    test('init() with "auto" draws with the 2d context when the browser has no WebGPU, and "webgpu" rejects', async function () {
+        const firstCanvas = Game.getCanvas();
+
+        await expect(
+            Game.init({
+                container: document.body,
+                width: 50,
+                height: 50,
+                renderer: "webgpu",
+            }),
+        ).rejects.toThrow("WebGPU isn't available in this browser.");
+        expect(Game.getCanvas()).toBe(firstCanvas);
+
+        await Game.init({
+            container: document.body,
+            width: 50,
+            height: 50,
+            renderer: "auto",
+        });
+        expect(Game.getCanvas().getRenderer().type).toBe("2d");
+    });
+
+    test("init() called again before it's ready: the last one sets up the game, and the others reject", async function () {
+        const first = Game.init({
+            container: document.body,
+            width: 10,
+            height: 10,
+        });
+        const second = Game.init({
+            container: document.body,
+            width: 20,
+            height: 20,
+        });
+
+        await expect(first).rejects.toThrow("called again");
+        await second;
+        expect(Game.getCanvas().width).toBe(20);
+    });
+
+    test("an init() that's still waiting when the engine is reset doesn't set up its game", async function () {
+        const pending = Game.init({
+            container: document.body,
+            width: 10,
+            height: 10,
+        });
+
+        Game._reset();
+
+        await expect(pending).rejects.toThrow("called again");
+        expect(Game.getCanvas()).toBe(undefined);
+    });
+
     test("init() rejects an unknown renderer, and keeps the previous game", async function () {
         const firstCanvas = Game.getCanvas();
 

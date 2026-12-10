@@ -9,8 +9,10 @@ import { Canvas } from "./canvas";
 import { Tween } from "./tween";
 import { hasReached, timePast } from "./time";
 import {
+    _reset as resetRenderer,
     _setUp as setUpRenderer,
-    type RendererType,
+    _use as useRenderer,
+    type RendererOption,
 } from "./renderer/renderer";
 
 /**
@@ -58,6 +60,7 @@ const ALL_CANVAS: Canvas[] = [];
 const EVENTS = new EventDispatcher();
 let CANVAS_CONTAINER: HTMLDivElement;
 let INITIALIZED = false;
+let INIT_ID = 0; // goes up with each `init()`, so only the last one sets up the game
 
 // game loop variables
 let FRAME_INTERVAL = 0; // least time between updates in milliseconds (0 is no limit, updates on every animation frame)
@@ -90,23 +93,35 @@ export interface InitArgs {
     height: number; // canvas height
     collision?: CollisionDetectionAlgorithm; // collision detection algorithm (default: the 'CheckAll' algorithm)
     label?: string; // what the game is, for screen readers, like 'Minesweeper board' (the canvas is an image named after it)
-    renderer?: RendererType; // what draws the game (default: `"2d"`, the canvas' 2d context)
+    renderer?: RendererOption; // what draws the game: `"2d"` (the default), `"webgpu"`, or `"auto"` (WebGPU when the browser has it, the 2d context otherwise)
 }
 
 /**
  * Initialize the canvas/game loop/etc. Wait for it (`await Game.init(...)`) before adding elements: the canvas is
- * created once the renderer is ready, which is never right away.
+ * created once the renderer is ready, which is never right away (WebGPU asks the browser for the GPU).
  *
  * Calling it again replaces the previous game: its canvas are taken out of the page (and their elements are detached),
  * and a new canvas/collision detection is set up. The game loop callbacks and the tweens are kept.
  *
  * @param args Initialization options.
- * @return Resolves once the game is ready. Rejects with an unknown `renderer` (the previous game, if any, is kept).
+ * @return Resolves once the game is ready. Rejects (keeping the previous game, if any) with an unknown `renderer`,
+ *         with `"webgpu"` when the browser doesn't have it, or when `init()` is called again before this one is ready
+ *         (the last one sets up the game).
  */
 export async function init(args: InitArgs) {
-    // the 2d renderer is ready right away, but the game is still set up after it (like with a renderer that has to
+    const id = ++INIT_ID;
+
+    // the 2d renderer is ready right away, but the game is still set up after it (like with WebGPU, which has to
     // wait), so a game that doesn't wait for `init()` finds out with any renderer
-    await setUpRenderer(args.renderer ?? "2d");
+    const renderer = await setUpRenderer(args.renderer ?? "2d");
+
+    if (id !== INIT_ID) {
+        throw new Error(
+            "Game.init() was called again before this one was ready, so the game is set up by the last one.",
+        );
+    }
+
+    useRenderer(renderer);
 
     if (INITIALIZED) {
         teardown();
@@ -177,6 +192,9 @@ export function _reset() {
     } else {
         pauseLoop();
     }
+
+    INIT_ID++; // an `init()` that's still waiting doesn't set up its game
+    resetRenderer();
 
     document.removeEventListener("visibilitychange", onVisibilityChange);
     removeAllCallbacks();

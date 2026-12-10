@@ -11,9 +11,10 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
-The elements draw through a renderer instead of the canvas' 2d context, the first
-step towards drawing with WebGPU as well. Custom elements change how they draw,
-and `Game.init()` has to be awaited: see the [migration guide](MIGRATION.md).
+The elements draw through a renderer instead of the canvas' 2d context, and
+the game can draw with WebGPU (`Game.init({ renderer: "webgpu" })`, or
+`"auto"`). Custom elements change how they draw, and `Game.init()` has to be
+awaited: see the [migration guide](MIGRATION.md).
 
 ### Changed
 
@@ -27,15 +28,23 @@ and `Game.init()` has to be awaited: see the [migration guide](MIGRATION.md).
   to draw in a box (what's outside it is cut off).
 - **Breaking**: `Canvas.getCanvasContext()` is replaced by `getRenderer()`.
 - **Breaking**: `Game.init()` returns a promise, and sets up the game once it
-  resolves (never right away), so wait for it before adding elements. It takes
-  a `renderer` option (only `"2d"` for now), and rejects an unknown one,
-  keeping the previous game.
+  resolves (never right away), so wait for it before adding elements. It
+  rejects an unknown `renderer`, keeping the previous game, and when it's
+  called again before it's ready (the last call sets up the game).
 
 ### Added
 
+- A WebGPU renderer: `Game.init()`'s `renderer` option is `"2d"` (the
+  default), `"webgpu"` (which rejects when the browser doesn't have WebGPU) or
+  `"auto"` (WebGPU when the browser has it, the 2d context otherwise). It draws
+  the rectangles, circles and images of a frame together on the GPU, with 4x
+  multisampling for smooth edges, and the texts and `draw2D()` with a 2d
+  context that it copies to the GPU. When the GPU device is lost, it asks for a
+  new one, and goes on drawing with it.
+- `Renderer.type` (`"2d"` or `"webgpu"`): which renderer draws a canvas.
 - `RecordingRenderer` in `@drk4/game-engine/testing`: a renderer that draws
   nothing, but records what's drawn with it, to check how an element draws
-  itself.
+  itself. Its `type` is `"2d"`, or the one it's given.
 
 ### Fixed
 

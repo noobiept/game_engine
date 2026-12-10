@@ -32,7 +32,7 @@
 import * as Game from "./game";
 import * as Keyboard from "./keyboard";
 import { Preload } from "./preload";
-import type { Renderer } from "./renderer/renderer";
+import type { Renderer, RendererType } from "./renderer/renderer";
 import * as Sound from "./sound";
 import { Tween } from "./tween";
 
@@ -132,14 +132,19 @@ export function resetGame() {
 }
 
 /**
+ * The methods of a renderer.
+ */
+export type RendererMethod = Exclude<keyof Renderer, "type">;
+
+/**
  * A call that a `RecordingRenderer` recorded: the method's name and its arguments.
  */
 export type RecordedCall = {
-    [Method in keyof Renderer]: {
+    [Method in RendererMethod]: {
         method: Method;
         args: Parameters<Renderer[Method]>;
     };
-}[keyof Renderer];
+}[RendererMethod];
 
 /**
  * A renderer that draws nothing, but records what's drawn with it, to check how an element draws itself.
@@ -160,9 +165,14 @@ export class RecordingRenderer implements Renderer {
     readonly calls: RecordedCall[] = [];
 
     /**
+     * @param type The renderer it says it is (for an element that draws differently with each one).
+     */
+    constructor(readonly type: RendererType = "2d") {}
+
+    /**
      * @return The arguments of each call to the given method, in order.
      */
-    callsTo<Method extends keyof Renderer>(
+    callsTo<Method extends RendererMethod>(
         method: Method,
     ): Parameters<Renderer[Method]>[] {
         const args = [];

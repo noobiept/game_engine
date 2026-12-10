@@ -1,0 +1,439 @@
+import type { RendererImage } from "../renderer";
+import { quadIndices, VERTEX_SIZE } from "./quad_batch";
+import { SHADER } from "./shader";
+
+// WebGPU's flags (`GPUBufferUsage`, `GPUTextureUsage` and `GPUShaderStage`), which TypeScript doesn't declare
+export const BUFFER_USAGE = {
+    COPY_DST: 0x8,
+    INDEX: 0x10,
+    VERTEX: 0x20,
+    UNIFORM: 0x40,
+};
+export const TEXTURE_USAGE = {
+    COPY_DST: 0x2,
+    TEXTURE_BINDING: 0x4,
+    RENDER_ATTACHMENT: 0x10,
+};
+const SHADER_STAGE = {
+    VERTEX: 0x1,
+    FRAGMENT: 0x2,
+};
+
+// the edges are smoothed with 4 samples per pixel, like the 2d context's antialiasing (which shades a pixel by how
+// much of it a shape covers)
+export const SAMPLE_COUNT = 4;
+
+// what's drawn goes over what's there, as with the 2d context (the colors are premultiplied by their alpha)
+const BLEND: GPUBlendState = {
+    color: {
+        srcFactor: "one",
+        dstFactor: "one-minus-src-alpha",
+        operation: "add",
+    },
+    alpha: {
+        srcFactor: "one",
+        dstFactor: "one-minus-src-alpha",
+        operation: "add",
+    },
+};
+
+/**
+ * A texture on the GPU, ready to draw (with its bind group).
+ */
+export interface GPUImage {
+    texture: GPUTexture;
+    bindGroup: GPUBindGroup;
+    width: number;
+    height: number;
+}
+
+interface CachedImage extends GPUImage {
+    source: string; // the image's `src`, to upload it again when it changes
+    frame: number; // the frame it was uploaded in (a canvas is uploaded again in each frame it's drawn)
+}
+
+let BACKEND: Promise<WebGPUBackend | null> | null = null;
+
+/**
+ * Ask the browser for a GPU device.
+ *
+ * @return `null` when it doesn't have WebGPU, or doesn't give a device.
+ */
+async function requestDevice() {
+    const gpu = typeof navigator === "undefined" ? undefined : navigator.gpu;
+
+    if (gpu === undefined) {
+        return null;
+    }
+
+    try {
+        const adapter = await gpu.requestAdapter();
+
+        return adapter === null ? null : await adapter.requestDevice();
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * What the WebGPU renderers of all the canvases share: the GPU device, the pipeline that draws the quads, and the
+ * images uploaded to the GPU.
+ *
+ * When the device is lost (the GPU's driver restarts, or the browser takes it back), it asks for a new one and sets
+ * everything up again with it. The renderers see that the `generation` changed and set themselves up again too, and
+ * the images are uploaded again the next time they're drawn.
+ */
+export class WebGPUBackend {
+    device: GPUDevice | null; // `null` while a lost device is being replaced
+    generation = 0; // goes up each time the device is replaced
+    readonly format: GPUTextureFormat; // the canvases' format
+    frame = 0; // goes up at the start of each canvas' frame
+
+    pipeline!: GPURenderPipeline;
+    uniformLayout!: GPUBindGroupLayout;
+    textureLayout!: GPUBindGroupLayout;
+    white!: GPUImage; // a 1 pixel white texture, for what's drawn with a color only
+
+    protected _sampler!: GPUSampler;
+    protected _images = new WeakMap<object, CachedImage>();
+    protected _failed = new WeakSet<object>(); // the images that can't be uploaded (from another site)
+    protected _indices: GPUBuffer | null = null;
+    protected _index_quads = 0; // how many quads the indices are for
+    protected _scratch: CanvasRenderingContext2D | null = null;
+
+    /**
+     * The backend, with a device from the browser the first time.
+     *
+     * @return `null` when the browser doesn't have WebGPU, or doesn't give a device.
+     */
+    static get() {
+        if (BACKEND === null) {
+            BACKEND = requestDevice().then((device) => {
+                if (device === null) {
+                    BACKEND = null; // try again next time
+
+                    return null;
+                }
+
+                return new WebGPUBackend(
+                    device,
+                    navigator.gpu.getPreferredCanvasFormat(),
+                );
+            });
+        }
+
+        return BACKEND;
+    }
+
+    constructor(device: GPUDevice, format: GPUTextureFormat) {
+        this.device = device;
+        this.format = format;
+        this._setUp(device);
+    }
+
+    /**
+     * Create what's drawn with, on the given device.
+     */
+    protected _setUp(device: GPUDevice) {
+        const module = device.createShaderModule({ code: SHADER });
+
+        this.device = device;
+        this.generation++;
+        this._images = new WeakMap();
+        this._indices = null;
+        this._index_quads = 0;
+
+        this.uniformLayout = device.createBindGroupLayout({
+            entries: [
+                {
+                    binding: 0,
+                    visibility: SHADER_STAGE.VERTEX,
+                    buffer: { type: "uniform" },
+                },
+            ],
+        });
+        this.textureLayout = device.createBindGroupLayout({
+            entries: [
+                {
+                    binding: 0,
+                    visibility: SHADER_STAGE.FRAGMENT,
+                    texture: {},
+                },
+                {
+                    binding: 1,
+                    visibility: SHADER_STAGE.FRAGMENT,
+                    sampler: {},
+                },
+            ],
+        });
+        this.pipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({
+                bindGroupLayouts: [this.uniformLayout, this.textureLayout],
+            }),
+            vertex: {
+                module,
+                entryPoint: "vertexMain",
+                buffers: [
+                    {
+                        arrayStride: VERTEX_SIZE,
+                        attributes: [
+                            {
+                                shaderLocation: 0,
+                                offset: 0,
+                                format: "float32x2",
+                            },
+                            {
+                                shaderLocation: 1,
+                                offset: 8,
+                                format: "float32x2",
+                            },
+                            {
+                                shaderLocation: 2,
+                                offset: 16,
+                                format: "unorm8x4",
+                            },
+                            {
+                                shaderLocation: 3,
+                                offset: 20,
+                                format: "float32x2",
+                            },
+                            { shaderLocation: 4, offset: 28, format: "uint32" },
+                        ],
+                    },
+                ],
+            },
+            fragment: {
+                module,
+                entryPoint: "fragmentMain",
+                targets: [{ format: this.format, blend: BLEND }],
+            },
+            primitive: { topology: "triangle-list" },
+            multisample: { count: SAMPLE_COUNT },
+        });
+
+        // the images are smoothed when they're scaled, like with the 2d context's `imageSmoothingEnabled`
+        this._sampler = device.createSampler({
+            magFilter: "linear",
+            minFilter: "linear",
+        });
+
+        this.white = this.createImage(1, 1);
+        device.queue.writeTexture(
+            { texture: this.white.texture },
+            new Uint8Array([255, 255, 255, 255]),
+            { bytesPerRow: 4 },
+            [1, 1],
+        );
+
+        device.lost.then((info) => this._lost(device, info));
+    }
+
+    /**
+     * Ask for a new device when the current one is lost.
+     */
+    protected async _lost(device: GPUDevice, info: GPUDeviceLostInfo) {
+        if (device !== this.device) {
+            return;
+        }
+
+        this.device = null;
+        console.warn(
+            `The GPU device was lost (${info.message || info.reason}), asking for a new one.`,
+        );
+
+        const newDevice = await requestDevice();
+
+        if (newDevice === null) {
+            console.error(
+                "Couldn't get a new GPU device, so the WebGPU canvases stay blank.",
+            );
+            return;
+        }
+
+        this._setUp(newDevice);
+    }
+
+    /**
+     * Start a canvas' frame (the canvases are uploaded again in the next frame they're drawn in).
+     */
+    nextFrame() {
+        this.frame++;
+    }
+
+    /**
+     * Create an empty texture, ready to draw.
+     */
+    createImage(width: number, height: number): GPUImage {
+        const device = this._device();
+        const texture = device.createTexture({
+            size: [width, height],
+            format: "rgba8unorm",
+            usage:
+                TEXTURE_USAGE.TEXTURE_BINDING |
+                TEXTURE_USAGE.COPY_DST |
+                TEXTURE_USAGE.RENDER_ATTACHMENT,
+        });
+        const bindGroup = device.createBindGroup({
+            layout: this.textureLayout,
+            entries: [
+                { binding: 0, resource: texture.createView() },
+                { binding: 1, resource: this._sampler },
+            ],
+        });
+
+        return { texture, bindGroup, width, height };
+    }
+
+    /**
+     * Copy an image (or a canvas) to a texture, from its top-left corner (premultiplied by its alpha).
+     */
+    upload(source: GPUCopyExternalImageSource, image: GPUImage) {
+        this._device().queue.copyExternalImageToTexture(
+            { source },
+            { texture: image.texture, premultipliedAlpha: true },
+            [image.width, image.height],
+        );
+    }
+
+    /**
+     * Get an image on the GPU, uploading it the first time (and again when it changes). A canvas is uploaded again in
+     * each frame it's drawn in, as what's drawn on it can change.
+     *
+     * @return `null` while it isn't loaded, or when it can't be uploaded (an image from another site, without CORS).
+     */
+    image(image: RendererImage): GPUImage | null {
+        if (this.device === null || this._failed.has(image)) {
+            return null;
+        }
+
+        const size = imageSize(image);
+
+        if (size === null) {
+            return null;
+        }
+
+        const source = image instanceof HTMLImageElement ? image.src : "";
+        const isCanvas = !(
+            image instanceof HTMLImageElement ||
+            (typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap)
+        );
+        let cached = this._images.get(image);
+
+        if (
+            cached !== undefined &&
+            cached.width === size.width &&
+            cached.height === size.height &&
+            cached.source === source &&
+            (!isCanvas || cached.frame === this.frame)
+        ) {
+            return cached;
+        }
+
+        if (
+            cached === undefined ||
+            cached.width !== size.width ||
+            cached.height !== size.height
+        ) {
+            cached?.texture.destroy();
+            cached = {
+                ...this.createImage(size.width, size.height),
+                source,
+                frame: this.frame,
+            };
+            this._images.set(image, cached);
+        }
+
+        try {
+            this.upload(image, cached);
+        } catch (error) {
+            this._failed.add(image);
+            this._images.delete(image);
+            cached.texture.destroy();
+            console.warn(
+                "An image can't be drawn with WebGPU, so it's skipped (an image from another site needs CORS: its server has to allow it, and the image `crossOrigin = \"anonymous\"`).",
+                image,
+                error,
+            );
+
+            return null;
+        }
+
+        cached.source = source;
+        cached.frame = this.frame;
+
+        return cached;
+    }
+
+    /**
+     * Get the indices of the quads' triangles, for at least the given number of quads.
+     */
+    indices(quadCount: number) {
+        if (this._indices === null || quadCount > this._index_quads) {
+            let quads = Math.max(1024, this._index_quads);
+
+            while (quads < quadCount) {
+                quads *= 2;
+            }
+
+            const device = this._device();
+            const indices = quadIndices(quads);
+
+            this._indices?.destroy();
+            this._indices = device.createBuffer({
+                size: indices.byteLength,
+                usage: BUFFER_USAGE.INDEX | BUFFER_USAGE.COPY_DST,
+            });
+            device.queue.writeBuffer(this._indices, 0, indices);
+            this._index_quads = quads;
+        }
+
+        return this._indices;
+    }
+
+    /**
+     * A 2d context to draw text and `draw2D()` on, before they're uploaded (the same one for all the canvases).
+     */
+    scratch() {
+        if (this._scratch === null) {
+            const ctx = document.createElement("canvas").getContext("2d");
+
+            if (ctx === null) {
+                throw new Error("Unable to create 2D canvas context.");
+            }
+
+            this._scratch = ctx;
+        }
+
+        return this._scratch;
+    }
+
+    protected _device() {
+        if (this.device === null) {
+            throw new Error("The GPU device was lost.");
+        }
+
+        return this.device;
+    }
+}
+
+/**
+ * @return The size of an image, in its pixels, or `null` while it isn't loaded (or has no pixels).
+ */
+function imageSize(image: RendererImage) {
+    let width;
+    let height;
+
+    if (image instanceof HTMLImageElement) {
+        if (!image.complete) {
+            return null;
+        }
+
+        width = image.naturalWidth;
+        height = image.naturalHeight;
+    } else {
+        width = image.width;
+        height = image.height;
+    }
+
+    return width > 0 && height > 0 ? { width, height } : null;
+}

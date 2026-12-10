@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/@drk4/game-engine.svg)](https://www.npmjs.com/package/@drk4/game-engine)
 [![license](https://img.shields.io/npm/l/@drk4/game-engine.svg)](license.txt)
 
-A small TypeScript-first 2D game engine for browser games rendered with the HTML canvas. It provides the pieces most simple games need:
+A small TypeScript-first 2D game engine for browser games rendered with the HTML canvas, with its 2d context or with WebGPU. It provides the pieces most simple games need:
 
 - **Canvas & game loop** — automatic canvas setup and a frame loop you can hook into.
 - **Drawable elements** — rectangles, circles, text, bitmaps, and sprites, and your own elements drawn through a renderer.
@@ -28,6 +28,7 @@ The full API reference is in [docs/README.md](docs/README.md), and runnable exam
 - [Tweens](#tweens)
 - [Game loop](#game-loop)
 - [Collision detection](#collision-detection)
+- [Renderers](#renderers)
 - [Custom elements](#custom-elements)
 - [Accessibility and translation](#accessibility-and-translation)
 - [Testing](#testing)
@@ -438,6 +439,33 @@ await Game.init({
     collision,
 });
 ```
+
+## Renderers
+
+The game draws with the canvas' 2d context, unless `Game.init()` is given another renderer:
+
+```ts
+await Game.init({
+    container: document.body,
+    width: 800,
+    height: 600,
+    renderer: "auto", // WebGPU when the browser has it, the 2d context otherwise
+});
+
+Game.getCanvas().getRenderer().type; // "webgpu" or "2d"
+```
+
+- `"2d"` (the default) draws with the canvas' 2d context, in every browser.
+- `"webgpu"` draws with [WebGPU](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API). `Game.init()` rejects when the browser doesn't have it.
+- `"auto"` is WebGPU when the browser has it, and the 2d context otherwise.
+
+The elements look the same with both (the edges of the shapes differ by a few pixels). WebGPU draws the rectangles, circles and images of a frame together on the GPU, so it keeps up with many more elements: thousands of bullets, particles or tiles. The texts, and what's drawn in `draw2D()`, are still drawn with a 2d context, and then copied to the GPU in each frame, so they cost more with WebGPU than the other elements.
+
+With WebGPU:
+
+- The canvas has no 2d context: `getHtmlCanvasElement().getContext("2d")` gives `null`. Draw on it through the renderer.
+- An image from another site is drawn only if its server allows it ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTML/CORS_enabled_image)), and the image asks for it (`image.crossOrigin = "anonymous"`, before its `src`). Otherwise it's skipped, with a warning. The 2d context draws it, but then the canvas can't be read.
+- If the GPU stops (its driver restarts, for example), the engine asks the browser for it again, and goes on drawing once it's back.
 
 ## Custom elements
 

@@ -12,6 +12,7 @@ export * from "./canvas";
 export type {
     Renderer,
     RendererImage,
+    RendererOption,
     RendererType,
     TextStyle,
 } from "./renderer/renderer";

@@ -1,9 +1,16 @@
 import { Canvas2DRenderer } from "./canvas_2d_renderer";
+import { WebGPUBackend } from "./webgpu/webgpu_backend";
+import { WebGPURenderer } from "./webgpu/webgpu_renderer";
 
 /**
- * What draws the game: `"2d"` is the canvas' 2d context.
+ * What draws the game: `"2d"` is the canvas' 2d context, and `"webgpu"` the GPU, with WebGPU.
  */
-export type RendererType = "2d";
+export type RendererType = "2d" | "webgpu";
+
+/**
+ * The renderer to ask `Game.init()` for: `"auto"` is WebGPU when the browser has it, and the 2d context otherwise.
+ */
+export type RendererOption = RendererType | "auto";
 
 /**
  * An image a renderer can draw (all or part of it).
@@ -50,6 +57,11 @@ export interface TextStyle {
  * Examples -- `custom_element`
  */
 export interface Renderer {
+    /**
+     * Which renderer it is.
+     */
+    readonly type: RendererType;
+
     /**
      * Start a new frame: clear the canvas. Called by the canvas, before it draws its elements.
      */
@@ -164,18 +176,65 @@ export interface Renderer {
 }
 
 /**
- * Prepare to draw with the given renderer (called by `Game.init()`). It's asynchronous, as WebGPU has to ask for the
- * device.
+ * What the canvas' renderers are made with: the 2d context, or WebGPU's device (shared by all the canvases).
  */
-export async function _setUp(type: RendererType) {
-    if (type !== "2d") {
-        throw new TypeError(`Unknown renderer: "${type}" (use "2d").`);
+export type RendererBackend =
+    { type: "2d" } | { type: "webgpu"; gpu: WebGPUBackend };
+
+const CANVAS_2D: RendererBackend = { type: "2d" };
+let BACKEND: RendererBackend = CANVAS_2D;
+
+/**
+ * Prepare to draw with the given renderer (called by `Game.init()`). It's asynchronous, as WebGPU has to ask for the
+ * device. It doesn't change the renderer that new canvases get yet: that's `_use()`, once the game is set up with it.
+ *
+ * @return What to make the renderers with.
+ */
+export async function _setUp(option: RendererOption): Promise<RendererBackend> {
+    if (option === "2d") {
+        return CANVAS_2D;
     }
+
+    if (option !== "webgpu" && option !== "auto") {
+        throw new TypeError(
+            `Unknown renderer: "${option}" (use "2d", "webgpu" or "auto").`,
+        );
+    }
+
+    const gpu = await WebGPUBackend.get();
+
+    if (gpu !== null) {
+        return { type: "webgpu", gpu };
+    }
+
+    if (option === "webgpu") {
+        throw new Error("WebGPU isn't available in this browser.");
+    }
+
+    return CANVAS_2D;
+}
+
+/**
+ * Make the new canvases' renderers with this.
+ */
+export function _use(backend: RendererBackend) {
+    BACKEND = backend;
+}
+
+/**
+ * Go back to the 2d context, as when the engine is loaded.
+ */
+export function _reset() {
+    BACKEND = CANVAS_2D;
 }
 
 /**
  * Create the renderer that draws on the given canvas.
  */
 export function _createRenderer(canvas: HTMLCanvasElement): Renderer {
+    if (BACKEND.type === "webgpu") {
+        return new WebGPURenderer(canvas, BACKEND.gpu);
+    }
+
     return new Canvas2DRenderer(canvas);
 }

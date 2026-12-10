@@ -1,9 +1,41 @@
 import type { Renderer, RendererImage, TextStyle } from "./renderer";
 
 /**
+ * Draw lines of text with a 2d context, the first one at the given position, and each one below the other.
+ */
+export function drawTextLines(
+    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    x: number,
+    y: number,
+    lines: readonly string[],
+    style: TextStyle,
+) {
+    ctx.font = style.font;
+    ctx.textAlign = style.textAlign;
+    ctx.textBaseline = style.textBaseline;
+
+    if (style.fill) {
+        ctx.fillStyle = style.color;
+    } else {
+        ctx.strokeStyle = style.color;
+    }
+
+    for (let a = 0; a < lines.length; a++) {
+        const lineY = y + a * style.lineHeight;
+
+        if (style.fill) {
+            ctx.fillText(lines[a], x, lineY);
+        } else {
+            ctx.strokeText(lines[a], x, lineY);
+        }
+    }
+}
+
+/**
  * Draws with the canvas' 2d context.
  */
 export class Canvas2DRenderer implements Renderer {
+    readonly type = "2d";
     protected _canvas: HTMLCanvasElement;
     protected _ctx: CanvasRenderingContext2D;
 
@@ -106,27 +138,7 @@ export class Canvas2DRenderer implements Renderer {
     }
 
     drawText(x: number, y: number, lines: readonly string[], style: TextStyle) {
-        const ctx = this._ctx;
-
-        ctx.font = style.font;
-        ctx.textAlign = style.textAlign;
-        ctx.textBaseline = style.textBaseline;
-
-        if (style.fill) {
-            ctx.fillStyle = style.color;
-        } else {
-            ctx.strokeStyle = style.color;
-        }
-
-        for (let a = 0; a < lines.length; a++) {
-            const lineY = y + a * style.lineHeight;
-
-            if (style.fill) {
-                ctx.fillText(lines[a], x, lineY);
-            } else {
-                ctx.strokeText(lines[a], x, lineY);
-            }
-        }
+        drawTextLines(this._ctx, x, y, lines, style);
     }
 
     draw2D(

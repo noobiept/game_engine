@@ -2,6 +2,8 @@
 
 v5 draws through a renderer instead of the canvas' 2d context, so that the engine can draw with WebGPU as well. A game that only uses the engine's elements changes how it starts (step 1). A game with its own elements also changes how they draw (step 2). Every change is listed in the [changelog](CHANGELOG.md).
 
+A game keeps drawing with the 2d context. To draw with WebGPU, see [Renderers](README.md#renderers) once it runs on v5.
+
 ## 1. Wait for `Game.init()`
 
 `Game.init()` returns a promise, and sets up the game once it resolves, never right away. Code that adds elements right after it without waiting throws, because there's no canvas yet:
