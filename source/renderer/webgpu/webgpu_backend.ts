@@ -1,6 +1,6 @@
 import type { RendererImage } from "../renderer";
 import { quadIndices, VERTEX_SIZE } from "./quad_batch";
-import { SHADER } from "./shader";
+import { COMPOSITE_SHADER, LIGHT_SHADER, SHADER } from "./shader";
 
 // WebGPU's flags (`GPUBufferUsage`, `GPUTextureUsage` and `GPUShaderStage`), which TypeScript doesn't declare
 export const BUFFER_USAGE = {
@@ -36,6 +36,18 @@ const BLEND: GPUBlendState = {
         operation: "add",
     },
 };
+
+// the lights add up on the light map (its alpha stays the ambient light's, which is 1)
+const ADD: GPUBlendState = {
+    color: { srcFactor: "one", dstFactor: "one", operation: "add" },
+    alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
+};
+
+// the format of the light map
+export const LIGHT_FORMAT: GPUTextureFormat = "rgba8unorm";
+
+// the size of a light's vertex: its position, its position in the light, its color and its falloff
+export const LIGHT_VERTEX_FLOATS = 8;
 
 /**
  * A texture on the GPU, ready to draw (with its bind group).
@@ -90,8 +102,11 @@ export class WebGPUBackend {
     frame = 0; // goes up at the start of each canvas' frame
 
     pipeline!: GPURenderPipeline;
+    lightPipeline!: GPURenderPipeline; // draws the lights on the light map
+    compositePipeline!: GPURenderPipeline; // multiplies what's drawn by the light map, on the canvas
     uniformLayout!: GPUBindGroupLayout;
     textureLayout!: GPUBindGroupLayout;
+    compositeLayout!: GPUBindGroupLayout; // what's drawn, and the light map
     white!: GPUImage; // a 1 pixel white texture, for what's drawn with a color only
 
     protected _sampler!: GPUSampler;
@@ -211,6 +226,8 @@ export class WebGPUBackend {
             multisample: { count: SAMPLE_COUNT },
         });
 
+        this._setUpLights(device);
+
         // the images are smoothed when they're scaled, like with the 2d context's `imageSmoothingEnabled`
         this._sampler = device.createSampler({
             magFilter: "linear",
@@ -226,6 +243,85 @@ export class WebGPUBackend {
         );
 
         device.lost.then((info) => this._lost(device, info));
+    }
+
+    /**
+     * Create the pipelines that light the canvases.
+     */
+    protected _setUpLights(device: GPUDevice) {
+        const lights = device.createShaderModule({ code: LIGHT_SHADER });
+        const composite = device.createShaderModule({
+            code: COMPOSITE_SHADER,
+        });
+
+        this.lightPipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({
+                bindGroupLayouts: [this.uniformLayout],
+            }),
+            vertex: {
+                module: lights,
+                entryPoint: "lightVertex",
+                buffers: [
+                    {
+                        arrayStride: LIGHT_VERTEX_FLOATS * 4,
+                        attributes: [
+                            {
+                                shaderLocation: 0,
+                                offset: 0,
+                                format: "float32x2",
+                            },
+                            {
+                                shaderLocation: 1,
+                                offset: 8,
+                                format: "float32x2",
+                            },
+                            {
+                                shaderLocation: 2,
+                                offset: 16,
+                                format: "float32x3",
+                            },
+                            {
+                                shaderLocation: 3,
+                                offset: 28,
+                                format: "float32",
+                            },
+                        ],
+                    },
+                ],
+            },
+            fragment: {
+                module: lights,
+                entryPoint: "lightFragment",
+                targets: [{ format: LIGHT_FORMAT, blend: ADD }],
+            },
+            primitive: { topology: "triangle-list" },
+        });
+        this.compositeLayout = device.createBindGroupLayout({
+            entries: [
+                {
+                    binding: 0,
+                    visibility: SHADER_STAGE.FRAGMENT,
+                    texture: {},
+                },
+                {
+                    binding: 1,
+                    visibility: SHADER_STAGE.FRAGMENT,
+                    texture: {},
+                },
+            ],
+        });
+        this.compositePipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({
+                bindGroupLayouts: [this.compositeLayout],
+            }),
+            vertex: { module: composite, entryPoint: "compositeVertex" },
+            fragment: {
+                module: composite,
+                entryPoint: "compositeFragment",
+                targets: [{ format: this.format }],
+            },
+            primitive: { topology: "triangle-list" },
+        });
     }
 
     /**

@@ -576,6 +576,161 @@ describe("the 2d context and WebGPU draw the same", function () {
     });
 });
 
+describe("the lights", function () {
+    test("the ambient light, and lights in colors, falloffs, intensities, scales and opacities", async function () {
+        await expectSameWithBoth(async function () {
+            const image = await quarters();
+            const canvas = Game.getCanvas();
+            const stretched = new Game.Container({ x: 60, y: 110 });
+
+            canvas.ambientLight = "#203040";
+            stretched.scaleX = 2;
+            stretched.rotation = 0.5;
+            stretched.opacity = 0.5;
+            stretched.addChild(
+                new Game.Light({ radius: 40, color: "lime", falloff: 0.5 }),
+            );
+
+            // the bottom right corner is left empty (it's dark too)
+            Game.addElement([
+                new Game.Rectangle({
+                    x: 70,
+                    y: 60,
+                    width: 140,
+                    height: 120,
+                    color: "#e8e0d0",
+                }),
+                new Game.Rectangle({
+                    x: 170,
+                    y: 40,
+                    width: 60,
+                    height: 80,
+                    color: "steelblue",
+                }),
+                new Game.Circle({ x: 60, y: 50, radius: 25, color: "crimson" }),
+                new Game.Bitmap({ x: 150, y: 110, image }),
+                new Game.Light({ x: 50, y: 50, radius: 60 }),
+                new Game.Light({
+                    x: 150,
+                    y: 60,
+                    radius: 50,
+                    color: "orange",
+                    intensity: 1.5,
+                    falloff: 1,
+                }),
+                new Game.Light({
+                    x: 190,
+                    y: 140,
+                    radius: 30,
+                    color: "royalblue",
+                    falloff: 0,
+                }),
+                new Game.Light({
+                    x: -10,
+                    y: 140,
+                    radius: 40,
+                    color: "rgba(255, 0, 255, 0.5)",
+                }),
+                stretched,
+            ]);
+        });
+    });
+
+    test("the ambient light multiplies the colors (what isn't drawn is black), and the lights add to it", async function () {
+        for (const renderer of ["2d", "webgpu"] as const) {
+            const image = await render(renderer, function () {
+                Game.getCanvas().ambientLight = "rgb(128, 128, 128)";
+                Game.addElement([
+                    new Game.Rectangle({
+                        x: 50,
+                        y: 75,
+                        width: 100,
+                        height: 150,
+                        color: "white",
+                    }),
+                    new Game.Rectangle({
+                        x: 125,
+                        y: 75,
+                        width: 50,
+                        height: 150,
+                        color: "red",
+                    }),
+                    new Game.Light({ x: 50, y: 75, radius: 20, falloff: 1 }),
+                ]);
+            });
+            const at = (x: number, y: number) => {
+                const index = (y * WIDTH + x) * 4;
+
+                return [...image.data.slice(index, index + 3)];
+            };
+            const near = (color: number[], expected: number[]) =>
+                color.every(
+                    (value, channel) =>
+                        Math.abs(value - expected[channel]) <= 2,
+                );
+
+            expect(near(at(10, 10), [128, 128, 128]), renderer).toBe(true);
+            expect(near(at(125, 10), [128, 0, 0]), renderer).toBe(true);
+            expect(near(at(180, 10), [0, 0, 0]), renderer).toBe(true);
+
+            // the light adds its color, which fades evenly to its edge (from the pixels' centers): white at its
+            // center (and more is white too)
+            for (const x of [50, 60, 65, 69, 70]) {
+                const distance = x + 0.5 - 50;
+                const light = 128 + Math.max(1 - distance / 20, 0) * 255;
+                const value = Math.min(Math.round(light), 255);
+
+                expect(at(x, 75), `${renderer} at ${x}`).toSatisfy(
+                    (color: number[]) => near(color, [value, value, value]),
+                );
+            }
+        }
+    });
+
+    test("the lights don't light a canvas without an ambient light (until it has one, or after it's taken away)", async function () {
+        const scene = function (lit: boolean) {
+            return function () {
+                const canvas = Game.getCanvas();
+
+                Game.addElement([
+                    new Game.Rectangle({
+                        x: 100,
+                        y: 75,
+                        width: 120,
+                        height: 90,
+                        color: "seagreen",
+                    }),
+                    new Game.Light({ x: 100, y: 75, radius: 50 }),
+                ]);
+
+                // the second frame is lit, or not lit anymore
+                canvas.ambientLight = lit ? null : "black";
+
+                return function () {
+                    canvas.ambientLight = lit ? "black" : null;
+                };
+            };
+        };
+        const plain = await render("2d", function () {
+            Game.addElement(
+                new Game.Rectangle({
+                    x: 100,
+                    y: 75,
+                    width: 120,
+                    height: 90,
+                    color: "seagreen",
+                }),
+            );
+        });
+
+        for (const renderer of ["2d", "webgpu"] as const) {
+            expectSame(await render(renderer, scene(false)), plain, EXACT);
+        }
+
+        await expectSameWithBoth(scene(true));
+    });
+});
+
 describe("WebGPU", function () {
     test('"auto" is WebGPU in a browser that has it', async function () {
         await Game.init({

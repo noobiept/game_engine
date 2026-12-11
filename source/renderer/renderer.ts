@@ -177,6 +177,34 @@ export interface Renderer {
         height: number,
         draw: ((ctx: CanvasRenderingContext2D) => void) | Drawing2D,
     ): void;
+
+    /**
+     * Light the canvas with a round light, centered on the given position in the current coordinate system (its scale
+     * makes it an ellipse). It only lights a canvas that has an ambient light (see `setAmbientLight()`), and does
+     * nothing otherwise. The lights of a frame add up, on top of the ambient light, and what's drawn in the frame (before
+     * or after them) is multiplied by them.
+     *
+     * @param color A CSS color, multiplied by the `intensity` and the current opacity.
+     * @param intensity How bright it is: `1` is the color at its center, and more stays at the color further out.
+     * @param falloff How it fades from its center to its edge (`radius`): its light is `(1 - distance / radius) ^
+     *        falloff`, so `1` fades evenly, more fades sooner, and less stays bright until close to the edge (`0` is
+     *        a disc).
+     */
+    drawLight(
+        x: number,
+        y: number,
+        radius: number,
+        color: string,
+        intensity: number,
+        falloff: number,
+    ): void;
+
+    /**
+     * Light the canvas: what's drawn on it is multiplied by this color (the light that reaches everything), and by the
+     * lights drawn with `drawLight()`. Where nothing is drawn is dark too, so the canvas is no longer transparent.
+     * `null` (the default) doesn't light it.
+     */
+    setAmbientLight(color: string | null): void;
 }
 
 /**

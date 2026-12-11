@@ -16,6 +16,7 @@ export function createFakeDevice() {
         setVertexBuffer: vi.fn(),
         setIndexBuffer: vi.fn(),
         drawIndexed: vi.fn(),
+        draw: vi.fn(),
         end: vi.fn(),
     };
     const device = {

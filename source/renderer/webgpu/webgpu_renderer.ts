@@ -2,11 +2,13 @@ import { drawTextLines } from "../canvas_2d_renderer";
 import type { Drawing2D } from "../drawing_2d";
 import type { Renderer, RendererImage, TextStyle } from "../renderer";
 import { Atlas, type AtlasRegion } from "./atlas";
-import { packColor, parseColor, WHITE } from "./color";
+import { type Color, packColor, parseColor, WHITE } from "./color";
 import { QuadBatch, type Transform } from "./quad_batch";
 import {
     BUFFER_USAGE,
     type GPUImage,
+    LIGHT_FORMAT,
+    LIGHT_VERTEX_FLOATS,
     SAMPLE_COUNT,
     TEXTURE_USAGE,
     WebGPUBackend,
@@ -18,6 +20,16 @@ const FREE_FRAMES = 60; // a texture that isn't reused for this many frames is d
 const ATLAS_SIZE = 1024; // the width and height of the atlas' pages
 const ATLAS_PAGES = 4; // the most pages of the atlas (what doesn't fit has a texture of its own)
 const IDENTITY: Transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+
+// the corners of a light's quad (two triangles), from its center (1 is its edge)
+const LIGHT_CORNERS = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, -1],
+    [1, 1],
+    [-1, 1],
+] as const;
 
 /**
  * Pixels drawn with the 2d context, in a texture: in a part of the atlas, or in a texture of their own.
@@ -91,6 +103,9 @@ function clip(
  * the pages of an atlas, which are copied once in each frame (each copy takes long), and drawn with a draw call for
  * each page. The texts and the `Drawing2D`s are kept while they're drawn in each frame (and drawn again when they
  * change): a function of `draw2D()` is drawn in each frame.
+ *
+ * A lit canvas (with an ambient light) is drawn on a texture first. The lights are drawn on a light map, which starts
+ * with the ambient light and adds them up, and the last pass multiplies the drawing by it, on the canvas.
  */
 export class WebGPURenderer implements Renderer {
     readonly type = "webgpu";
@@ -113,6 +128,14 @@ export class WebGPURenderer implements Renderer {
     protected _frame = 0;
     protected _kept = new Map<string, Raster>(); // the texts and the `Drawing2D`s of the last frame, by what they draw
     protected _free: { image: GPUImage; frame: number }[] = []; // the textures of their own to reuse for the next ones (since that frame)
+
+    protected _ambient: Color | null = null;
+    protected _frame_ambient: Color | null = null; // the ambient light of the current frame (when it started)
+    protected _lights: number[] = []; // the vertices of the lights of this frame
+    protected _light_vertices: GPUBuffer | null = null;
+    protected _scene: GPUTexture | null = null; // what a lit canvas draws, before it's lit
+    protected _light_map: GPUTexture | null = null;
+    protected _composite_group: GPUBindGroup | null = null; // with the scene and the light map
 
     // the coordinate system and the opacity, and the ones kept with `save()` (7 values each)
     protected _transform: Transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
@@ -155,6 +178,10 @@ export class WebGPURenderer implements Renderer {
         });
         this._vertices = null;
         this._samples = null;
+        this._light_vertices = null;
+        this._scene = null;
+        this._light_map = null;
+        this._composite_group = null;
         this._scratch = [];
         this._atlas = null; // its textures were the previous device's
         this._transient = [];
@@ -183,6 +210,8 @@ export class WebGPURenderer implements Renderer {
         this._transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
         this._opacity = 1;
         this._saved.length = 0;
+        this._frame_ambient = this._ambient;
+        this._lights.length = 0;
     }
 
     endFrame() {
@@ -247,12 +276,18 @@ export class WebGPURenderer implements Renderer {
             this._samples = samples;
         }
 
+        // a lit frame is drawn on a texture first, and multiplied by the light map on the canvas
+        const ambient = this._frame_ambient;
+        const drawnOn =
+            ambient === null
+                ? target
+                : this._sceneTexture(device, target.width, target.height);
         const encoder = device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: samples.createView(),
-                    resolveTarget: target.createView(),
+                    resolveTarget: drawnOn.createView(),
                     clearValue: { r: 0, g: 0, b: 0, a: 0 },
                     loadOp: "clear",
                     storeOp: "discard",
@@ -273,8 +308,176 @@ export class WebGPURenderer implements Renderer {
         }
 
         pass.end();
+
+        if (ambient !== null) {
+            this._light(device, encoder, target, ambient);
+        }
+
         device.queue.submit([encoder.finish()]);
         this._release();
+    }
+
+    drawLight(
+        x: number,
+        y: number,
+        radius: number,
+        color: string,
+        intensity: number,
+        falloff: number,
+    ) {
+        if (!this._drawing || this._frame_ambient === null || !(radius > 0)) {
+            return;
+        }
+
+        const [red, green, blue, alpha] = parseColor(color);
+        const strength = alpha * intensity * this._opacity;
+
+        if (!(strength > 0)) {
+            return;
+        }
+
+        const t = this._transform;
+        const exponent = Math.max(falloff, 0);
+        const lights = this._lights;
+
+        for (const [cornerX, cornerY] of LIGHT_CORNERS) {
+            const pointX = x + cornerX * radius;
+            const pointY = y + cornerY * radius;
+
+            lights.push(
+                t.a * pointX + t.c * pointY + t.e,
+                t.b * pointX + t.d * pointY + t.f,
+                cornerX,
+                cornerY,
+                red * strength,
+                green * strength,
+                blue * strength,
+                exponent,
+            );
+        }
+    }
+
+    setAmbientLight(color: string | null) {
+        this._ambient = color === null ? null : parseColor(color);
+    }
+
+    /**
+     * The texture that a lit frame is drawn on, of the canvas' size (with the light map, of the same size).
+     */
+    protected _sceneTexture(device: GPUDevice, width: number, height: number) {
+        let scene = this._scene;
+
+        if (
+            scene === null ||
+            scene.width !== width ||
+            scene.height !== height
+        ) {
+            const usage =
+                TEXTURE_USAGE.RENDER_ATTACHMENT | TEXTURE_USAGE.TEXTURE_BINDING;
+
+            scene?.destroy();
+            this._light_map?.destroy();
+
+            scene = device.createTexture({
+                size: [width, height],
+                format: this._gpu.format,
+                usage,
+            });
+
+            const lightMap = device.createTexture({
+                size: [width, height],
+                format: LIGHT_FORMAT,
+                usage,
+            });
+
+            this._scene = scene;
+            this._light_map = lightMap;
+            this._composite_group = device.createBindGroup({
+                layout: this._gpu.compositeLayout,
+                entries: [
+                    { binding: 0, resource: scene.createView() },
+                    { binding: 1, resource: lightMap.createView() },
+                ],
+            });
+        }
+
+        return scene;
+    }
+
+    /**
+     * Draw the lights on the light map (over the ambient light), and multiply what was drawn by it, on the canvas.
+     */
+    protected _light(
+        device: GPUDevice,
+        encoder: GPUCommandEncoder,
+        target: GPUTexture,
+        ambient: Color,
+    ) {
+        const gpu = this._gpu;
+        const lightMap = this._light_map;
+        const group = this._composite_group;
+
+        if (lightMap === null || group === null) {
+            return;
+        }
+
+        // its alpha mixes it with darkness
+        const alpha = ambient[3];
+        const lightPass = encoder.beginRenderPass({
+            colorAttachments: [
+                {
+                    view: lightMap.createView(),
+                    clearValue: {
+                        r: ambient[0] * alpha,
+                        g: ambient[1] * alpha,
+                        b: ambient[2] * alpha,
+                        a: 1,
+                    },
+                    loadOp: "clear",
+                    storeOp: "store",
+                },
+            ],
+        });
+
+        if (this._lights.length > 0) {
+            const data = new Float32Array(this._lights);
+            let buffer = this._light_vertices;
+
+            if (buffer === null || buffer.size < data.byteLength) {
+                const size = Math.max(data.byteLength, (buffer?.size ?? 0) * 2);
+
+                buffer?.destroy();
+                buffer = device.createBuffer({
+                    size,
+                    usage: BUFFER_USAGE.VERTEX | BUFFER_USAGE.COPY_DST,
+                });
+                this._light_vertices = buffer;
+            }
+
+            device.queue.writeBuffer(buffer, 0, data);
+            lightPass.setPipeline(gpu.lightPipeline);
+            lightPass.setBindGroup(0, this._uniform_group);
+            lightPass.setVertexBuffer(0, buffer);
+            lightPass.draw(data.length / LIGHT_VERTEX_FLOATS);
+        }
+
+        lightPass.end();
+
+        const composite = encoder.beginRenderPass({
+            colorAttachments: [
+                {
+                    view: target.createView(),
+                    clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                    loadOp: "clear",
+                    storeOp: "store",
+                },
+            ],
+        });
+
+        composite.setPipeline(gpu.compositePipeline);
+        composite.setBindGroup(0, group);
+        composite.draw(3);
+        composite.end();
     }
 
     save() {

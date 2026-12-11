@@ -242,4 +242,12 @@ export class RecordingRenderer implements Renderer {
     draw2D(...args: Parameters<Renderer["draw2D"]>) {
         this.calls.push({ method: "draw2D", args });
     }
+
+    drawLight(...args: Parameters<Renderer["drawLight"]>) {
+        this.calls.push({ method: "drawLight", args });
+    }
+
+    setAmbientLight(...args: Parameters<Renderer["setAmbientLight"]>) {
+        this.calls.push({ method: "setAmbientLight", args });
+    }
 }

@@ -56,3 +56,76 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4<f32> {
     return color * select(1.0, inside, input.circle == 1u);
 }
 `;
+
+/**
+ * The shader of the lights: quads on the light map (which starts with the ambient light), each adding its color, which
+ * fades from its center to its edge: `(1 - distance) ^ falloff`.
+ */
+export const LIGHT_SHADER = /* wgsl */ `
+struct Uniforms {
+    size: vec2<f32>, // the canvas' width and height, in pixels
+};
+
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+
+struct LightInput {
+    @location(0) position: vec2<f32>,
+    @location(1) local: vec2<f32>, // the position in the light (1 is its edge)
+    @location(2) color: vec3<f32>, // multiplied by the intensity and the opacity
+    @location(3) falloff: f32,
+};
+
+struct LightOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) local: vec2<f32>,
+    @location(1) color: vec3<f32>,
+    @location(2) falloff: f32,
+};
+
+@vertex
+fn lightVertex(input: LightInput) -> LightOutput {
+    var output: LightOutput;
+    let clip = input.position / uniforms.size * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0);
+
+    output.position = vec4<f32>(clip, 0.0, 1.0);
+    output.local = input.local;
+    output.color = input.color;
+    output.falloff = input.falloff;
+
+    return output;
+}
+
+@fragment
+fn lightFragment(input: LightOutput) -> @location(0) vec4<f32> {
+    let edge = max(1.0 - length(input.local), 0.0);
+    let light = select(0.0, pow(edge, input.falloff), edge > 0.0);
+
+    return vec4<f32>(min(input.color * light, vec3<f32>(1.0)), 0.0);
+}
+`;
+
+/**
+ * Multiply what was drawn (on a texture) by the light map, with a triangle over the whole canvas. What isn't drawn is
+ * dark too, as the colors are premultiplied by their alpha (they're over black).
+ */
+export const COMPOSITE_SHADER = /* wgsl */ `
+@group(0) @binding(0) var scene: texture_2d<f32>;
+@group(0) @binding(1) var lightMap: texture_2d<f32>;
+
+@vertex
+fn compositeVertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+    // a triangle that covers the canvas
+    var corners = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+
+    return vec4<f32>(corners[index], 0.0, 1.0);
+}
+
+@fragment
+fn compositeFragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let pixel = vec2<i32>(position.xy);
+    let color = textureLoad(scene, pixel, 0);
+    let light = textureLoad(lightMap, pixel, 0);
+
+    return vec4<f32>(color.rgb * light.rgb, 1.0);
+}
+`;

@@ -19,6 +19,7 @@ export interface CanvasArgs {
     width: number;
     height: number;
     label?: string; // what the canvas shows, for screen readers (it's an image named after it, `role="img"`)
+    ambientLight?: string | null; // lights the canvas (see `ambientLight`): `null` by default
 }
 
 /**
@@ -45,6 +46,7 @@ export class Canvas {
 
     protected _width: number;
     protected _height: number;
+    protected _ambient_light: string | null = null;
 
     protected _children: Element[];
 
@@ -69,6 +71,25 @@ export class Canvas {
 
         this.eventsEnabled = true;
         this.updateOnLoop = true;
+
+        if (typeof args.ambientLight !== "undefined") {
+            this.ambientLight = args.ambientLight;
+        }
+    }
+
+    /**
+     * The light that reaches everything on this canvas, a CSS color: `null` (the default) doesn't light the canvas.
+     * Once it's set, what's drawn on the canvas is multiplied by it, and by the lights (`Game.Light`) where they reach:
+     * black is pitch dark but for the lights, and white leaves the colors as they are. Where nothing is drawn is dark
+     * too, so the canvas isn't transparent: draw what isn't lit (a menu, the score) on another canvas, on top of it.
+     */
+    get ambientLight() {
+        return this._ambient_light;
+    }
+
+    set ambientLight(color: string | null) {
+        this._ambient_light = color;
+        this._renderer.setAmbientLight(color);
     }
 
     /**

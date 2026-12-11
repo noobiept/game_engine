@@ -1,5 +1,26 @@
 import type { Drawing2D } from "./drawing_2d";
 import type { Renderer, RendererImage, TextStyle } from "./renderer";
+import { parseColor } from "./webgpu/color";
+
+// the color stops of a light's gradient, closer together towards its edge (where it changes the most when it stays
+// bright until close to it)
+const LIGHT_STOPS: number[] = [];
+const LIGHT_STOP_COUNT = 24;
+
+for (let a = 0; a <= LIGHT_STOP_COUNT; a++) {
+    const fromEdge = 1 - a / LIGHT_STOP_COUNT;
+
+    LIGHT_STOPS.push(1 - fromEdge * fromEdge);
+}
+
+/**
+ * A CSS color from red, green and blue values from `0` to `1` (more is `1`).
+ */
+function rgb(red: number, green: number, blue: number) {
+    const channel = (value: number) => Math.round(Math.min(value, 1) * 255);
+
+    return `rgb(${channel(red)}, ${channel(green)}, ${channel(blue)})`;
+}
 
 /**
  * Draw lines of text with a 2d context, the first one at the given position, and each one below the other.
@@ -34,11 +55,17 @@ export function drawTextLines(
 
 /**
  * Draws with the canvas' 2d context.
+ *
+ * A lit canvas (with an ambient light) has a light map, another canvas of its size: each frame starts it with the
+ * ambient light, adds the lights to it (each one a radial gradient), and multiplies what was drawn by it at the end.
  */
 export class Canvas2DRenderer implements Renderer {
     readonly type = "2d";
     protected _canvas: HTMLCanvasElement;
     protected _ctx: CanvasRenderingContext2D;
+    protected _ambient: string | null = null;
+    protected _light_map: CanvasRenderingContext2D | null = null; // made when the canvas is lit
+    protected _lit = false; // the current frame is lit (the canvas had an ambient light when it started)
 
     constructor(canvas: HTMLCanvasElement) {
         const ctx = canvas.getContext("2d");
@@ -52,10 +79,131 @@ export class Canvas2DRenderer implements Renderer {
     }
 
     beginFrame() {
-        this._ctx.clearRect(0, 0, this._canvas.width, this._canvas.height);
+        const width = this._canvas.width;
+        const height = this._canvas.height;
+
+        this._ctx.clearRect(0, 0, width, height);
+        this._lit = this._ambient !== null;
+
+        if (this._ambient === null) {
+            return;
+        }
+
+        const lights = this._lightMap();
+
+        // the ambient light (its alpha mixes it with darkness), then the lights add up
+        lights.setTransform(1, 0, 0, 1, 0, 0);
+        lights.globalCompositeOperation = "source-over";
+        lights.fillStyle = "black";
+        lights.fillRect(0, 0, width, height);
+        lights.fillStyle = this._ambient;
+        lights.fillRect(0, 0, width, height);
+        lights.globalCompositeOperation = "lighter";
     }
 
-    endFrame() {}
+    endFrame() {
+        const lights = this._light_map;
+
+        if (!this._lit || lights === null) {
+            return;
+        }
+
+        this._lit = false;
+
+        const ctx = this._ctx;
+        const width = this._canvas.width;
+        const height = this._canvas.height;
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+
+        // what isn't drawn is dark too
+        ctx.globalCompositeOperation = "destination-over";
+        ctx.fillStyle = "black";
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.globalCompositeOperation = "multiply";
+        ctx.drawImage(lights.canvas, 0, 0);
+        ctx.restore();
+    }
+
+    drawLight(
+        x: number,
+        y: number,
+        radius: number,
+        color: string,
+        intensity: number,
+        falloff: number,
+    ) {
+        const lights = this._light_map;
+
+        if (!this._lit || lights === null || !(radius > 0)) {
+            return;
+        }
+
+        const [red, green, blue, alpha] = parseColor(color);
+        const strength = alpha * intensity * this._ctx.globalAlpha;
+
+        if (!(strength > 0)) {
+            return;
+        }
+
+        const exponent = Math.max(falloff, 0);
+        const gradient = lights.createRadialGradient(x, y, 0, x, y, radius);
+
+        for (const stop of LIGHT_STOPS) {
+            const light =
+                stop < 1 ? Math.pow(1 - stop, exponent) * strength : 0;
+
+            gradient.addColorStop(
+                stop,
+                rgb(red * light, green * light, blue * light),
+            );
+        }
+
+        lights.setTransform(this._ctx.getTransform());
+        lights.beginPath();
+        lights.arc(x, y, radius, 0, 2 * Math.PI);
+        lights.fillStyle = gradient;
+        lights.fill();
+    }
+
+    setAmbientLight(color: string | null) {
+        this._ambient = color;
+    }
+
+    /**
+     * The light map, of the canvas' size (made the first time).
+     */
+    protected _lightMap() {
+        let lights = this._light_map;
+
+        if (lights === null) {
+            const ctx = document.createElement("canvas").getContext("2d");
+
+            if (ctx === null) {
+                throw new Error(
+                    "Unable to create the 2D context of the lights.",
+                );
+            }
+
+            lights = ctx;
+            this._light_map = lights;
+        }
+
+        const canvas = lights.canvas;
+
+        if (
+            canvas.width !== this._canvas.width ||
+            canvas.height !== this._canvas.height
+        ) {
+            canvas.width = this._canvas.width;
+            canvas.height = this._canvas.height;
+        }
+
+        return lights;
+    }
 
     save() {
         this._ctx.save();

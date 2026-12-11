@@ -29,6 +29,7 @@ The full API reference is in [docs/README.md](docs/README.md), and runnable exam
 - [Game loop](#game-loop)
 - [Collision detection](#collision-detection)
 - [Renderers](#renderers)
+- [Lights](#lights)
 - [Custom elements](#custom-elements)
 - [Accessibility and translation](#accessibility-and-translation)
 - [Testing](#testing)
@@ -471,9 +472,34 @@ With WebGPU:
 - An image from another site is drawn only if its server allows it ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTML/CORS_enabled_image)), and the image asks for it (`image.crossOrigin = "anonymous"`, before its `src`). Otherwise it's skipped, with a warning. The 2d context draws it, but then the canvas can't be read.
 - If the GPU stops (its driver restarts, for example), the engine asks the browser for it again, and goes on drawing once it's back.
 
+## Lights
+
+A canvas is lit once it has an ambient light, the light that reaches everything on it: what's drawn is multiplied by it, and by the lights (`Game.Light`) where they reach. Black is pitch dark but for the lights, and white leaves the colors as they are. Until a canvas has one (`null`, the default), its lights aren't drawn, and nothing changes.
+
+```ts
+const canvas = Game.getCanvas();
+
+canvas.ambientLight = "#101018"; // almost dark
+
+const torch = new Game.Light({
+    radius: 150, // how far it reaches
+    color: "#ff9a3c", // white by default
+    intensity: 1, // how bright it is (1, the default, is its color at its center)
+    falloff: 1.5, // how it fades towards its edge: 1 evenly, more sooner, less later (2 by default)
+});
+
+player.addChild(torch); // a container: the torch follows it
+```
+
+A light's settings are plain properties: change them while the game runs, or animate them with a tween (a torch that flickers, or runs out). Its `opacity` dims it, and a scale stretches it into an ellipse. It has no shape: it doesn't collide, nor gets the mouse events. The lights add up (and a color can't get brighter than white).
+
+Where nothing is drawn is dark too, so a lit canvas isn't transparent: draw what shouldn't be lit (the score, a menu) on another canvas on top of it, or in the page.
+
+Both renderers draw the lights the same way, on a light map the size of the canvas that the frame is multiplied by. WebGPU draws 5,000 lights in about 7 ms a frame. The 2d context draws each light as a radial gradient: it keeps up with about 1,000 of them, and takes about 90 ms a frame with 5,000. The `dungeon` example has a rogue with a torch (moved with the arrows, or WASD), flickering torches on the walls, and controls for the lights, and wisps (small lights that wander) to see how many lights each renderer keeps up with.
+
 ## Custom elements
 
-An element draws itself in `drawElement()`, with the canvas' renderer. To draw something of your own, extend an element and draw with the renderer in its coordinate system, centered on the element's position: it has rectangles, circles, images and text, and `save()`/`restore()`, `translate()`, `scale()`, `rotate()` and `multiplyOpacity()` like the canvas' 2d context.
+An element draws itself in `drawElement()`, with the canvas' renderer. To draw something of your own, extend an element and draw with the renderer in its coordinate system, centered on the element's position: it has rectangles, circles, images, text and lights, and `save()`/`restore()`, `translate()`, `scale()`, `rotate()` and `multiplyOpacity()` like the canvas' 2d context.
 
 ```ts
 class Coin extends Game.Circle {

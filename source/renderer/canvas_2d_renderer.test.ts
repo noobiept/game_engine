@@ -4,13 +4,28 @@ import { Canvas2DRenderer } from "./canvas_2d_renderer";
 import { Drawing2D } from "./drawing_2d";
 import type { TextStyle } from "./renderer";
 
+// jsdom's canvas has no 2d context to read the colors with: the tests give them as #rrggbb or rgb()
+vi.mock("./webgpu/color", async function (importOriginal) {
+    const original = await importOriginal<typeof import("./webgpu/color")>();
+
+    return {
+        ...original,
+        parseColor: (css: string) =>
+            original.parseSerializedColor(css) ?? [0, 0, 0, 1],
+    };
+});
+
 /**
  * A 2d context that records, in order, the calls to its methods (`["fillRect", x, y, ...]`) and the values set on it
- * (`["fillStyle =", "red"]`). It starts with a `globalAlpha` of `1`.
+ * (`["fillStyle =", "red"]`). It starts with a `globalAlpha` of `1`, and the given values (and methods, which aren't
+ * recorded).
  */
-function fakeContext() {
+function fakeContext(start: Record<string, unknown> = {}) {
     const log: unknown[][] = [];
-    const values: Record<string | symbol, unknown> = { globalAlpha: 1 };
+    const values: Record<string | symbol, unknown> = {
+        globalAlpha: 1,
+        ...start,
+    };
     const ctx = new Proxy(values, {
         get(target, property) {
             if (property in target) {
@@ -26,7 +41,7 @@ function fakeContext() {
         },
     });
 
-    return { ctx, log };
+    return { ctx, log, values };
 }
 
 let log: unknown[][];
@@ -186,5 +201,199 @@ describe("Canvas2DRenderer", function () {
         expect(drawing.version).toBe(0);
         drawing.redraw();
         expect(drawing.version).toBe(1);
+    });
+});
+
+/**
+ * A radial gradient that keeps its color stops.
+ */
+interface FakeGradient {
+    args: number[];
+    stops: [number, string][];
+    addColorStop(offset: number, color: string): void;
+}
+
+describe("Canvas2DRenderer lights", function () {
+    let lights: ReturnType<typeof fakeContext>;
+    let gradients: FakeGradient[];
+    let main: HTMLCanvasElement;
+
+    /**
+     * The light map's canvas (once it's made).
+     */
+    function lightCanvas() {
+        return lights.values.canvas as HTMLCanvasElement | undefined;
+    }
+
+    beforeEach(function () {
+        gradients = [];
+        lights = fakeContext({
+            getTransform: () => "the transform",
+            createRadialGradient: (...args: number[]) => {
+                const gradient: FakeGradient = {
+                    args,
+                    stops: [],
+                    addColorStop(offset, color) {
+                        this.stops.push([offset, color]);
+                    },
+                };
+
+                gradients.push(gradient);
+                lights.log.push(["createRadialGradient", ...args]);
+                return gradient;
+            },
+        });
+
+        // the light map's canvas (the renderer's has a context of its own)
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+            function (this: HTMLCanvasElement) {
+                lights.values.canvas = this;
+                return lights.ctx as any;
+            },
+        );
+
+        main = document.createElement("canvas");
+        main.width = 200;
+        main.height = 100;
+
+        const fake = fakeContext({ getTransform: () => "the transform" });
+
+        main.getContext = (() => fake.ctx) as any;
+        log = fake.log;
+        renderer = new Canvas2DRenderer(main);
+    });
+
+    test("a canvas without an ambient light has no light map, and draws no lights", function () {
+        renderer.beginFrame();
+        renderer.drawLight(10, 10, 50, "#ffffff", 1, 2);
+        renderer.endFrame();
+
+        expect(lightCanvas()).toBe(undefined);
+        expect(log).toEqual([["clearRect", 0, 0, 200, 100]]);
+    });
+
+    test("a lit frame starts the light map with the ambient light (over darkness), adds the lights in the coordinate system, and multiplies what was drawn by it", function () {
+        renderer.setAmbientLight("#203040");
+        renderer.beginFrame();
+        renderer.fillRect(0, 0, 10, 10, "red");
+        renderer.drawLight(5, 6, 10, "#ffa500", 1, 2);
+        renderer.endFrame();
+
+        expect(lightCanvas()?.width).toBe(200);
+        expect(lightCanvas()?.height).toBe(100);
+        expect(lights.log).toEqual([
+            ["setTransform", 1, 0, 0, 1, 0, 0],
+            ["globalCompositeOperation =", "source-over"],
+            ["fillStyle =", "black"],
+            ["fillRect", 0, 0, 200, 100],
+            ["fillStyle =", "#203040"],
+            ["fillRect", 0, 0, 200, 100],
+            ["globalCompositeOperation =", "lighter"],
+            ["createRadialGradient", 5, 6, 0, 5, 6, 10],
+            ["setTransform", "the transform"],
+            ["beginPath"],
+            ["arc", 5, 6, 10, 0, 2 * Math.PI],
+            ["fillStyle =", gradients[0]],
+            ["fill"],
+        ]);
+        expect(log).toEqual([
+            ["clearRect", 0, 0, 200, 100],
+            ["fillStyle =", "red"],
+            ["fillRect", 0, 0, 10, 10],
+            ["save"],
+            ["setTransform", 1, 0, 0, 1, 0, 0],
+            ["globalAlpha =", 1],
+            ["globalCompositeOperation =", "destination-over"],
+            ["fillStyle =", "black"],
+            ["fillRect", 0, 0, 200, 100],
+            ["globalCompositeOperation =", "multiply"],
+            ["drawImage", lightCanvas(), 0, 0],
+            ["restore"],
+        ]);
+    });
+
+    test("a light fades from its color (times its intensity and the opacity) at its center, to nothing at its edge", function () {
+        renderer.setAmbientLight("black");
+        renderer.beginFrame();
+        renderer.multiplyOpacity(0.5);
+        renderer.drawLight(0, 0, 10, "rgb(255, 128, 0)", 4, 1);
+        renderer.drawLight(0, 0, 10, "rgb(255, 128, 0)", 1, 0);
+
+        const [fading, disc] = gradients;
+        const offsets = fading.stops.map(([offset]) => offset);
+        const at = (offset: number) =>
+            fading.stops.find((stop) => stop[0] === offset)?.[1];
+
+        // twice the color is past white, and the stops are closer together towards the edge
+        expect(fading.stops[0]).toEqual([0, "rgb(255, 255, 0)"]);
+        expect(at(0.75)).toBe("rgb(128, 64, 0)");
+        expect(fading.stops.at(-1)).toEqual([1, "rgb(0, 0, 0)"]);
+        expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+        expect(offsets[1] - offsets[0]).toBeGreaterThan(
+            offsets[offsets.length - 1] - offsets[offsets.length - 2],
+        );
+
+        // a falloff of 0 is a disc (of half the color, with the opacity)
+        expect(disc.stops.at(-2)?.[1]).toBe("rgb(128, 64, 0)");
+        expect(disc.stops.at(-1)?.[1]).toBe("rgb(0, 0, 0)");
+    });
+
+    test("a light without a radius or any light isn't drawn", function () {
+        renderer.setAmbientLight("black");
+        renderer.beginFrame();
+        renderer.drawLight(0, 0, 0, "#ffffff", 1, 2);
+        renderer.drawLight(0, 0, 10, "#ffffff", 0, 2);
+        renderer.drawLight(0, 0, 10, "rgba(255, 255, 255, 0)", 1, 2);
+        renderer.multiplyOpacity(0);
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+
+        expect(gradients).toHaveLength(0);
+    });
+
+    test("an ambient light set during a frame lights the next one, and taking it away stops it", function () {
+        renderer.beginFrame();
+        renderer.setAmbientLight("black");
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+        renderer.endFrame();
+
+        expect(gradients).toHaveLength(0);
+        expect(log.some(([call]) => call === "drawImage")).toBe(false);
+
+        renderer.beginFrame();
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+        renderer.setAmbientLight(null);
+        renderer.endFrame();
+
+        expect(gradients).toHaveLength(1);
+        expect(log.filter(([call]) => call === "drawImage")).toHaveLength(1);
+
+        renderer.beginFrame();
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+        renderer.endFrame();
+
+        expect(gradients).toHaveLength(1);
+        expect(log.filter(([call]) => call === "drawImage")).toHaveLength(1);
+    });
+
+    test("the light map follows the canvas' size", function () {
+        renderer.setAmbientLight("black");
+        renderer.beginFrame();
+        renderer.endFrame();
+
+        main.width = 300;
+        renderer.beginFrame();
+        renderer.endFrame();
+
+        expect(lightCanvas()?.width).toBe(300);
+        expect(lightCanvas()?.height).toBe(100);
+    });
+
+    test("throws without a 2d context for the light map", function () {
+        vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null);
+        renderer.setAmbientLight("black");
+
+        expect(() => renderer.beginFrame()).toThrow(
+            "Unable to create the 2D context of the lights.",
+        );
     });
 });

@@ -22,7 +22,7 @@ awaited: see the [migration guide](MIGRATION.md).
   (`Game.Renderer`), which each canvas has (`getRenderer()`), instead of the
   canvas' 2d context. `drawElement()`, `draw()` and `_applyTransform()` take
   it. It fills and outlines rectangles, fills circles, draws images (or a part
-  of them) and text, and has `save()`, `restore()`, `translate()`, `scale()`,
+  of them), text and lights (`drawLight()`), and has `save()`, `restore()`, `translate()`, `scale()`,
   `rotate()` and `multiplyOpacity()` for the coordinate system and the
   opacity. For the rest (paths, gradients), `draw2D()` gives the 2d context,
   to draw in a box (what's outside it is cut off).
@@ -79,6 +79,17 @@ awaited: see the [migration guide](MIGRATION.md).
   The `custom_element` example draws its stars with it, and changes a star's
   colors when it's clicked.
 - `Renderer.type` (`"2d"` or `"webgpu"`): which renderer draws a canvas.
+- Lights: `Game.Light`, a round light (a `radius`, `color`, `intensity` and
+  `falloff`, plain properties to change or tween), and `Canvas.ambientLight`,
+  the light that reaches everything on a canvas (`null` by default: its lights
+  aren't drawn, and nothing changes). Once a canvas has one, what's drawn is
+  multiplied by it, and by the lights where they reach, and the canvas isn't
+  transparent anymore. Both renderers draw the lights on a light map
+  (`Renderer.drawLight()` and `setAmbientLight()`): WebGPU on the GPU, which
+  keeps up with thousands of them, and the 2d context with a radial gradient
+  for each one. The `dungeon` example has a rogue that carries a torch,
+  flickering torches on the walls, controls for the lights, and wisps (lights
+  that wander), up to 5,000 of them.
 - The examples page has a switch for the renderer (the 2D canvas, WebGPU or
   auto), and shows which one draws the example, or why it didn't start. The
   `bullet_hell` example fires up to 50,000 bullets, and shows the time the

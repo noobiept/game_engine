@@ -862,3 +862,191 @@ describe("WebGPURenderer", function () {
         expect(indexBuffers()[1][0].size).toBe(4096 * 6 * 4);
     });
 });
+
+describe("WebGPURenderer lights", function () {
+    /**
+     * The vertices of the lights of the last frame (each one's values).
+     */
+    function lightVertices() {
+        const call = fake.device.queue.writeBuffer.mock.calls
+            .filter(
+                (args: unknown[]) =>
+                    args[2] instanceof Float32Array && args[2].length !== 4,
+            )
+            .pop();
+        const data = call === undefined ? [] : Array.from(call[2] as number[]);
+        const vertices = [];
+
+        for (let index = 0; index < data.length; index += 8) {
+            vertices.push(data.slice(index, index + 8));
+        }
+
+        return vertices;
+    }
+
+    /**
+     * The render passes, in the order they were begun (what they were begun with).
+     */
+    function passes() {
+        return fake.device.createCommandEncoder.mock.results.flatMap((result) =>
+            result.value.beginRenderPass.mock.calls.map(
+                (call: unknown[]) =>
+                    (call[0] as { colorAttachments: Record<string, unknown>[] })
+                        .colorAttachments[0],
+            ),
+        );
+    }
+
+    /**
+     * The textures made to light the canvas (what's drawn, and the light map).
+     */
+    function litTextures() {
+        return fake.device.createTexture.mock.calls
+            .map(
+                ([descriptor]) =>
+                    descriptor as {
+                        size: number[];
+                        format: string;
+                        usage: number;
+                        sampleCount?: number;
+                    },
+            )
+            .filter(
+                (descriptor) =>
+                    descriptor.usage === 0x14 &&
+                    descriptor.sampleCount === undefined,
+            )
+            .map((descriptor) => [descriptor.format, ...descriptor.size]);
+    }
+
+    test("without an ambient light, a frame is drawn on the canvas, and its lights aren't drawn", function () {
+        renderer.beginFrame();
+        renderer.fillRect(0, 0, 10, 10, "#ff0000");
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+        renderer.endFrame();
+
+        expect(passes()).toHaveLength(1);
+        expect(litTextures()).toEqual([]);
+        expect(fake.pass.draw).not.toHaveBeenCalled();
+    });
+
+    test("a lit frame is drawn on a texture, the lights on a light map (that starts with the ambient light), and it's multiplied by them on the canvas", function () {
+        renderer.setAmbientLight("rgba(255, 0, 0, 0.5)");
+        renderer.beginFrame();
+        renderer.fillRect(0, 0, 10, 10, "#ff0000");
+        renderer.save();
+        renderer.translate(100, 50);
+        renderer.scale(2, 1);
+        renderer.multiplyOpacity(0.5);
+        renderer.drawLight(0, 0, 10, "#ffffff", 2, 1.5);
+        renderer.restore();
+        renderer.drawLight(10, 20, 5, "#ff8000", 1, -1);
+        renderer.endFrame();
+
+        expect(litTextures()).toEqual([
+            ["bgra8unorm", 200, 100],
+            ["rgba8unorm", 200, 100],
+        ]);
+
+        const [drawn, lights, composite] = passes();
+
+        expect(drawn.resolveTarget).toBeDefined();
+        expect(lights.clearValue).toEqual({ r: 0.5, g: 0, b: 0, a: 1 });
+        expect(composite).toEqual(
+            expect.objectContaining({
+                loadOp: "clear",
+                clearValue: { r: 0, g: 0, b: 0, a: 0 },
+            }),
+        );
+
+        const pipelines = fake.pass.setPipeline.mock.calls.map(
+            ([pipeline]) => pipeline,
+        );
+
+        expect(pipelines[1]).toBe(gpu.lightPipeline);
+        expect(pipelines[2]).toBe(gpu.compositePipeline);
+        expect(fake.pass.draw.mock.calls).toEqual([[12], [3]]);
+
+        // a light is a quad (2 triangles) in the coordinate system, its color times its intensity and the opacity
+        const vertices = lightVertices();
+        const expected = [
+            [80, 40, -1, -1, 1, 1, 1, 1.5],
+            [120, 40, 1, -1, 1, 1, 1, 1.5],
+            [120, 60, 1, 1, 1, 1, 1, 1.5],
+        ];
+
+        expect(vertices).toHaveLength(12);
+        expected.forEach((values, index) =>
+            values.forEach((value, at) =>
+                expect(vertices[index][at]).toBeCloseTo(value),
+            ),
+        );
+
+        // a negative falloff is 0
+        [5, 15, -1, -1, 1, 128 / 255, 0, 0].forEach((value, at) =>
+            expect(vertices[6][at]).toBeCloseTo(value),
+        );
+    });
+
+    test("a light without a radius or any light isn't drawn", function () {
+        renderer.setAmbientLight("#000000");
+        renderer.beginFrame();
+        renderer.drawLight(0, 0, 0, "#ffffff", 1, 2);
+        renderer.drawLight(0, 0, 10, "#ffffff", 0, 2);
+        renderer.drawLight(0, 0, 10, "rgba(255, 255, 255, 0)", 1, 2);
+        renderer.endFrame();
+
+        expect(passes()).toHaveLength(3);
+        expect(fake.pass.draw.mock.calls).toEqual([[3]]);
+    });
+
+    test("an ambient light set during a frame lights the next one, and taking it away stops it", function () {
+        renderer.beginFrame();
+        renderer.setAmbientLight("#000000");
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+        renderer.endFrame();
+        expect(passes()).toHaveLength(1);
+
+        renderer.beginFrame();
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+        renderer.setAmbientLight(null);
+        renderer.endFrame();
+        expect(passes()).toHaveLength(4);
+
+        renderer.beginFrame();
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+        renderer.endFrame();
+        expect(passes()).toHaveLength(5);
+    });
+
+    test("the textures follow the canvas' size, and the lights' buffer grows to fit them (at least twice its size)", function () {
+        const buffers = () =>
+            fake.device.createBuffer.mock.calls
+                .filter(([descriptor]) => descriptor.usage === 0x28)
+                .map(([descriptor]) => descriptor.size);
+        const frame = (lights: number) => {
+            renderer.beginFrame();
+
+            for (let a = 0; a < lights; a++) {
+                renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+            }
+
+            renderer.endFrame();
+        };
+
+        renderer.setAmbientLight("#000000");
+        frame(1);
+        frame(2);
+        frame(5);
+        expect(buffers()).toEqual([192, 384, 960]);
+
+        canvas.width = 300;
+        frame(1);
+        expect(litTextures()).toEqual([
+            ["bgra8unorm", 200, 100],
+            ["rgba8unorm", 200, 100],
+            ["bgra8unorm", 300, 100],
+            ["rgba8unorm", 300, 100],
+        ]);
+    });
+});

@@ -20,6 +20,7 @@ export type {
 export * from "./container";
 export * from "./bitmap";
 export * from "./circle";
+export * from "./light";
 export * from "./rectangle";
 export * from "./grid";
 export * from "./element_grid";
