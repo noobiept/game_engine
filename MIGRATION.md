@@ -69,6 +69,12 @@ override drawElement(renderer: Game.Renderer) {
 
 A `Text` is now measured with its own font. In v4, it was measured with the canvas' default font (`10px sans-serif`), so its `width` was smaller than the text that's drawn: less than half, with the default `20px monospace`. The area of its mouse events and collisions grows with it. Check the code that places things after a text's `width`, and the texts that are clicked.
 
+## 5. The collisions happen where the elements are drawn
+
+The collision detection compares the elements where the logic moved them, instead of where they were at the start of the update. So a collision comes one update sooner than in v4: an element that moves into another one collides in the update it moved, and so does an element added on top of another one. A game whose timing counted on that update (a bullet fired from inside its target, an element placed and then moved away in the same update) may see collisions it didn't before.
+
+The vertices of an element are calculated when they're needed, so `element.vertices` can be out of date, or `null`. Read them with `getVertices()` instead, which calculates them first.
+
 ---
 
 # Migrating from v3 to v4

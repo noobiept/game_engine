@@ -24,6 +24,30 @@ describe("Circle", function () {
         expect(makeCircle(0, 0).checkCollision(makeCircle(13, 13))).toBe(true);
     });
 
+    test("its polygon has 16 points around the circle (scaled and rotated like the element)", function () {
+        const circle = new Circle({ x: 30, y: 20, radius: 10, color: "blue" });
+
+        circle.scaleX = 2;
+        circle.rotation = 0.5;
+        circle.updateVertices(5, 5, 1, 1, 0);
+
+        // the formula it had before the points were calculated once
+        const expected = [];
+
+        for (let a = 0; a < 16; a++) {
+            const theta = (a / 16) * 2 * Math.PI;
+            const pointX = Math.cos(theta) * 20;
+            const pointY = Math.sin(theta) * 10;
+
+            expected.push({
+                x: 35 + pointX * Math.cos(0.5) - pointY * Math.sin(0.5),
+                y: 25 + pointX * Math.sin(0.5) + pointY * Math.cos(0.5),
+            });
+        }
+
+        expect(circle.vertices).toEqual(expected);
+    });
+
     test("the mouse position is checked against the circle", function () {
         const circle = makeCircle(0, 0);
 

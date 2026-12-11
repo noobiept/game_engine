@@ -31,6 +31,27 @@ awaited: see the [migration guide](MIGRATION.md).
   resolves (never right away), so wait for it before adding elements. It
   rejects an unknown `renderer`, keeping the previous game, and when it's
   called again before it's ready (the last call sets up the game).
+- **Breaking**: the collision detection compares the elements where the logic
+  moved them (where they're drawn), instead of where they were at the start of
+  the update. An element that the logic moves into another one, or adds on
+  top of it, collides in that update (it waited for the next one).
+- **Breaking**: the vertices of an element (its shape for the collision
+  detection and the mouse events) are only calculated when they're needed, at
+  most once per update, so `element.vertices` can be out of date (or `null`):
+  `getVertices()` calculates them first. The game loop no longer calls
+  `Canvas.updateVertices()`.
+- Faster with many elements: the collision detection only compares the
+  elements that can collide (one of them collides with the other's category),
+  so the bullets that hit the ships aren't compared with each other.
+  `SpatialPartition` keeps the elements of each `category` and `collidesWith`
+  in a grid of their own, and compares two of them from the cells of the
+  smaller one. A circle's shape takes no `Math.cos()`/`Math.sin()` for each of
+  its 16 points. With 50,000 bullets, an update took 55 ms before drawing; it
+  takes about 6 ms with `SpatialPartition`, also when the bullets collide with
+  the ships.
+- Changing an element's `category` or `collidesWith` calls the collision
+  algorithm's `update()` (they're accessors now), like changing its position
+  does, so a custom algorithm can keep track of them.
 
 ### Added
 

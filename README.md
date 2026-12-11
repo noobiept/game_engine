@@ -415,7 +415,7 @@ player.addEventListener("collision", function (data) {
 });
 ```
 
-The `collision` events come once per update, after the logic. To check two elements in the game's own logic instead (right after moving them), use `overlaps()`. It uses their current positions, and the same shapes as the collision detection, but not the categories:
+The `collision` events come once per update, after the logic, from where the logic moved the elements (where they're drawn). To check two elements in the game's own logic instead (right after moving them), use `overlaps()`. It uses their current positions, and the same shapes as the collision detection, but not the categories:
 
 ```ts
 if (player.overlaps(enemy)) {
@@ -423,7 +423,7 @@ if (player.overlaps(enemy)) {
 }
 ```
 
-For a large number of elements, use the spatial-partition algorithm instead of the default algorithm, which checks every pair:
+Only the elements that can collide are compared (one of them collides with the other's category), so many bullets that hit the ships aren't compared with each other. The default algorithm compares every pair of them. For a large number of elements, use the spatial-partition algorithm instead, which only compares the elements near each other:
 
 ```ts
 const collision = new Game.CollisionDetection.SpatialPartition({

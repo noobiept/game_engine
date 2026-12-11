@@ -5,6 +5,15 @@ import * as Vector from "./vector";
 // number of sides of the polygon used as the circle's shape in the collision detection
 const COLLISION_SIDES = 16;
 
+// the points of that polygon around a circle of radius 1 (calculated once)
+const UNIT_POLYGON: Vector.Vector[] = [];
+
+for (let a = 0; a < COLLISION_SIDES; a++) {
+    const theta = (a / COLLISION_SIDES) * 2 * Math.PI;
+
+    UNIT_POLYGON.push({ x: Math.cos(theta), y: Math.sin(theta) });
+}
+
 export interface CircleArgs extends ElementArgs {
     radius: number;
     color: string;
@@ -74,9 +83,8 @@ export class Circle extends Element {
         const vertices = [];
 
         for (let a = 0; a < COLLISION_SIDES; a++) {
-            const theta = (a / COLLISION_SIDES) * 2 * Math.PI;
-            const pointX = Math.cos(theta) * radiusX;
-            const pointY = Math.sin(theta) * radiusY;
+            const pointX = UNIT_POLYGON[a].x * radiusX;
+            const pointY = UNIT_POLYGON[a].y * radiusY;
 
             vertices.push({
                 x: center.x + pointX * cos - pointY * sin,

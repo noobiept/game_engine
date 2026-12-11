@@ -472,7 +472,7 @@ export class Container extends Element {
     }
 
     /**
-     * Get the global vertices points of this element.
+     * Calculate the vertices of the children (a container is the shapes of its children).
      * The arguments are the compound values from the parent containers.
      */
     override updateVertices(
@@ -495,7 +495,7 @@ export class Container extends Element {
     }
 
     /**
-     * Get the element vertices points. Assumes its a rectangle.
+     * Get the vertices of the children (a list with a polygon for each, calculated first when they're out of date).
      */
     override getVertices() {
         let vertices: NonNullable<ReturnType<Element["getVertices"]>> = [];

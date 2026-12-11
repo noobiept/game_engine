@@ -138,7 +138,7 @@ describe("Detaching elements (removeChild)", function () {
 
         expect(other.removeChild(other.getAllChildren())).toBe(true);
         expect(other.getAllChildren()).toHaveLength(0);
-        expect(collision._elements).toEqual([container, other]);
+        expect([...collision._elements]).toEqual([container, other]);
 
         canvas.addChild(children);
         expect(Game.removeElement(canvas.getAllChildren())).toBe(true);
@@ -156,7 +156,7 @@ describe("Detaching elements (removeChild)", function () {
 
         canvas.removeChild(container);
 
-        expect(collision._elements).toEqual([player]);
+        expect([...collision._elements]).toEqual([player]);
         expect(countCollisions(canvas, player, wall)).toBe(0);
     });
 
@@ -164,13 +164,13 @@ describe("Detaching elements (removeChild)", function () {
         const rect = makeRect(PLAYER, PLAYER);
         const container = new Container();
 
-        expect(collision._elements).toHaveLength(0);
+        expect(collision._elements.size).toBe(0);
 
         container.addChild(rect);
-        expect(collision._elements).toHaveLength(0);
+        expect(collision._elements.size).toBe(0);
 
         canvas.addChild(container);
-        expect(collision._elements).toEqual([container, rect]);
+        expect([...collision._elements]).toEqual([container, rect]);
     });
 
     test("removeChild() of an element that isn't a child doesn't change its parent", function () {
@@ -255,7 +255,7 @@ describe("Destroying elements (destroy)", function () {
         await flushMicrotasks();
 
         expect(canvas.getAllChildren()).toEqual([player]);
-        expect(collision._elements).toEqual([player]);
+        expect([...collision._elements]).toEqual([player]);
         expect(Tween.getTween(wall)).toBe(null);
     });
 
@@ -293,7 +293,7 @@ describe("Destroying elements (destroy)", function () {
         await flushMicrotasks();
 
         expect(canvas.getAllChildren()).toHaveLength(0);
-        expect(collision._elements).toHaveLength(0);
+        expect(collision._elements.size).toBe(0);
     });
 
     test("destroyAllChildren() destroys the children, but keeps the container", async function () {
@@ -318,7 +318,7 @@ describe("Destroying elements (destroy)", function () {
 
         expect(container.getAllChildren()).toHaveLength(0);
         expect(canvas.getAllChildren()).toEqual([player, container]);
-        expect(collision._elements).toEqual([player, container]);
+        expect([...collision._elements]).toEqual([player, container]);
         expect(Tween.getTween(wall)).toBe(null);
 
         // the container can still be used

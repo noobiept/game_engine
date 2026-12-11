@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { Rectangle } from "../rectangle";
 import { CheckAll } from "./collision_check_all";
 import { SpatialPartition } from "./collision_spatial_partition";
@@ -98,6 +98,21 @@ describe("CheckAll", function () {
 
         // 'c' was removed on the first collision, so it doesn't collide with anything after that
         expect(events).toEqual(["a->b", "b->a"]);
+    });
+
+    test("clear() removes all the elements, and it can still be used", function () {
+        const collision = new CheckAll();
+        CollisionDetection.init(collision);
+        const a = makeRect("a", 0, 0);
+        const b = makeRect("b", 0, 0);
+        register(a, b);
+
+        collision.clear();
+        expect(check([a, b])).toEqual([]);
+        expect(collision._elements.size).toBe(0);
+
+        register(a, b);
+        expect(check([a, b])).toEqual(["a->b", "b->a"]);
     });
 });
 
@@ -246,6 +261,161 @@ describe("SpatialPartition", function () {
         expect(check([a, b])).toEqual([]);
 
         register(a, b);
+        expect(check([a, b])).toEqual(["a->b", "b->a"]);
+    });
+});
+
+describe.each([
+    ["CheckAll", () => new CheckAll()],
+    [
+        "SpatialPartition",
+        () =>
+            new SpatialPartition({
+                canvasWidth: 100,
+                canvasHeight: 100,
+                partitions: 10,
+            }),
+    ],
+])(
+    "%s: only the elements that can collide are compared",
+    function (_name, create) {
+        const SHIP = 1;
+        const BULLET = 2;
+
+        function make(
+            name: string,
+            x: number,
+            y: number,
+            category: number,
+            collidesWith: number,
+        ) {
+            const element = makeRect(name, x, y);
+
+            element.category = category;
+            element.collidesWith = collidesWith;
+
+            return element;
+        }
+
+        afterEach(function () {
+            vi.restoreAllMocks();
+        });
+
+        test("bullets that hit a ship aren't compared with each other", function () {
+            const collision = create();
+            CollisionDetection.init(collision);
+            const visited = vi.spyOn(
+                Object.getPrototypeOf(collision),
+                "_canCollide",
+            );
+            const ship = make("ship", 50, 50, SHIP, 0);
+            const bullets: Rectangle[] = [];
+
+            for (let a = 0; a < 100; a++) {
+                bullets.push(make(`b${a}`, 50, 50, BULLET, SHIP));
+            }
+
+            register(ship, ...bullets);
+
+            const events = check([ship, ...bullets]);
+
+            expect(events).toHaveLength(100);
+            expect(events.every((event) => event.endsWith("->ship"))).toBe(
+                true,
+            );
+
+            // about 2 checks for each of the 100 pairs of a bullet and the ship (instead of the 5050 pairs of bullets)
+            expect(visited.mock.calls.length).toBeLessThan(300);
+        });
+
+        test("two elements that collide with each other's category both get the event", function () {
+            CollisionDetection.init(create());
+            const a = make("a", 50, 50, SHIP, BULLET);
+            const b = make("b", 52, 50, BULLET, SHIP);
+            register(a, b);
+
+            expect(check([a, b])).toEqual(["a->b", "b->a"]);
+        });
+
+        test("changing the category or collidesWith of a registered element changes what it collides with", function () {
+            CollisionDetection.init(create());
+            const a = make("a", 50, 50, SHIP, 0);
+            const b = make("b", 52, 50, BULLET, 0);
+            register(a, b);
+
+            expect(check([a, b])).toEqual([]);
+
+            a.collidesWith = BULLET;
+            expect(check([a, b])).toEqual(["a->b"]);
+
+            a.category = 0;
+            expect(check([a, b])).toEqual([]);
+
+            a.category = SHIP;
+            b.collidesWith = SHIP;
+            expect(check([a, b])).toEqual(["a->b", "b->a"]);
+
+            b.category = SHIP; // in the group of 'a' now
+            expect(check([a, b])).toEqual(["b->a"]);
+        });
+
+        test("an element taken out by a collision listener isn't compared anymore", function () {
+            CollisionDetection.init(create());
+            const ship = make("ship", 50, 50, SHIP, BULLET);
+            const bullets = [1, 2, 3].map((a) =>
+                make(`b${a}`, 50, 50, BULLET, 0),
+            );
+            register(ship, ...bullets);
+
+            const events = check([ship, ...bullets], function () {
+                CollisionDetection.removeElement(ship);
+            });
+
+            expect(events).toHaveLength(1);
+        });
+    },
+);
+
+describe("SpatialPartition between groups", function () {
+    test("the bullets are only compared with the ship when they're in its cell or the ones around it", function () {
+        CollisionDetection.init(
+            new SpatialPartition({
+                canvasWidth: 100,
+                canvasHeight: 100,
+                partitions: 10,
+            }),
+        );
+        const compared = vi.spyOn(Rectangle.prototype, "checkCollision");
+        const ship = makeRect("ship", 5, 5);
+        const near = makeRect("near", 15, 15); // the next cell
+        const far = makeRect("far", 95, 95);
+
+        ship.collidesWith = 0;
+        near.category = far.category = 2;
+        register(ship, near, far);
+
+        expect(check([ship, near, far])).toEqual(["near->ship"]);
+        expect(compared).toHaveBeenCalledTimes(1);
+
+        vi.restoreAllMocks();
+    });
+
+    test("an element outside the canvas joins its group's grid when it moves in", function () {
+        CollisionDetection.init(
+            new SpatialPartition({
+                canvasWidth: 100,
+                canvasHeight: 100,
+                partitions: 10,
+            }),
+        );
+        const a = makeRect("a", 500, 500);
+        const b = makeRect("b", 50, 50);
+        register(a, b);
+
+        expect(check([a, b])).toEqual([]);
+
+        a.x = a.y = 50;
+        a.updateVertices(0, 0, 1, 1, 0);
         expect(check([a, b])).toEqual(["a->b", "b->a"]);
     });
 });

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Circle } from "./circle";
 import { Container } from "./container";
 import { Rectangle } from "./rectangle";
+import * as Vector from "./vector";
 
 describe("Element top-left bounds", function () {
     test("left/top return the top-left corner (center-origin minus half size)", function () {
@@ -106,6 +107,25 @@ describe("Element geometry and events", function () {
         expect(box?.maxX).toBeCloseTo(55);
         expect(box?.minY).toBeCloseTo(30);
         expect(box?.maxY).toBeCloseTo(70);
+    });
+
+    test("the corners are rotated around the center (like Vector.rotate())", function () {
+        const element = rect(50, 40);
+
+        element.scaleY = 3;
+        element.rotation = 0.7;
+        element.updateVertices(10, 5, 2, 1, 0.3);
+
+        const center = Vector.rotate({ x: 10, y: 5 }, { x: 110, y: 45 }, 0.3);
+        const corner = (x: number, y: number) =>
+            Vector.rotate(center, { x: center.x + x, y: center.y + y }, 1);
+
+        expect(element.vertices).toEqual([
+            corner(-20, -15),
+            corner(20, -15),
+            corner(20, 15),
+            corner(-20, 15),
+        ]);
     });
 
     test("a child's vertices follow the container's position, scale and rotation", function () {

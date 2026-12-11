@@ -122,6 +122,31 @@ describe("CollisionDetection", function () {
     });
 
     // polygonPoint //
+    test("polygonPolygon() of shapes that touch, or are just apart", function () {
+        const square = (x: number, y: number) => [
+            { x, y },
+            { x: x + 10, y },
+            { x: x + 10, y: y + 10 },
+            { x, y: y + 10 },
+        ];
+
+        expect(
+            Game.CollisionDetection.polygonPolygon(square(0, 0), square(10, 0)),
+        ).toBe(true);
+        expect(
+            Game.CollisionDetection.polygonPolygon(
+                square(0, 0),
+                square(10.001, 0),
+            ),
+        ).toBe(false);
+        expect(
+            Game.CollisionDetection.polygonPolygon(square(0, 0), square(5, 5)),
+        ).toBe(true);
+        expect(
+            Game.CollisionDetection.polygonPolygon(square(0, 0), square(0, 30)),
+        ).toBe(false);
+    });
+
     test("polygonPoint()", function () {
         Game.CollisionDetection.init();
 

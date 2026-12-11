@@ -52,8 +52,8 @@ export function removeElement(element: Element) {
 }
 
 /**
- * When an element changes its position, need to update the collision detection data structure (in some algorithms).
- * Elements that aren't part of the collision detection are ignored.
+ * When an element changes its position, category or collidesWith, need to update the collision detection data
+ * structure. Elements that aren't part of the collision detection are ignored.
  */
 export function updateElement(element: Element) {
     COLLISION?.update(element);
@@ -80,6 +80,11 @@ export function clear() {
  * Works for convex polygon shapes.
  */
 export function polygonPolygon(one: Vertices, two: Vertices) {
+    // a quick check first: the shapes can't overlap when their bounding boxes don't
+    if (!boundsOverlap(one, two)) {
+        return false;
+    }
+
     const axes1 = getAxes(one);
     const axes2 = getAxes(two);
 
@@ -181,6 +186,53 @@ export function polygonPoint(vertices: Vertices, point: Vector.Vector) {
     }
 
     return isInside;
+}
+
+/**
+ * If the bounding boxes of two shapes overlap (or touch, so the separating axis test decides those, like before).
+ */
+function boundsOverlap(one: Vertices, two: Vertices) {
+    const bounds1 = getBounds(one);
+    const bounds2 = getBounds(two);
+
+    return !(
+        bounds1.maxX < bounds2.minX ||
+        bounds2.maxX < bounds1.minX ||
+        bounds1.maxY < bounds2.minY ||
+        bounds2.maxY < bounds1.minY
+    );
+}
+
+/**
+ * The bounding box of a shape.
+ */
+function getBounds(vertices: Vertices) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (let a = 0; a < vertices.length; a++) {
+        const vertex = vertices[a];
+
+        if (vertex.x < minX) {
+            minX = vertex.x;
+        }
+
+        if (vertex.x > maxX) {
+            maxX = vertex.x;
+        }
+
+        if (vertex.y < minY) {
+            minY = vertex.y;
+        }
+
+        if (vertex.y > maxY) {
+            maxY = vertex.y;
+        }
+    }
+
+    return { minX, maxX, minY, maxY };
 }
 
 function getAxes(vertices: Vertices) {

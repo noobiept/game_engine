@@ -1,6 +1,12 @@
 import * as Utilities from "@drk4/utilities";
 import { CollisionDetectionAlgorithm } from "./collision_detection";
 import { Element } from "../element";
+import {
+    CollisionGroup,
+    checkPair,
+    groupKey,
+    groupsMeet,
+} from "./collision_pair";
 
 export interface SpatialPartitionArgs {
     canvasWidth: number;
@@ -9,11 +15,22 @@ export interface SpatialPartitionArgs {
 }
 
 /**
+ * The registered elements with the same `category` and `collidesWith`, in a grid of their own.
+ */
+interface Group extends CollisionGroup {
+    key: string;
+    grid: (Element | null)[][]; // a grid of linked lists (the first element of the list)
+    count: number; // how many of its elements are in the grid
+    members: number; // how many registered elements it has (in the grid, or outside the canvas)
+}
+
+/**
  * The information saved in an element's `collision_data`.
  */
 interface PartitionData {
     owner: SpatialPartition; // the object this data belongs to
     registered: boolean; // if the element is part of the collision detection
+    group: Group | null; // its group (`null` when it isn't registered, or its category is 0)
     column: number; // the cell the element is linked in (-1 when it isn't in any)
     line: number;
     previous: Element | null; // the elements before/after in the cell's linked list
@@ -27,6 +44,11 @@ interface PartitionData {
  * The canvas is divided in a grid of `partitions` x `partitions` cells, and each element is placed in the cell of its center position,
  * so an element only needs to be compared with the elements in the same and neighbor cells.
  * Elements whose center is outside the canvas (by more than a partition) aren't considered.
+ *
+ * Only the elements that can collide are compared (one of them collides with the other's category): the elements of
+ * the same `category` and `collidesWith` are in a grid of their own, and two of these groups are compared from the
+ * cells of the smaller one. So many bullets that hit a few ships are only compared with the ships near them, and not
+ * with each other.
  *
  * Basic Usage:
  *
@@ -43,12 +65,12 @@ interface PartitionData {
  * Examples -- `collision_spatial_partition`
  */
 export class SpatialPartition implements CollisionDetectionAlgorithm {
-    _grid: (Element | null)[][]; // a grid of linked lists (the first element of the list)
     _grid_size: number;
     _partition_width: number;
     _partition_height: number;
+    protected _groups: Map<string, Group>; // the groups of the registered elements that can collide
     protected _elements: Set<Element>; // all the registered elements
-    protected _checking: boolean; // if it's going through the grid, checking the collisions
+    protected _checking: boolean; // if it's going through the grids, checking the collisions
     protected _pending: Set<Element>; // elements whose cell needs to be updated once the collision check is done
 
     /**
@@ -71,25 +93,16 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
 
         this._partition_width = args.canvasWidth / partitions;
         this._partition_height = args.canvasHeight / partitions;
-
         this._grid_size = partitions;
-        this._grid = [];
 
-        for (let column = 0; column < partitions; column++) {
-            this._grid[column] = [];
-
-            for (let line = 0; line < partitions; line++) {
-                this._grid[column][line] = null;
-            }
-        }
-
+        this._groups = new Map();
         this._elements = new Set();
         this._checking = false;
         this._pending = new Set();
     }
 
     /**
-     * Add an element to a partition in the grid, based on its current x/y position.
+     * Add an element to a partition in the grid of its group, based on its current x/y position.
      */
     add(element: Element) {
         let data = this._getData(element);
@@ -98,6 +111,7 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
             data = {
                 owner: this,
                 registered: true,
+                group: null,
                 column: -1,
                 line: -1,
                 previous: null,
@@ -115,7 +129,7 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
     }
 
     /**
-     * Move the element to the partition of its current position.
+     * Move the element to the partition of its current position (and to the group of its category and collidesWith).
      */
     update(element: Element) {
         const data = this._getData(element);
@@ -138,51 +152,31 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
     }
 
     checkCollision() {
-        const gridSize = this._grid_size;
-
-        // the grid can't change while we're going through it (the elements that change are updated after)
+        // the grids can't change while we're going through them (the elements that change are updated after)
         this._checking = true;
 
         try {
-            for (let column = 0; column < gridSize; column++) {
-                for (let line = 0; line < gridSize; line++) {
-                    let element = this._grid[column][line];
+            const groups = Array.from(this._groups.values());
 
-                    for (
-                        ;
-                        element !== null;
-                        element = element.collision_data.next
+            for (let a = 0; a < groups.length; a++) {
+                for (let b = a; b < groups.length; b++) {
+                    const one = groups[a];
+                    const two = groups[b];
+
+                    if (
+                        one.count === 0 ||
+                        two.count === 0 ||
+                        !groupsMeet(one, two)
                     ) {
-                        this.checkElement(element, element.collision_data.next);
+                        continue;
+                    }
 
-                        // try neighbor partitions as well
-                        if (column > 0 && line > 0) {
-                            this.checkElement(
-                                element,
-                                this._grid[column - 1][line - 1],
-                            );
-                        }
-
-                        if (column > 0) {
-                            this.checkElement(
-                                element,
-                                this._grid[column - 1][line],
-                            );
-                        }
-
-                        if (line > 0) {
-                            this.checkElement(
-                                element,
-                                this._grid[column][line - 1],
-                            );
-                        }
-
-                        if (column > 0 && line < gridSize - 1) {
-                            this.checkElement(
-                                element,
-                                this._grid[column - 1][line + 1],
-                            );
-                        }
+                    if (one === two) {
+                        this._checkGroup(one);
+                    } else if (one.count <= two.count) {
+                        this._checkGroups(one, two);
+                    } else {
+                        this._checkGroups(two, one);
                     }
                 }
             }
@@ -213,34 +207,8 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
                 return;
             }
 
-            if (!this._canCollide(other)) {
-                continue;
-            }
-
-            const elementCollidesWithOther =
-                (element.collidesWith & other.category) !== 0;
-            const otherCollidesWithElement =
-                (other.collidesWith & element.category) !== 0;
-
-            // check if they can collide with each other
-            if (elementCollidesWithOther || otherCollidesWithElement) {
-                if (element.checkCollision(other)) {
-                    // we'll only dispatch the event for the ones that care about it
-                    // (both get it, even if the first listener removes one of them)
-                    if (elementCollidesWithOther) {
-                        element.dispatchEvent("collision", {
-                            element: element,
-                            collidedWith: other,
-                        });
-                    }
-
-                    if (otherCollidesWithElement) {
-                        other.dispatchEvent("collision", {
-                            element: other,
-                            collidedWith: element,
-                        });
-                    }
-                }
+            if (this._canCollide(other)) {
+                checkPair(element, other);
             }
         }
     }
@@ -254,6 +222,7 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
 
             if (data !== null) {
                 data.registered = false;
+                data.group = null;
                 data.column = -1;
                 data.line = -1;
                 data.previous = null;
@@ -263,9 +232,77 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
 
         this._elements.clear();
         this._pending.clear();
+        this._groups.clear();
+    }
 
-        for (let column = 0; column < this._grid_size; column++) {
-            this._grid[column].fill(null);
+    /**
+     * Compare the elements of a group with each other: each one with the ones after it in its cell, and with the ones in
+     * half of the neighbor cells (the other half compares with it).
+     */
+    protected _checkGroup(group: Group) {
+        const gridSize = this._grid_size;
+        const grid = group.grid;
+
+        for (let column = 0; column < gridSize; column++) {
+            for (let line = 0; line < gridSize; line++) {
+                let element = grid[column][line];
+
+                for (
+                    ;
+                    element !== null;
+                    element = element.collision_data.next
+                ) {
+                    this.checkElement(element, element.collision_data.next);
+
+                    // try neighbor partitions as well
+                    if (column > 0 && line > 0) {
+                        this.checkElement(element, grid[column - 1][line - 1]);
+                    }
+
+                    if (column > 0) {
+                        this.checkElement(element, grid[column - 1][line]);
+                    }
+
+                    if (line > 0) {
+                        this.checkElement(element, grid[column][line - 1]);
+                    }
+
+                    if (column > 0 && line < gridSize - 1) {
+                        this.checkElement(element, grid[column - 1][line + 1]);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Compare each element of a group with the elements of another group in its cell and in the neighbor cells.
+     *
+     * @param few The smaller group (the one gone through).
+     * @param many The other.
+     */
+    protected _checkGroups(few: Group, many: Group) {
+        const last = this._grid_size - 1;
+
+        for (let column = 0; column <= last; column++) {
+            for (let line = 0; line <= last; line++) {
+                let element = few.grid[column][line];
+
+                for (
+                    ;
+                    element !== null;
+                    element = element.collision_data.next
+                ) {
+                    const toColumn = Math.min(column + 1, last);
+                    const toLine = Math.min(line + 1, last);
+
+                    for (let c = Math.max(column - 1, 0); c <= toColumn; c++) {
+                        for (let l = Math.max(line - 1, 0); l <= toLine; l++) {
+                            this.checkElement(element, many.grid[c][l]);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -294,7 +331,8 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
     }
 
     /**
-     * Put the element in the cell of its current position, or take it out of the grid (when it's no longer registered, or is outside the canvas).
+     * Put the element in its group and in the cell of its current position, or take it out of the grids (when it's no
+     * longer registered, its category is 0, or it's outside the canvas).
      */
     protected _sync(element: Element, data: PartitionData) {
         if (this._checking) {
@@ -302,23 +340,52 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
             return;
         }
 
+        let group: Group | null = null;
         let column = -1;
         let line = -1;
 
-        if (data.registered) {
-            const cell = this._getCell(element);
+        if (data.registered && element.category !== 0) {
+            group = data.group;
 
-            if (cell !== null) {
-                column = cell.column;
-                line = cell.line;
+            if (
+                group === null ||
+                group.category !== element.category ||
+                group.collidesWith !== element.collidesWith
+            ) {
+                group = this._getGroup(element.category, element.collidesWith);
+            }
+
+            // the cell of its center position. An element whose center is just outside the canvas (in the ring of
+            // cells around the grid) can still overlap elements inside, so it's put in the closest cell of the grid
+            const size = this._grid_size;
+            const x = Math.floor(element.x / this._partition_width);
+            const y = Math.floor(element.y / this._partition_height);
+
+            // written this way so `NaN` is rejected as well
+            if (x >= -1 && x <= size && y >= -1 && y <= size) {
+                column = Utilities.clamp(x, 0, size - 1);
+                line = Utilities.clamp(y, 0, size - 1);
             }
         }
 
-        if (column === data.column && line === data.line) {
+        if (
+            group === data.group &&
+            column === data.column &&
+            line === data.line
+        ) {
             return;
         }
 
         this._unlink(element, data);
+
+        if (group !== data.group) {
+            this._leaveGroup(data);
+            data.group = group;
+
+            if (group !== null) {
+                group.members++;
+            }
+        }
 
         if (column >= 0) {
             this._link(element, data, column, line);
@@ -326,30 +393,47 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
     }
 
     /**
-     * The cell of the element's center position.
-     * An element whose center is just outside the canvas (in the ring of cells around the grid) can still overlap elements inside,
-     * so its put in the closest cell of the grid.
-     *
-     * @return The cell, or `null` when it's too far outside the canvas (or isn't a valid position, like `NaN`).
+     * The group of a category and collidesWith (a new one, when there's none yet).
      */
-    protected _getCell(element: Element) {
-        const size = this._grid_size;
-        const column = Math.floor(element.x / this._partition_width);
-        const line = Math.floor(element.y / this._partition_height);
+    protected _getGroup(category: number, collidesWith: number) {
+        const key = groupKey(category, collidesWith);
+        let group = this._groups.get(key);
 
-        // written this way so `NaN` is rejected as well
-        if (!(column >= -1 && column <= size && line >= -1 && line <= size)) {
-            return null;
+        if (group === undefined) {
+            const grid: (Element | null)[][] = [];
+
+            for (let column = 0; column < this._grid_size; column++) {
+                grid.push(new Array(this._grid_size).fill(null));
+            }
+
+            group = { key, category, collidesWith, grid, count: 0, members: 0 };
+            this._groups.set(key, group);
         }
 
-        return {
-            column: Utilities.clamp(column, 0, size - 1),
-            line: Utilities.clamp(line, 0, size - 1),
-        };
+        return group;
     }
 
     /**
-     * Add the element to the start of a cell's linked list.
+     * Take the element out of its group (the group is removed once it has no elements).
+     */
+    protected _leaveGroup(data: PartitionData) {
+        const group = data.group;
+
+        if (group === null) {
+            return;
+        }
+
+        group.members--;
+
+        if (group.members === 0) {
+            this._groups.delete(group.key);
+        }
+
+        data.group = null;
+    }
+
+    /**
+     * Add the element to the start of a cell's linked list (in the grid of its group).
      */
     protected _link(
         element: Element,
@@ -357,7 +441,8 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
         column: number,
         line: number,
     ) {
-        const first = this._grid[column][line];
+        const group = data.group as Group;
+        const first = group.grid[column][line];
 
         data.column = column;
         data.line = line;
@@ -368,7 +453,8 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
             first.collision_data.previous = element;
         }
 
-        this._grid[column][line] = element;
+        group.grid[column][line] = element;
+        group.count++;
     }
 
     /**
@@ -379,6 +465,7 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
             return;
         }
 
+        const group = data.group as Group;
         const previous = data.previous;
         const next = data.next;
 
@@ -390,10 +477,11 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
             next.collision_data.previous = previous;
         }
 
-        if (this._grid[data.column][data.line] === element) {
-            this._grid[data.column][data.line] = next;
+        if (group.grid[data.column][data.line] === element) {
+            group.grid[data.column][data.line] = next;
         }
 
+        group.count--;
         data.column = -1;
         data.line = -1;
         data.previous = null;

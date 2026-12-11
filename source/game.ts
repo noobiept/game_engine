@@ -73,6 +73,7 @@ const FRAME_TOLERANCE = 2; // how early (in milliseconds) an animation frame can
 let FIXED_TIMESTEP: number | null = null; // the time (in seconds) of each step of the logic with a fixed update rate (`null` updates once per frame)
 let ACCUMULATOR = 0; // with a fixed update rate, the time that passed but wasn't stepped yet (in seconds)
 let RENDER_ALPHA = 1; // where the drawing is between the last two steps (0 is the previous one, 1 the last one)
+let CHECK_NUMBER = 0; // goes up before each collision check (the vertices calculated before it are out of date)
 const STEP_TOLERANCE = 1e-6; // a step is due when the time is this close to it (in seconds), so a rounding error doesn't leave it for the next frame
 
 // mouse move variables
@@ -432,6 +433,14 @@ export function getFixedTimestep() {
  */
 export function _getRenderAlpha() {
     return RENDER_ALPHA;
+}
+
+/**
+ * The number of the last collision check (it goes up right before each one, and isn't reset). The elements keep the
+ * number their vertices were calculated with, so they're calculated again (at most once) after the logic moved them.
+ */
+export function _getCheckNumber() {
+    return CHECK_NUMBER;
 }
 
 /**
@@ -850,21 +859,14 @@ function updateLogic(deltaTime: number) {
 
     // get all the canvas that are to be updated on the game loop
     const allCanvas = canvasToUpdate();
-    let a;
-
-    // update the global vertices position of all the elements
-    const lastPosition = allCanvas.length - 1;
-
-    for (a = lastPosition; a >= 0; a--) {
-        allCanvas[a].updateVertices();
-    }
 
     // call any game logic (from units/etc)
-    for (a = lastPosition; a >= 0; a--) {
+    for (let a = allCanvas.length - 1; a >= 0; a--) {
         allCanvas[a].logic(deltaTime);
     }
 
-    // run the collision detection
+    // run the collision detection, where the elements are now (their vertices are calculated again when they're needed)
+    CHECK_NUMBER++;
     CollisionDetection.checkCollision();
 
     // destroy the deferred elements

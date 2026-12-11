@@ -200,7 +200,8 @@ export class Canvas {
     }
 
     /**
-     * Update the vertices of all the children elements. Useful for collision detection for example.
+     * Calculate the vertices of all the elements, from where they are now (they're calculated when they're needed, so
+     * this isn't required).
      */
     updateVertices() {
         for (let a = this._children.length - 1; a >= 0; a--) {

@@ -72,16 +72,11 @@ export interface ElementArgs extends EventDispatcherArgs {
  * - `collision` -- `listener( data: element: Element; collidedWith: Element; bullet?: Bullet; );`
  */
 export abstract class Element extends EventDispatcher {
-    vertices: Vertices | null;
-
     opacity: number; // value between 0 and 1 (it's drawn as `0` below it, and `1` above it)
     visible: boolean; // whether the element is drawn or not
 
     scaleX: number;
     scaleY: number;
-
-    category: number;
-    collidesWith: number;
 
     grid_data: any; // can be used by a grid class that needs to save extra information in the element
     collision_data: any; // can be used by a collision detection algorithm
@@ -94,6 +89,10 @@ export abstract class Element extends EventDispatcher {
     protected _half_height: number;
 
     protected _rotation: number; // in radians (clockwise)
+    protected _category: number;
+    protected _collides_with: number;
+    protected _vertices: Vertices | null;
+    protected _vertices_check: number; // the collision check they were calculated for (see `Game._getCheckNumber()`)
     _container: Container | null; // the container this element was added to
     _parent_canvas: Canvas | null; // the canvas this element was added to (directly, not through a container)
     _attached: boolean; // if it's in a canvas (directly or through containers), which is when it takes part in the collision detection
@@ -146,7 +145,8 @@ export abstract class Element extends EventDispatcher {
         this.scaleX = 1;
         this.scaleY = 1;
 
-        this.vertices = null;
+        this._vertices = null;
+        this._vertices_check = -1;
         this._rotation = 0;
         this._container = null;
         this._parent_canvas = null;
@@ -162,8 +162,60 @@ export abstract class Element extends EventDispatcher {
         this._previous_scale_y = 1;
         this._previous_opacity = 1;
 
-        this.category = category;
-        this.collidesWith = collidesWith;
+        this._category = category;
+        this._collides_with = collidesWith;
+    }
+
+    /**
+     * The bits of this element's category, for the collision detection (`1`, `2`, `4`, ... or several of them, like
+     * `1 | 4`). It collides with the elements whose `collidesWith` has one of them. With `0` (the default), it isn't in
+     * the collision detection.
+     */
+    get category() {
+        return this._category;
+    }
+
+    set category(category: number) {
+        this._category = category;
+        CollisionDetection.updateElement(this);
+    }
+
+    /**
+     * The categories this element collides with (it gets the `collision` event): `2`, or several of them, like `2 | 4`.
+     */
+    get collidesWith() {
+        return this._collides_with;
+    }
+
+    set collidesWith(collidesWith: number) {
+        this._collides_with = collidesWith;
+        CollisionDetection.updateElement(this);
+    }
+
+    /**
+     * The polygon of this element on the canvas (its corners, or 16 points around a circle), as the collision
+     * detection sees it. It's only calculated when it's needed (by the collision detection when it compares this
+     * element with another, the mouse events, `getVertices()`), at most once per update, from where the element is
+     * after the logic. So here it can be out of date (or `null`): use `getVertices()` instead.
+     */
+    get vertices() {
+        return this._vertices;
+    }
+
+    set vertices(vertices: Vertices | null) {
+        this._vertices = vertices;
+        this._vertices_check = Game._getCheckNumber();
+    }
+
+    /**
+     * The vertices, calculated first when they're out of date (the logic may have moved the element since).
+     */
+    protected _currentVertices() {
+        if (this._attached && this._vertices_check !== Game._getCheckNumber()) {
+            this._refreshVertices();
+        }
+
+        return this._vertices;
     }
 
     /**
@@ -259,9 +311,9 @@ export abstract class Element extends EventDispatcher {
      */
     intersect(refX: number, refY: number): Element[] {
         const elements: Element[] = [];
-        const vertices = this.vertices;
+        const vertices = this._currentVertices();
 
-        // check if the vertices were calculated yet (if the element was added this tick/frame, it won't be)
+        // an element that isn't in a canvas has no vertices
         if (vertices) {
             if (
                 CollisionDetection.polygonPoint(vertices, {
@@ -313,8 +365,7 @@ export abstract class Element extends EventDispatcher {
     }
 
     /**
-     * Calculate the vertices from the current position/scale/rotation of this element, and of the containers it's in
-     * (the collision detection calculates them once per update, before the logic can move the elements).
+     * Calculate the vertices from the current position/scale/rotation of this element, and of the containers it's in.
      */
     _refreshVertices() {
         const containers: Container[] = [];
@@ -408,9 +459,9 @@ export abstract class Element extends EventDispatcher {
      * Calculates an axis-aligned rectangle from the rotated shape.
      */
     toAxisAligned() {
-        const vertices = this.vertices;
+        const vertices = this._currentVertices();
 
-        // hasn't calculated the vertices yet
+        // an element that isn't in a canvas has no vertices
         if (vertices === null || vertices.length === 0) {
             return null;
         }
@@ -551,7 +602,10 @@ export abstract class Element extends EventDispatcher {
     _detach() {
         if (this._attached) {
             this._attached = false;
-            this.vertices = null; // they're outdated, and are calculated again when added back
+
+            // they're out of date, and are calculated again when it's added back
+            this._vertices = null;
+            this._vertices_check = -1;
 
             CollisionDetection.removeElement(this);
         }
@@ -612,22 +666,27 @@ export abstract class Element extends EventDispatcher {
         const bottom = center.y + this._half_height * scaleY;
 
         const angle = this._rotation + rotation;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
 
         // in clockwise order
         this.vertices = [
-            Vector.rotate(center, { x: left, y: top }, angle), // top left
-            Vector.rotate(center, { x: right, y: top }, angle), // top right
-            Vector.rotate(center, { x: right, y: bottom }, angle), // bottom right
-            Vector.rotate(center, { x: left, y: bottom }, angle), // bottom left
+            rotateAround(center, left, top, cos, sin), // top left
+            rotateAround(center, right, top, cos, sin), // top right
+            rotateAround(center, right, bottom, cos, sin), // bottom right
+            rotateAround(center, left, bottom, cos, sin), // bottom left
         ];
     }
 
     /**
-     * Get the element vertices points. Assumes its a rectangle.
+     * Get the vertices of this element (a list with its polygon, or the ones of a container's children), calculated
+     * first when they're out of date. `null` when it isn't in a canvas.
      */
     getVertices(): Vertices[] | null {
-        if (this.vertices) {
-            return [this.vertices];
+        const vertices = this._currentVertices();
+
+        if (vertices) {
+            return [vertices];
         }
 
         return null;
@@ -765,6 +824,26 @@ export abstract class Element extends EventDispatcher {
             height: this._height,
         };
     }
+}
+
+/**
+ * Rotate a point around a center, like `Vector.rotate()` (with the same results), with the cosine and sine of the angle
+ * calculated once for all the corners.
+ */
+function rotateAround(
+    center: Vector.Vector,
+    x: number,
+    y: number,
+    cos: number,
+    sin: number,
+) {
+    const diffX = x - center.x;
+    const diffY = y - center.y;
+
+    return {
+        x: center.x + diffX * cos - diffY * sin,
+        y: center.y + diffX * sin + diffY * cos,
+    };
 }
 
 /**
