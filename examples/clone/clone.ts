@@ -1,4 +1,4 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(function () {
     const manifest = [
@@ -17,7 +17,12 @@ runOnLoad(function () {
 });
 
 async function start() {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
 
     const startX = 20;
 

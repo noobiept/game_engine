@@ -3,6 +3,33 @@ import "../source/css/game_engine.css";
 
 export { Game };
 
+/**
+ * The renderer chosen on the examples page (`?renderer=2d|webgpu|auto`), for `Game.init()`.
+ */
+export const exampleRenderer = rendererFromUrl();
+
+function rendererFromUrl(): Game.RendererOption {
+    const option = new URLSearchParams(location.search).get("renderer");
+
+    if (option === "webgpu" || option === "auto") {
+        return option;
+    }
+
+    return "2d";
+}
+
+// tell the examples page which renderer draws the example (the game loop starts once `Game.init()` is done)
+Game.addEventListener("resume", function () {
+    const canvas = Game.getCanvas();
+
+    if (canvas && window.parent !== window) {
+        window.parent.postMessage(
+            { type: "example-renderer", renderer: canvas.getRenderer().type },
+            location.origin,
+        );
+    }
+});
+
 export function runOnLoad(callback: () => void | Promise<void>) {
     if (document.readyState === "complete") {
         queueMicrotask(callback);

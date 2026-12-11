@@ -1,7 +1,12 @@
-import { Game, eventPosition, runOnLoad } from "../shared";
+import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
 
     const canvas = Game.getCanvas();
 

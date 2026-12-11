@@ -1,10 +1,15 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(async function () {
     const width = 400;
     const height = 400;
 
-    await Game.init({ container: document.body, width: width, height: height });
+    await Game.init({
+        container: document.body,
+        width: width,
+        height: height,
+        renderer: exampleRenderer,
+    });
 
     const categories = {
         green: 1,

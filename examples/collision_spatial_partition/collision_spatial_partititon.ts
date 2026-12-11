@@ -1,4 +1,4 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 const CATEGORIES = {
     blue: 1,
@@ -20,6 +20,7 @@ runOnLoad(async function () {
         width: width,
         height: height,
         collision: collision,
+        renderer: exampleRenderer,
     });
 
     const blue = new Blue(10, 50);

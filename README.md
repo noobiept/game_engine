@@ -461,6 +461,8 @@ Game.getCanvas().getRenderer().type; // "webgpu" or "2d"
 
 The elements look the same with both (the edges of the shapes differ by a few pixels). WebGPU draws the rectangles, circles and images of a frame together on the GPU, so it keeps up with many more elements: thousands of bullets, particles or tiles.
 
+To compare them, run the examples (`pnpm run dev`) and pick the renderer at the top of the page. The `bullet_hell` example draws up to 50,000 bullets, with the time the logic and the drawing take.
+
 The GPU has no fonts, so WebGPU draws a text with a 2d context, and keeps it on the GPU while it's drawn the same way (the same text and style, and the same scale and rotation): it's drawn again when it changes. A text that changes in every frame, like a timer, costs a bit more than with the 2d context, and one that doesn't change costs less. The same goes for `draw2D()` (see [Custom elements](#custom-elements)).
 
 With WebGPU:

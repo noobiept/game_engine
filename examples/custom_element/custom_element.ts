@@ -1,9 +1,14 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Star } from "./custom_element_star";
 import { Unit } from "./custom_element_unit";
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
 
     // collision categories
     const categories = {

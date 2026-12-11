@@ -1,4 +1,4 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Square } from "./square";
 
 interface MainState {
@@ -16,7 +16,12 @@ const Main: MainState = {
 };
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
 
     // set up the game menu
     const menu = new Game.Html.HtmlContainer({ cssId: "GameMenu" });

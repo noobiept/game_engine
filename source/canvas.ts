@@ -1,4 +1,5 @@
 import { Element } from "./element";
+import { takeOut } from "./element_list";
 import { _createRenderer, type Renderer } from "./renderer/renderer";
 import * as Utilities from "@drk4/utilities";
 
@@ -130,6 +131,17 @@ export class Canvas {
         }
 
         return removed;
+    }
+
+    /**
+     * Detach these elements together, going through the children once (the game does it with the elements destroyed
+     * in an update, at its end).
+     */
+    _removeChildren(elements: ReadonlySet<Element>) {
+        for (const element of takeOut(this._children, elements)) {
+            element._parent_canvas = null;
+            element._detach();
+        }
     }
 
     /**

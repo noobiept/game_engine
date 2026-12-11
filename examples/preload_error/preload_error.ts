@@ -1,7 +1,12 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
 
     const preload = new Game.Preload();
     const doesntExist = "doesnt_exist.png"; // we'll try to load a file that doesn't exist

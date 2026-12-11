@@ -1,4 +1,4 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(function () {
     const preload = new Game.Preload({ saveGlobal: true });
@@ -14,7 +14,12 @@ async function start() {
     const width = 272;
     const height = 160;
 
-    await Game.init({ container: document.body, width: width, height: height });
+    await Game.init({
+        container: document.body,
+        width: width,
+        height: height,
+        renderer: exampleRenderer,
+    });
 
     const canvas1 = Game.getCanvas();
     const canvas2 = new Game.Canvas({

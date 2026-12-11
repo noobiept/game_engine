@@ -1,4 +1,4 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 const CATEGORIES = {
     player: 1,
@@ -6,7 +6,12 @@ const CATEGORIES = {
 };
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
     Game.activateMouseMoveEvents(50);
 
     // add the player

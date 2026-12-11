@@ -6,6 +6,7 @@ import * as Utilities from "@drk4/utilities";
 import * as CollisionDetection from "./collision-detection/collision_detection";
 import * as Sound from "./sound";
 import { Canvas } from "./canvas";
+import type { Container } from "./container";
 import { Tween } from "./tween";
 import { hasReached, timePast } from "./time";
 import {
@@ -584,8 +585,38 @@ export function _safeDestroy(element: Element) {
 function flushDestroyed() {
     const elements = TO_BE_DESTROYED.splice(0);
 
+    detachTogether(elements);
+
     for (let a = elements.length - 1; a >= 0; a--) {
         elements[a]._destroyNow();
+    }
+}
+
+/**
+ * Take the elements out of their containers/canvas, the ones of each together (going through its children once,
+ * instead of searching them for each element, which takes long when thousands of bullets leave the screen).
+ */
+function detachTogether(elements: readonly Element[]) {
+    const parents = new Map<Container | Canvas, Set<Element>>();
+
+    for (const element of elements) {
+        const parent = element._container ?? element._parent_canvas;
+
+        if (parent === null) {
+            continue;
+        }
+
+        const children = parents.get(parent);
+
+        if (children) {
+            children.add(element);
+        } else {
+            parents.set(parent, new Set([element]));
+        }
+    }
+
+    for (const [parent, children] of parents) {
+        parent._removeChildren(children);
     }
 }
 

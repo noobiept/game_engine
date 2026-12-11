@@ -62,7 +62,7 @@ interface PartitionData {
  *         });
  *     Game.init({ container: document.body, width, height, collision });
  *
- * Examples -- `collision_spatial_partition`
+ * Examples -- `collision_spatial_partition`, `bullet_hell`
  */
 export class SpatialPartition implements CollisionDetectionAlgorithm {
     _grid_size: number;

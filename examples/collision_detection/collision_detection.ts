@@ -1,4 +1,4 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 // for collision detection
 const CATEGORY = {
@@ -7,7 +7,12 @@ const CATEGORY = {
 };
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
 
     // we set 'One' to collide with 'Two', and 'Two' to collide with 'One'
     // example 1 - remove a unit on collision, and stop the other

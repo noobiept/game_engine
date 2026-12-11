@@ -771,44 +771,44 @@ export abstract class Element extends EventDispatcher {
      * `bottom`, it's convenient for top-left based games. They don't consider the rotation or scale.
      */
     get left() {
-        return this._x - this._half_width;
+        return this._x - this.halfWidth;
     }
 
     set left(left: number) {
-        this.x = left + this._half_width;
+        this.x = left + this.halfWidth;
     }
 
     /**
      * The `y` of the top edge (`y - halfHeight`). See `left`.
      */
     get top() {
-        return this._y - this._half_height;
+        return this._y - this.halfHeight;
     }
 
     set top(top: number) {
-        this.y = top + this._half_height;
+        this.y = top + this.halfHeight;
     }
 
     /**
      * The `x` of the right edge (`x + halfWidth`). See `left`.
      */
     get right() {
-        return this._x + this._half_width;
+        return this._x + this.halfWidth;
     }
 
     set right(right: number) {
-        this.x = right - this._half_width;
+        this.x = right - this.halfWidth;
     }
 
     /**
      * The `y` of the bottom edge (`y + halfHeight`). See `left`.
      */
     get bottom() {
-        return this._y + this._half_height;
+        return this._y + this.halfHeight;
     }
 
     set bottom(bottom: number) {
-        this.y = bottom - this._half_height;
+        this.y = bottom - this.halfHeight;
     }
 
     /**
@@ -818,10 +818,10 @@ export abstract class Element extends EventDispatcher {
      */
     getBoundingBox() {
         return {
-            x: this._x - this._half_width,
-            y: this._y - this._half_height,
-            width: this._width,
-            height: this._height,
+            x: this._x - this.halfWidth,
+            y: this._y - this.halfHeight,
+            width: this.width,
+            height: this.height,
         };
     }
 }

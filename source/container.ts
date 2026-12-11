@@ -1,4 +1,5 @@
 import { Element, ElementArgs } from "./element";
+import { takeOut } from "./element_list";
 import type { Renderer } from "./renderer/renderer";
 
 /**
@@ -45,6 +46,7 @@ export interface ContainerArgs extends ElementArgs {
  */
 export class Container extends Element {
     protected _children: Element[];
+    protected _size_changed = false; // children were added/removed since the size was calculated
 
     constructor(args?: ContainerArgs) {
         super(args);
@@ -96,7 +98,7 @@ export class Container extends Element {
             }
         }
 
-        this.calculateDimensions();
+        this._size_changed = true;
     }
 
     /**
@@ -131,10 +133,27 @@ export class Container extends Element {
         }
 
         if (removed) {
-            this.calculateDimensions();
+            this._size_changed = true;
         }
 
         return removed;
+    }
+
+    /**
+     * Detach these children together, going through the children once (the game does it with the elements destroyed in
+     * an update, at its end).
+     */
+    _removeChildren(elements: ReadonlySet<Element>) {
+        const removed = takeOut(this._children, elements);
+
+        for (const element of removed) {
+            element._container = null;
+            element._detach();
+        }
+
+        if (removed.length > 0) {
+            this._size_changed = true;
+        }
     }
 
     /**
@@ -149,7 +168,7 @@ export class Container extends Element {
             element._detach();
         }
 
-        this.calculateDimensions();
+        this._size_changed = true;
     }
 
     /**
@@ -374,10 +393,14 @@ export class Container extends Element {
 
     /**
      * Calculate the width/height of the container, from the area its children cover (each child's `x`/`y` is its center).
-     * Doesn't consider the scale or rotation of the children. It's called automatically when children are added/removed.
+     * Doesn't consider the scale or rotation of the children. It's called when the size is read after children were
+     * added/removed (once, not for each child, so a container with many children doesn't go through all of them each
+     * time one is added). Call it to measure again after the children moved.
      */
     calculateDimensions() {
         const children = this._children;
+
+        this._size_changed = false;
 
         if (children.length === 0) {
             this._width = this._height = 0;
@@ -401,6 +424,55 @@ export class Container extends Element {
         this._height = bottom - top;
         this._half_width = this._width / 2;
         this._half_height = this._height / 2;
+    }
+
+    /**
+     * The size covers the children (see `calculateDimensions()`).
+     */
+    override get width() {
+        this._updateSize();
+        return this._width;
+    }
+
+    override set width(width: number) {
+        this._size_changed = false;
+        this._width = width;
+        this._half_width = width / 2;
+    }
+
+    override get height() {
+        this._updateSize();
+        return this._height;
+    }
+
+    override set height(height: number) {
+        this._size_changed = false;
+        this._height = height;
+        this._half_height = height / 2;
+    }
+
+    override get halfWidth() {
+        this._updateSize();
+        return this._half_width;
+    }
+
+    override get halfHeight() {
+        this._updateSize();
+        return this._half_height;
+    }
+
+    override setDimensions(width: number, height: number) {
+        this._size_changed = false;
+        super.setDimensions(width, height);
+    }
+
+    /**
+     * Calculate the size if children were added/removed since it was calculated.
+     */
+    protected _updateSize() {
+        if (this._size_changed) {
+            this.calculateDimensions();
+        }
     }
 
     /**

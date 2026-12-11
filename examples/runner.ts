@@ -288,7 +288,32 @@ function showError(message: string) {
     document.body.appendChild(pre);
 }
 
+/**
+ * Show an error in the log, and on the examples page (which shows when the example couldn't start).
+ */
+function reportError(error: unknown) {
+    console.error(error);
+
+    if (window.parent !== window) {
+        window.parent.postMessage(
+            {
+                type: "example-error",
+                message: error instanceof Error ? error.message : String(error),
+            },
+            location.origin,
+        );
+    }
+}
+
 mirrorConsoleToUi();
+
+// the errors the example doesn't catch (`Game.init()` rejects when the browser doesn't have WebGPU, for example)
+window.addEventListener("error", function (event) {
+    reportError(event.error ?? event.message);
+});
+window.addEventListener("unhandledrejection", function (event) {
+    reportError(event.reason);
+});
 
 if (!modulePath) {
     showError("Missing ?module=... query parameter.");
@@ -297,7 +322,7 @@ if (!modulePath) {
         setExampleBase(modulePath);
         await import(/* @vite-ignore */ modulePath);
     } catch (error) {
-        console.error(error);
+        reportError(error);
         showError(
             `Unable to load example module:\n${modulePath}\n\n${
                 error instanceof Error

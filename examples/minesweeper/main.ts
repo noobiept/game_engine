@@ -1,5 +1,5 @@
 import * as Utilities from "@drk4/utilities";
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Square } from "./square";
 
 interface MainState {
@@ -28,6 +28,7 @@ runOnLoad(async function () {
         width: 400,
         height: 400,
         label: "Minesweeper board",
+        renderer: exampleRenderer,
     });
 
     // disable the context menu (when right-clicking)

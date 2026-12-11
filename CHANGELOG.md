@@ -52,6 +52,16 @@ awaited: see the [migration guide](MIGRATION.md).
 - Changing an element's `category` or `collidesWith` calls the collision
   algorithm's `update()` (they're accessors now), like changing its position
   does, so a custom algorithm can keep track of them.
+- Faster to add and destroy many elements: a container measures its size
+  (`width`, `height`, `left`, etc.) when it's read after children were added
+  or removed, instead of going through all its children each time one is, and
+  the elements destroyed in an update leave their container or canvas
+  together at its end, instead of a search of its children for each one.
+  `Weapon` keeps its bullets in a `Set` (`_bullets`). With 50,000 bullets
+  leaving the screen and fired again (the `bullet_hell` example), an update
+  took 3.3 seconds before drawing; it takes about 14 ms. A container's size
+  covers where its children are when it's read (it was where they were when
+  the last one was added or removed).
 
 ### Added
 
@@ -69,6 +79,10 @@ awaited: see the [migration guide](MIGRATION.md).
   The `custom_element` example draws its stars with it, and changes a star's
   colors when it's clicked.
 - `Renderer.type` (`"2d"` or `"webgpu"`): which renderer draws a canvas.
+- The examples page has a switch for the renderer (the 2D canvas, WebGPU or
+  auto), and shows which one draws the example, or why it didn't start. The
+  `bullet_hell` example fires up to 50,000 bullets, and shows the time the
+  logic and the drawing take, to compare them.
 - `RecordingRenderer` in `@drk4/game-engine/testing`: a renderer that draws
   nothing, but records what's drawn with it, to check how an element draws
   itself. Its `type` is `"2d"`, or the one it's given.

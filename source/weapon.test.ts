@@ -156,6 +156,33 @@ describe("Weapon bullets", function () {
         expect(bullet.movement?.movementSpeed).toBe(50);
     });
 
+    test("the weapon forgets the bullets that are destroyed", async function () {
+        class CountingWeapon extends Weapon {
+            get count() {
+                return this._bullets.size;
+            }
+        }
+
+        const bullets = new Container();
+        const weapon = new CountingWeapon({
+            element: new Rectangle({ width: 10, height: 10, color: "red" }),
+            bulletContainer: bullets,
+        });
+
+        weapon.fire(0);
+        weapon.fire(Math.PI);
+        expect(weapon.count).toBe(2);
+
+        bullets.getAllChildren()[0].destroy();
+        await flushMicrotasks();
+
+        expect(weapon.count).toBe(1);
+        expect(bullets.getAllChildren()).toHaveLength(1);
+
+        weapon.destroy();
+        expect(weapon.count).toBe(0);
+    });
+
     test("firing at a destroyed target fails, and stops a repeating fire at it", async function () {
         const { bullets, weapon } = makeWeapon(0);
         const target = new Rectangle({

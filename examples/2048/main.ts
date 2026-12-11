@@ -1,5 +1,5 @@
 import * as Utilities from "@drk4/utilities";
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Block } from "./block";
 
 interface MainState {
@@ -17,7 +17,12 @@ const Main: MainState = {
 };
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
 
     Main.start();
 });

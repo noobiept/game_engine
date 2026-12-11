@@ -110,6 +110,38 @@
                 margin: 0;
             }
 
+            .controls {
+                align-items: center;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px 16px;
+                justify-content: flex-end;
+            }
+
+            label {
+                align-items: center;
+                display: flex;
+                gap: 6px;
+            }
+
+            select {
+                border: 1px solid #b9c5cb;
+                border-radius: 6px;
+                background: #ffffff;
+                color: inherit;
+                font: inherit;
+                padding: 4px 6px;
+            }
+
+            #status {
+                color: #4d5b63;
+                font-size: 14px;
+            }
+
+            #status[data-error="true"] {
+                color: #a12626;
+            }
+
             a {
                 color: #126c64;
                 font-weight: 600;
@@ -155,15 +187,33 @@
             <main>
                 <header>
                     <h2 id="title"></h2>
-                    <a id="open" target="_blank" rel="noreferrer">Open</a>
+                    <div class="controls">
+                        <label>
+                            Renderer
+                            <select id="renderer">
+                                <option value="2d">2D canvas</option>
+                                <option value="webgpu">WebGPU</option>
+                                <option value="auto">Auto</option>
+                            </select>
+                        </label>
+                        <span id="status" role="status"></span>
+                        <a id="open" target="_blank" rel="noreferrer">Open</a>
+                    </div>
                 </header>
                 <iframe id="preview" title="Example preview"></iframe>
             </main>
         </div>
 
         <script type="module">
+            const RENDERERS = { "2d": "the 2D canvas", webgpu: "WebGPU" };
+
             function getExampleUrl(path) {
-                return `/examples/runner.html?module=${encodeURIComponent(path)}`;
+                const renderer =
+                    rendererSelect.value === "2d"
+                        ? ""
+                        : `&renderer=${rendererSelect.value}`;
+
+                return `/examples/runner.html?module=${encodeURIComponent(path)}${renderer}`;
             }
 
             const examples = [
@@ -182,6 +232,7 @@
                     "/examples/collision_spatial_partition/collision_spatial_partititon.ts",
                 ],
                 ["Bullets", "/examples/bullets/bullets.ts"],
+                ["Bullet Hell", "/examples/bullet_hell/bullet_hell.ts"],
                 ["Clone", "/examples/clone/clone.ts"],
                 [
                     "Custom Element",
@@ -227,15 +278,34 @@
             const preview = document.querySelector("#preview");
             const title = document.querySelector("#title");
             const open = document.querySelector("#open");
+            const rendererSelect = document.querySelector("#renderer");
+            const status = document.querySelector("#status");
+            let current = examples[0][1];
+
+            function showStatus(text, error) {
+                status.textContent = text;
+                status.dataset.error = error ? "true" : "false";
+            }
 
             function select(path) {
                 const example =
                     examples.find((item) => item[1] === path) || examples[0];
                 const url = getExampleUrl(example[1]);
+                const renderer =
+                    rendererSelect.value === "2d"
+                        ? ""
+                        : `?renderer=${rendererSelect.value}`;
+
+                current = example[1];
                 title.textContent = example[0];
                 preview.src = url;
                 open.href = url;
-                history.replaceState(null, "", "#" + example[1]);
+                showStatus("", false);
+                history.replaceState(
+                    null,
+                    "",
+                    location.pathname + renderer + "#" + example[1],
+                );
 
                 for (const button of nav.querySelectorAll("button")) {
                     button.setAttribute(
@@ -252,6 +322,38 @@
                 button.dataset.path = path;
                 button.addEventListener("click", () => select(path));
                 nav.appendChild(button);
+            }
+
+            // the example says which renderer draws it (or why it couldn't start)
+            window.addEventListener("message", (event) => {
+                if (
+                    event.source !== preview.contentWindow ||
+                    event.origin !== location.origin
+                ) {
+                    return;
+                }
+
+                if (event.data?.type === "example-renderer") {
+                    showStatus(
+                        `Drawn with ${RENDERERS[event.data.renderer] ?? event.data.renderer}`,
+                        false,
+                    );
+                } else if (
+                    event.data?.type === "example-error" &&
+                    status.textContent === ""
+                ) {
+                    showStatus(`Didn't start: ${event.data.message}`, true);
+                }
+            });
+
+            rendererSelect.addEventListener("change", () => select(current));
+
+            const initialRenderer = new URLSearchParams(location.search).get(
+                "renderer",
+            );
+
+            if (initialRenderer === "webgpu" || initialRenderer === "auto") {
+                rendererSelect.value = initialRenderer;
             }
 
             select(location.hash.slice(1) || examples[0][1]);

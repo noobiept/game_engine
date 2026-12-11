@@ -1,7 +1,12 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 300, height: 300 });
+    await Game.init({
+        container: document.body,
+        width: 300,
+        height: 300,
+        renderer: exampleRenderer,
+    });
 
     const container = new Game.Container();
 

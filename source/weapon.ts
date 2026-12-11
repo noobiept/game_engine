@@ -48,7 +48,7 @@ export interface WeaponArgs {
  *
  *     unit.weapon.fire( Math.PI / 4 );
  *
- * Examples -- `bullets`, `collision_detection`, `collision_detection2`, `custom_element`, `tower_defense`
+ * Examples -- `bullets`, `bullet_hell`, `collision_detection`, `collision_detection2`, `custom_element`, `tower_defense`
  */
 export class Weapon {
     element: Element | null; // element that owns the weapon (the bullets will be fired from its position, etc)
@@ -65,7 +65,7 @@ export class Weapon {
         interval: number;
         angleOrTarget: number | Element;
     }[]; // all the firing intervals
-    protected _bullets: Bullet[]; // has all the bullets fired by this weapon
+    protected _bullets: Set<Bullet>; // has all the bullets fired by this weapon
     protected _bullet_container: Container | Canvas | null; // where to add the bullet objects
     _destroyed = false;
 
@@ -89,7 +89,7 @@ export class Weapon {
         this._bullet_types = [defaultBullet];
         this._bullet_intervals = [];
         this._bullet_container = args.bulletContainer;
-        this._bullets = [];
+        this._bullets = new Set();
     }
 
     /**
@@ -246,15 +246,11 @@ export class Weapon {
         }
 
         bullet.addEventListener("destroy", () => {
-            const index = this._bullets.indexOf(bullet);
-
-            if (index >= 0) {
-                this._bullets.splice(index, 1);
-            }
+            this._bullets.delete(bullet);
         });
 
         this._bullet_container?.addChild(bullet);
-        this._bullets.push(bullet);
+        this._bullets.add(bullet);
 
         return true;
     }
@@ -349,7 +345,7 @@ export class Weapon {
 
         // clear the bullets array
         // don't destroy the actual bullets (let them hit their targets/go out of bounds)
-        this._bullets.length = 0;
+        this._bullets.clear();
 
         // clear other variables
         this.element = null;

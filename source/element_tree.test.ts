@@ -327,6 +327,49 @@ describe("Destroying elements (destroy)", function () {
         expect(countCollisions(canvas, player, other)).toBe(2);
     });
 
+    test("the elements destroyed together leave each container/canvas together, and the others keep their order", async function () {
+        const elements = ["a", "b", "c", "d", "e"].map(() => makeRect(WALL));
+        const children = [0, 1, 2, 3].map((a) => {
+            const child = makeRect(WALL);
+            child.x = a * 10;
+            return child;
+        });
+        const container = new Container({ children });
+        const removeFromCanvas = vi.spyOn(canvas, "removeChild");
+        const removeFromContainer = vi.spyOn(container, "removeChild");
+
+        canvas.addChild(elements);
+        canvas.addChild(container);
+        expect(container.width).toBe(40);
+
+        elements[1].destroy();
+        elements[3].destroy();
+        children[0].destroy();
+        children[2].destroy();
+        await flushMicrotasks();
+
+        // without searching the children for each one
+        expect(removeFromCanvas).not.toHaveBeenCalled();
+        expect(removeFromContainer).not.toHaveBeenCalled();
+
+        expect(canvas.getAllChildren()).toEqual([
+            elements[0],
+            elements[2],
+            elements[4],
+            container,
+        ]);
+        expect(container.getAllChildren()).toEqual([children[1], children[3]]);
+        expect(container.width).toBe(30); // from 10 - 5 to 30 + 5
+        expect(collision._elements.has(elements[1])).toBe(false);
+        expect(collision._elements.has(children[0])).toBe(false);
+        expect(collision._elements.has(elements[0])).toBe(true);
+
+        // they're out of their parents
+        for (const element of [elements[1], children[0]]) {
+            expect(element._detachFromParent()).toBe(false);
+        }
+    });
+
     test("a child can destroy its container during the logic", function () {
         const container = new Container();
         const updated: string[] = [];
@@ -405,6 +448,79 @@ describe("Container", function () {
         container.removeChild(container.getAllChildren()[1]);
 
         expect(container.width).toBe(10);
+        expect(container.height).toBe(10);
+    });
+
+    test("the size is calculated when it's read, once after the children were added/removed", function () {
+        const container = new Container();
+        const calculate = vi.spyOn(container, "calculateDimensions");
+
+        for (let a = 0; a < 100; a++) {
+            container.addChild(
+                new Rectangle({ x: a, width: 2, height: 2, color: "red" }),
+            );
+        }
+
+        expect(calculate).not.toHaveBeenCalled();
+        expect(container.width).toBe(101); // from -1 to 100
+        expect(container.halfHeight).toBe(1);
+        expect(container.height).toBe(2);
+        expect(calculate).toHaveBeenCalledTimes(1);
+
+        container.removeChild(container.getAllChildren()[99]);
+        container.removeChild(container.getAllChildren()[98]);
+
+        expect(container.halfWidth).toBe(49.5);
+        expect(calculate).toHaveBeenCalledTimes(2);
+
+        container.removeAllChildren();
+
+        expect(container.width).toBe(0);
+        expect(calculate).toHaveBeenCalledTimes(3);
+    });
+
+    test("the edges and the bounding box are the children's, and a size that's set is kept until they change", function () {
+        const container = new Container({
+            x: 100,
+            y: 100,
+            children: new Rectangle({ width: 20, height: 10, color: "red" }),
+        });
+
+        expect(container.left).toBe(90);
+        expect(container.right).toBe(110);
+        expect(container.top).toBe(95);
+        expect(container.bottom).toBe(105);
+        expect(container.getBoundingBox()).toEqual({
+            x: 90,
+            y: 95,
+            width: 20,
+            height: 10,
+        });
+
+        container.addChild(
+            new Rectangle({ width: 40, height: 4, color: "red" }),
+        );
+        container.left = 0;
+
+        expect(container.x).toBe(20);
+
+        container.width = 6;
+        container.height = 8;
+
+        expect(container.getBoundingBox()).toEqual({
+            x: 17,
+            y: 96,
+            width: 6,
+            height: 8,
+        });
+
+        container.setDimensions(2, 2);
+        expect(container.width).toBe(2);
+
+        container.addChild(
+            new Rectangle({ width: 4, height: 4, color: "red" }),
+        );
+        expect(container.width).toBe(40);
         expect(container.height).toBe(10);
     });
 

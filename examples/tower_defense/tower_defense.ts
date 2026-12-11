@@ -1,4 +1,4 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Creep } from "./creep";
 import { GridPosition } from "./state";
 import { setTowerDefenseState } from "./state";
@@ -106,7 +106,12 @@ const CATEGORIES = {
 };
 
 Main.init = async function () {
-    await Game.init({ container: document.body, width: 400, height: 400 });
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        renderer: exampleRenderer,
+    });
 
     TERRAINS_CONTAINER = new Game.Container();
     BULLETS_CONTAINER = new Game.Container();

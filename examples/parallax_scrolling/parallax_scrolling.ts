@@ -1,8 +1,13 @@
-import { Game, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Input, Unit, UnitState } from "./parallax_unit";
 
 runOnLoad(async function () {
-    await Game.init({ container: document.body, width: 272, height: 160 });
+    await Game.init({
+        container: document.body,
+        width: 272,
+        height: 160,
+        renderer: exampleRenderer,
+    });
 
     const path = "../assets/";
     const preload = new Game.Preload({ saveGlobal: true });
