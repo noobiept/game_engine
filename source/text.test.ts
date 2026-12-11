@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { Text } from "./text";
+import { Text, TextArgs } from "./text";
+import { Container } from "./container";
+import { Rectangle } from "./rectangle";
 import * as Game from "./game";
 import { flushMicrotasks, stubCanvasContext } from "../tests/helpers";
 
@@ -14,7 +16,37 @@ beforeEach(async function () {
 afterEach(function () {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    document.dir = "";
 });
+
+/**
+ * A text of 5 characters ("hello", 50 pixels wide with the fake context, 20 tall) in the canvas at (100, 50).
+ */
+function hello(args: TextArgs = {}) {
+    const text = new Text({ x: 100, y: 50, text: "hello", ...args });
+
+    Game.addElement(text);
+    return text;
+}
+
+/**
+ * The box of an element (its shape, as the collisions and the mouse events see it) in the next update:
+ * `[left, top, right, bottom]`.
+ */
+function box(text: Text) {
+    // its shape is calculated once in each update
+    Game.step(0);
+
+    const aligned = text.toAxisAligned();
+
+    if (aligned === null) {
+        throw new Error("The text has no shape.");
+    }
+
+    return [aligned.minX, aligned.minY, aligned.maxX, aligned.maxY].map(
+        (value) => Math.round(value * 1000) / 1000 + 0, // no -0
+    );
+}
 
 describe("Text", function () {
     test("its dimensions come from the longest line and the number of lines", function () {
@@ -129,5 +161,169 @@ describe("Text", function () {
         expect(clone.fill).toBe(false);
         expect(clone.category).toBe(4);
         expect([clone.x, clone.y]).toEqual([10, 20]);
+    });
+
+    test("its box is where it's drawn: to the right of its position and below it by default, or from its alignment and baseline", function () {
+        expect(box(hello())).toEqual([100, 50, 150, 70]);
+        expect(box(hello({ textAlign: "left" }))).toEqual([100, 50, 150, 70]);
+        expect(
+            box(hello({ textAlign: "center", textBaseline: "middle" })),
+        ).toEqual([75, 40, 125, 60]);
+        expect(
+            box(hello({ textAlign: "right", textBaseline: "bottom" })),
+        ).toEqual([50, 30, 100, 50]);
+        expect(box(hello({ textAlign: "end" }))).toEqual([50, 50, 100, 70]);
+
+        // the lines go down from the first one
+        expect(
+            box(hello({ text: "ab\nabcd", textBaseline: "bottom" })),
+        ).toEqual([100, 30, 140, 70]);
+    });
+
+    test("its left, top, right, bottom and bounding box are its box's, and setting them moves it there", function () {
+        const text = hello({ textAlign: "right", textBaseline: "bottom" });
+
+        expect([text.left, text.top, text.right, text.bottom]).toEqual([
+            50, 30, 100, 50,
+        ]);
+        expect(text.getBoundingBox()).toEqual({
+            x: 50,
+            y: 30,
+            width: 50,
+            height: 20,
+        });
+
+        text.left = 0;
+        text.top = 0;
+        expect([text.x, text.y]).toEqual([50, 20]);
+
+        text.right = 200;
+        text.bottom = 100;
+        expect([text.x, text.y]).toEqual([200, 100]);
+        expect(box(text)).toEqual([150, 80, 200, 100]);
+    });
+
+    test("is as tall as its font, from where the baseline is in it (when the browser measures it)", function () {
+        // a font that goes 16 pixels above the alphabetic baseline, and 5 below it
+        const above: Record<string, number> = {
+            top: 0,
+            middle: 10.5,
+            alphabetic: 16,
+            bottom: 21,
+        };
+        let baseline = "alphabetic";
+        const context = {
+            font: "",
+            set textBaseline(value: string) {
+                baseline = value;
+            },
+            measureText: (line: string) => ({
+                width: line.length * 10,
+                fontBoundingBoxAscent: above[baseline],
+                fontBoundingBoxDescent: 21 - above[baseline],
+            }),
+        };
+
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+            context as any,
+        );
+
+        const text = hello({ textBaseline: "alphabetic" });
+
+        expect(text.height).toBe(21);
+        expect(box(text)).toEqual([100, 34, 150, 55]);
+
+        // two lines: the second one 20 pixels (the font size) below the first
+        text.text = "hello\nhi";
+        expect(text.height).toBe(41);
+        expect(box(text)).toEqual([100, 34, 150, 75]);
+
+        text.textBaseline = "middle";
+        expect(box(text)).toEqual([100, 39.5, 150, 80.5]);
+    });
+
+    test("without the browser measuring the font, it's as tall as the font size, from where the baseline usually is in it", function () {
+        expect(box(hello({ textBaseline: "alphabetic" }))).toEqual([
+            100, 34, 150, 54,
+        ]);
+        expect(box(hello({ textBaseline: "hanging" }))).toEqual([
+            100, 48, 150, 68,
+        ]);
+        expect(box(hello({ textBaseline: "ideographic" }))).toEqual([
+            100, 30, 150, 50,
+        ]);
+    });
+
+    test("changing its alignment or baseline moves its box", function () {
+        const text = hello();
+
+        text.textAlign = "center";
+        text.textBaseline = "bottom";
+
+        expect(box(text)).toEqual([75, 30, 125, 50]);
+    });
+
+    test('"start" and "end" follow the page\'s direction: on a right-to-left page, "start" is to the left of the position', function () {
+        const start = hello();
+        const end = hello({ textAlign: "end" });
+
+        document.dir = "rtl";
+
+        expect(box(start)).toEqual([50, 50, 100, 70]);
+        expect(box(end)).toEqual([100, 50, 150, 70]);
+
+        // "left" and "right" don't change
+        expect(box(hello({ textAlign: "left" }))).toEqual([100, 50, 150, 70]);
+    });
+
+    test("its box scales and turns around its position, as it's drawn (in a container too)", function () {
+        const text = hello();
+
+        text.scaleX = 2;
+        text.scaleY = 2;
+        expect(box(text)).toEqual([100, 50, 200, 90]);
+
+        // a quarter turn (clockwise): the text goes down from its position, and its top is to the right of it
+        text.rotation = Math.PI / 2;
+        expect(box(text)).toEqual([60, 50, 100, 150]);
+
+        const container = new Container({ x: 10, y: 10 });
+        const inside = new Text({ x: 20, y: 0, text: "hi" });
+
+        container.scaleX = 2;
+        container.scaleY = 2;
+        container.addChild(inside);
+        Game.addElement(container);
+        expect(box(inside)).toEqual([50, 10, 90, 50]);
+    });
+
+    test("is clicked where it's drawn", function () {
+        const text = hello({ textAlign: "right", textBaseline: "bottom" });
+        const clicked = vi.fn();
+
+        text.addEventListener("click", clicked);
+
+        const click = (x: number, y: number) =>
+            Game.getCanvas().mouseClickEvents(
+                new MouseEvent("click", { clientX: x, clientY: y }),
+            );
+
+        // the center of the old box (around the position), where nothing is drawn
+        click(110, 55);
+        expect(clicked).not.toHaveBeenCalled();
+
+        click(60, 35);
+        expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    test("a container covers its texts' boxes", function () {
+        const container = new Container();
+
+        container.addChild(
+            new Text({ x: 0, y: 0, text: "hello", textAlign: "right" }),
+            new Rectangle({ x: 10, y: 0, width: 20, height: 20, color: "red" }),
+        );
+
+        expect([container.width, container.height]).toEqual([70, 30]);
     });
 });

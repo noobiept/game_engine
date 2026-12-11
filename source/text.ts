@@ -1,6 +1,7 @@
 import { Element, ElementArgs } from "./element";
 import * as Utilities from "@drk4/utilities";
 import type { Renderer } from "./renderer/renderer";
+import { resolveTextAlign } from "./renderer/text_align";
 
 let MEASURE_CANVAS: HTMLCanvasElement | null = null;
 
@@ -21,6 +22,17 @@ function measureContext() {
 
     return ctx;
 }
+
+// where the top of the font is, from each baseline, as a part of the font's size (for the browsers whose
+// `measureText()` doesn't give the font's height)
+const FONT_TOP: Record<CanvasTextBaseline, number> = {
+    top: 0,
+    hanging: 0.1,
+    middle: 0.5,
+    alphabetic: 0.8,
+    ideographic: 1,
+    bottom: 1,
+};
 
 export interface TextArgs extends ElementArgs {
     text?: string;
@@ -43,11 +55,19 @@ export interface TextArgs extends ElementArgs {
  *         });
  *     Game.addElement( text );
  *
+ * It's drawn from its position, like the canvas' 2d context draws a text: to the right of it by default
+ * (`textAlign: "start"`, or `"left"`), around it (`"center"`), or to its left (`"right"`, or `"end"`). `"start"` and
+ * `"end"` follow the page's direction (on a right-to-left page, `"start"` is the right side). Below it by default
+ * (`textBaseline: "top"`), around it (`"middle"`), or above it (`"bottom"`). Each line is below the one before it.
+ *
+ * Its box (for the collisions and the mouse events, and its `left`, `top`, `right` and `bottom`) is where it's drawn:
+ * as wide as its longest line, and as tall as its font (whatever the letters) for each line. It scales and turns around
+ * its position, as it's drawn.
+ *
  * Examples -- `2048`, `clone`, `collision_detection`, `game_loop_callbacks`, `preload`, `snake`
  */
 export class Text extends Element {
     textAlign: CanvasTextAlign;
-    textBaseline: CanvasTextBaseline;
     fill: boolean; // fill or stroke text
     color: string;
 
@@ -58,6 +78,9 @@ export class Text extends Element {
     protected _timeout: number | undefined;
     protected _timeout_handle: Utilities.Timeout | null = null; // destroys the text once the `timeout` passes
     protected _lines: string[] = [""];
+    protected _text_baseline: CanvasTextBaseline = "top";
+    protected _box_top = 0; // where the box is, from the position (before it's scaled or turned)
+    protected _box_bottom = 0;
 
     constructor(args: TextArgs) {
         if (typeof args === "undefined") {
@@ -94,15 +117,15 @@ export class Text extends Element {
 
         super(args);
 
-        // the font first, as setting the text measures it with the font
+        // the font and baseline first, as setting the text measures it with them
         this._font_size = args.fontSize;
         this._font_family = args.fontFamily;
         this._font = args.fontSize + "px " + args.fontFamily;
+        this._text_baseline = args.textBaseline;
+        this.textAlign = args.textAlign;
         this.text = args.text;
 
         this.color = args.color;
-        this.textAlign = args.textAlign;
-        this.textBaseline = args.textBaseline;
         this.fill = args.fill;
         this._timeout = args.timeout;
 
@@ -143,10 +166,29 @@ export class Text extends Element {
             color: this.color,
             fill: this.fill,
             textAlign: this.textAlign,
-            textBaseline: this.textBaseline,
+            textBaseline: this._text_baseline,
             lineHeight: this._font_size,
         });
         renderer.restore();
+    }
+
+    /**
+     * The box is to the right of the position, around it or to its left, from the alignment (and the page's
+     * direction, which can change, so it's checked each time).
+     */
+    protected override _boxOffsetX() {
+        switch (resolveTextAlign(this.textAlign)) {
+            case "left":
+                return this._half_width;
+            case "right":
+                return -this._half_width;
+            default:
+                return 0;
+        }
+    }
+
+    protected override _boxOffsetY() {
+        return (this._box_top + this._box_bottom) / 2;
     }
 
     /**
@@ -159,30 +201,37 @@ export class Text extends Element {
     }
 
     /**
-     * Update the width and height, from the lines and the font.
+     * Update the width and height, from the lines, the font and the baseline: as wide as the longest line, and from
+     * the top of the font on the first line to its bottom on the last one.
      */
     protected _measure() {
         const ctx = measureContext();
+        const size = this._font_size;
+        const lines = this._lines;
+        let widest = 0;
+        let metrics: TextMetrics | null = null;
 
         ctx.font = this._font;
+        ctx.textBaseline = this._text_baseline;
 
-        let line = this._lines[0];
-        let highestWidth = ctx.measureText(line).width;
-        let width;
-        const length = this._lines.length;
-
-        for (let a = 1; a < length; a++) {
-            line = this._lines[a];
-
-            width = ctx.measureText(line).width;
-
-            if (width > highestWidth) {
-                highestWidth = width;
-            }
+        for (const line of lines) {
+            metrics = ctx.measureText(line);
+            widest = Math.max(widest, metrics.width);
         }
 
-        this._width = highestWidth;
-        this._height = this.fontSize * length; // 'fontSize' not quite the same thing as height, but there's no way to determine the height right now so..
+        // the font's height (the same for any letters), from the baseline
+        let ascent = metrics?.fontBoundingBoxAscent;
+        let descent = metrics?.fontBoundingBoxDescent;
+
+        if (typeof ascent !== "number" || typeof descent !== "number") {
+            ascent = FONT_TOP[this._text_baseline] * size;
+            descent = size - ascent;
+        }
+
+        this._box_top = -ascent;
+        this._box_bottom = (lines.length - 1) * size + descent;
+        this._width = widest;
+        this._height = this._box_bottom - this._box_top;
         this._half_width = this._width / 2;
         this._half_height = this._height / 2;
     }
@@ -192,6 +241,21 @@ export class Text extends Element {
      */
     get text() {
         return this._text;
+    }
+
+    /**
+     * @param baseline Where the text is drawn from its position, vertically (it's measured again).
+     */
+    set textBaseline(baseline: CanvasTextBaseline) {
+        this._text_baseline = baseline;
+        this._measure();
+    }
+
+    /**
+     * @return Where the text is drawn from its position, vertically.
+     */
+    get textBaseline() {
+        return this._text_baseline;
     }
 
     /**

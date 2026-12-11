@@ -1,4 +1,5 @@
 import { drawTextLines } from "../canvas_2d_renderer";
+import { resolveTextAlign } from "../text_align";
 import type { Drawing2D } from "../drawing_2d";
 import type { Renderer, RendererImage, TextStyle } from "../renderer";
 import { Atlas, type AtlasRegion } from "./atlas";
@@ -695,7 +696,7 @@ export class WebGPURenderer implements Renderer {
             style.font,
             style.color,
             style.fill,
-            style.textAlign,
+            resolveTextAlign(style.textAlign), // "start" changes with the page's direction
             style.textBaseline,
             style.lineHeight,
             ...lines,
@@ -840,7 +841,7 @@ export class WebGPURenderer implements Renderer {
         let bottom = -Infinity;
 
         ctx.font = style.font;
-        ctx.textAlign = style.textAlign;
+        ctx.textAlign = resolveTextAlign(style.textAlign);
         ctx.textBaseline = style.textBaseline;
 
         for (let a = 0; a < lines.length; a++) {

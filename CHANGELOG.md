@@ -104,6 +104,18 @@ awaited: see the [migration guide](MIGRATION.md).
   `fontSize` or `fontFamily` changes. It was measured with the canvas' default
   font (`10px sans-serif`), so its width, and the area of its mouse events and
   collisions, were smaller than the text that's drawn.
+- **Breaking**: a `Text`'s box (the area of its mouse events and collisions,
+  and its `left`, `top`, `right`, `bottom` and `getBoundingBox()`) is where
+  it's drawn. It was centered on its position, but a text is drawn from its
+  position after its `textAlign` and `textBaseline` (to the right of it and
+  below it by default), so the box covered a quarter of the text, and an empty
+  area above it and to its left. The box goes across the text from its
+  alignment, and down from its baseline, as tall as its font (whatever the
+  letters) for each line, instead of its `fontSize`. It scales and turns
+  around the position, as the text is drawn. Changing its `textBaseline`
+  measures it again. A container's size covers its children's boxes.
+- `"start"` and `"end"` follow the page's direction (`document.dir`) in both
+  renderers: WebGPU drew `"start"` on the left on a right-to-left page.
 - A `Text` can be created before `Game.init()` (it measured itself with the
   game's canvas).
 

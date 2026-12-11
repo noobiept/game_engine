@@ -392,8 +392,8 @@ export class Container extends Element {
     }
 
     /**
-     * Calculate the width/height of the container, from the area its children cover (each child's `x`/`y` is its center).
-     * Doesn't consider the scale or rotation of the children. It's called when the size is read after children were
+     * Calculate the width/height of the container, from the area its children cover (their boxes: `left`, `top`,
+     * `right` and `bottom`). Doesn't consider the scale or rotation of the children. It's called when the size is read after children were
      * added/removed (once, not for each child, so a container with many children doesn't go through all of them each
      * time one is added). Call it to measure again after the children moved.
      */
@@ -414,10 +414,10 @@ export class Container extends Element {
         let bottom = -Infinity;
 
         for (const child of children) {
-            left = Math.min(left, child.x - child.halfWidth);
-            right = Math.max(right, child.x + child.halfWidth);
-            top = Math.min(top, child.y - child.halfHeight);
-            bottom = Math.max(bottom, child.y + child.halfHeight);
+            left = Math.min(left, child.left);
+            right = Math.max(right, child.right);
+            top = Math.min(top, child.top);
+            bottom = Math.max(bottom, child.bottom);
         }
 
         this._width = right - left;

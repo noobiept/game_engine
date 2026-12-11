@@ -161,6 +161,34 @@ describe("Canvas2DRenderer", function () {
         ]);
     });
 
+    test('"start" and "end" follow the page\'s direction: on a right-to-left page, "start" is the right side', function () {
+        const style: TextStyle = {
+            font: "20px serif",
+            color: "white",
+            fill: true,
+            textAlign: "start",
+            textBaseline: "top",
+            lineHeight: 20,
+        };
+        const aligned = () =>
+            log
+                .filter(([call]) => call === "textAlign =")
+                .map(([, value]) => value);
+
+        try {
+            renderer.drawText(0, 0, ["hi"], style);
+            renderer.drawText(0, 0, ["hi"], { ...style, textAlign: "end" });
+            document.dir = "rtl";
+            renderer.drawText(0, 0, ["hi"], style);
+            renderer.drawText(0, 0, ["hi"], { ...style, textAlign: "end" });
+            renderer.drawText(0, 0, ["hi"], { ...style, textAlign: "left" });
+        } finally {
+            document.dir = "";
+        }
+
+        expect(aligned()).toEqual(["left", "right", "right", "left", "left"]);
+    });
+
     test("draw2D() gives the context, cut to the box, and restores it after (even when the function throws)", function () {
         const draw = vi.fn((ctx: CanvasRenderingContext2D) => {
             ctx.fillStyle = "red";

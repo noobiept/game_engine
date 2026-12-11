@@ -1,6 +1,7 @@
 import type { Drawing2D } from "./drawing_2d";
 import type { Renderer, RendererImage, TextStyle } from "./renderer";
 import { parseColor } from "./webgpu/color";
+import { resolveTextAlign } from "./text_align";
 
 // the color stops of a light's gradient, closer together towards its edge (where it changes the most when it stays
 // bright until close to it)
@@ -33,7 +34,7 @@ export function drawTextLines(
     style: TextStyle,
 ) {
     ctx.font = style.font;
-    ctx.textAlign = style.textAlign;
+    ctx.textAlign = resolveTextAlign(style.textAlign);
     ctx.textBaseline = style.textBaseline;
 
     if (style.fill) {

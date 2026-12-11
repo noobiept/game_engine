@@ -13,7 +13,7 @@ import {
 
 /**
  * A 2d context that records the calls to its methods (in its `calls`). It gives the colors back as they're set, and
- * measures 10 pixels per character (8 above the baseline, 2 below).
+ * measures 10 pixels per character (8 above the baseline, 2 below), from its `textAlign`.
  */
 function fake2DContext(canvas: HTMLCanvasElement) {
     const values: Record<string | symbol, unknown> = {
@@ -29,13 +29,24 @@ function fake2DContext(canvas: HTMLCanvasElement) {
             }
 
             if (property === "measureText") {
-                return (text: string) => ({
-                    width: text.length * 10,
-                    actualBoundingBoxLeft: 0,
-                    actualBoundingBoxRight: text.length * 10,
-                    actualBoundingBoxAscent: 8,
-                    actualBoundingBoxDescent: 2,
-                });
+                return (text: string) => {
+                    const width = text.length * 10;
+                    const align = target.textAlign;
+                    const left =
+                        align === "right"
+                            ? width
+                            : align === "center"
+                              ? width / 2
+                              : 0;
+
+                    return {
+                        width,
+                        actualBoundingBoxLeft: left,
+                        actualBoundingBoxRight: width - left,
+                        actualBoundingBoxAscent: 8,
+                        actualBoundingBoxDescent: 2,
+                    };
+                };
             }
 
             return (...args: unknown[]) =>
@@ -73,7 +84,11 @@ const STYLE: TextStyle = {
     lineHeight: 20,
 };
 
-type FakeContext = { canvas: HTMLCanvasElement; calls: unknown[][] };
+type FakeContext = {
+    canvas: HTMLCanvasElement;
+    calls: unknown[][];
+    textAlign?: CanvasTextAlign;
+};
 
 let contexts: FakeContext[]; // every 2d context made in a test
 let fake: ReturnType<typeof createFakeDevice>;
@@ -657,6 +672,30 @@ describe("WebGPURenderer", function () {
             ["fillText", "", 0, 20],
             ["fillText", "hello", 0, 40],
         ]);
+    });
+
+    test('"start" and "end" follow the page\'s direction (on a right-to-left page, "start" is to the left of the position), and a text is drawn again when it changes', function () {
+        const frame = (textAlign: CanvasTextAlign) => {
+            renderer.beginFrame();
+            renderer.drawText(100, 10, ["hello"], { ...STYLE, textAlign });
+            renderer.endFrame();
+        };
+
+        try {
+            frame("start");
+            expect(bounds(drawnQuads()[0])).toEqual([98, 0, 152, 14]);
+
+            document.dir = "rtl";
+            frame("start");
+            expect(bounds(drawnQuads()[0])).toEqual([48, 0, 102, 14]);
+            expect(calls("fillText")).toHaveLength(2);
+            expect(page().textAlign).toBe("right");
+
+            frame("end");
+            expect(bounds(drawnQuads()[0])).toEqual([98, 0, 152, 14]);
+        } finally {
+            document.dir = "";
+        }
     });
 
     test("a text is kept while it's drawn (the same text, twice, is drawn once), and drawn again when it changes", function () {

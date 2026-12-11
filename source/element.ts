@@ -651,7 +651,7 @@ export abstract class Element extends EventDispatcher {
         scaleY: number,
         rotation: number,
     ) {
-        const center = Vector.rotate(
+        const position = Vector.rotate(
             { x: x, y: y },
             { x: x + this._x * scaleX, y: y + this._y * scaleY },
             rotation,
@@ -660,14 +660,23 @@ export abstract class Element extends EventDispatcher {
         scaleX *= this.scaleX;
         scaleY *= this.scaleY;
 
+        const angle = this._rotation + rotation;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+
+        // the box is around its center, which is off the position for an element that's drawn off it (a text), and
+        // turns around the position with it
+        const offsetX = this._boxOffsetX() * scaleX;
+        const offsetY = this._boxOffsetY() * scaleY;
+        const center = {
+            x: position.x + offsetX * cos - offsetY * sin,
+            y: position.y + offsetX * sin + offsetY * cos,
+        };
+
         const left = center.x - this._half_width * scaleX;
         const right = center.x + this._half_width * scaleX;
         const top = center.y - this._half_height * scaleY;
         const bottom = center.y + this._half_height * scaleY;
-
-        const angle = this._rotation + rotation;
-        const cos = Math.cos(angle);
-        const sin = Math.sin(angle);
 
         // in clockwise order
         this.vertices = [
@@ -676,6 +685,22 @@ export abstract class Element extends EventDispatcher {
             rotateAround(center, right, bottom, cos, sin), // bottom right
             rotateAround(center, left, bottom, cos, sin), // bottom left
         ];
+    }
+
+    /**
+     * How far the center of the element's box (its shape, and its `left`/`top`/`right`/`bottom`) is from its position,
+     * horizontally, before it's scaled and turned: `0` for the elements drawn around their position. A `Text` is drawn
+     * from its position, according to its alignment.
+     */
+    protected _boxOffsetX() {
+        return 0;
+    }
+
+    /**
+     * How far the center of the element's box is from its position, vertically. See `_boxOffsetX()`.
+     */
+    protected _boxOffsetY() {
+        return 0;
     }
 
     /**
@@ -766,49 +791,50 @@ export abstract class Element extends EventDispatcher {
     }
 
     /**
-     * The position model is center-origin (`x`/`y` is the center). `left` is the `x` of the left edge
-     * (`x - halfWidth`), and setting it moves the element so its left edge is there. With `top`, `right` and
-     * `bottom`, it's convenient for top-left based games. They don't consider the rotation or scale.
+     * The position model is center-origin (`x`/`y` is the center), except for a `Text`, which is drawn from its
+     * position according to its alignment. `left` is the `x` of the left edge of its box (`x - halfWidth`), and setting
+     * it moves the element so its left edge is there. With `top`, `right` and `bottom`, it's convenient for top-left
+     * based games. They don't consider the rotation or scale.
      */
     get left() {
-        return this._x - this.halfWidth;
+        return this._x + this._boxOffsetX() - this.halfWidth;
     }
 
     set left(left: number) {
-        this.x = left + this.halfWidth;
+        this.x = left + this.halfWidth - this._boxOffsetX();
     }
 
     /**
      * The `y` of the top edge (`y - halfHeight`). See `left`.
      */
     get top() {
-        return this._y - this.halfHeight;
+        return this._y + this._boxOffsetY() - this.halfHeight;
     }
 
     set top(top: number) {
-        this.y = top + this.halfHeight;
+        this.y = top + this.halfHeight - this._boxOffsetY();
     }
 
     /**
      * The `x` of the right edge (`x + halfWidth`). See `left`.
      */
     get right() {
-        return this._x + this.halfWidth;
+        return this._x + this._boxOffsetX() + this.halfWidth;
     }
 
     set right(right: number) {
-        this.x = right - this.halfWidth;
+        this.x = right - this.halfWidth - this._boxOffsetX();
     }
 
     /**
      * The `y` of the bottom edge (`y + halfHeight`). See `left`.
      */
     get bottom() {
-        return this._y + this.halfHeight;
+        return this._y + this._boxOffsetY() + this.halfHeight;
     }
 
     set bottom(bottom: number) {
-        this.y = bottom - this.halfHeight;
+        this.y = bottom - this.halfHeight - this._boxOffsetY();
     }
 
     /**
@@ -818,8 +844,8 @@ export abstract class Element extends EventDispatcher {
      */
     getBoundingBox() {
         return {
-            x: this._x - this.halfWidth,
-            y: this._y - this.halfHeight,
+            x: this.left,
+            y: this.top,
             width: this.width,
             height: this.height,
         };

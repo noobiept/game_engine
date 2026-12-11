@@ -69,6 +69,11 @@ override drawElement(renderer: Game.Renderer) {
 
 A `Text` is now measured with its own font. In v4, it was measured with the canvas' default font (`10px sans-serif`), so its `width` was smaller than the text that's drawn: less than half, with the default `20px monospace`. The area of its mouse events and collisions grows with it. Check the code that places things after a text's `width`, and the texts that are clicked.
 
+Its box is where it's drawn as well. In v4, it was centered on the text's position, but the text is drawn from its position after its `textAlign` and `textBaseline`: with the defaults (`"start"` and `"top"`), to the right of it and below it, so the box covered the text's top-left quarter, and an empty area above it and to its left. Now the box covers the text, and is as tall as its font for each line (instead of its `fontSize`). The texts with `textAlign: "center"` and `textBaseline: "middle"` (like a button's label) are where they were, and the others move:
+
+- Its `left`, `top`, `right`, `bottom` and `getBoundingBox()` are its box's. Code that placed a text with them (`text.left = 10`) placed its position as if the text were around it. Check where those texts are now.
+- The texts clicked, or that collide, are where they're drawn. A game that made up for the old box (by clicking a larger area, or offsetting the text) can drop that.
+
 ## 5. The collisions happen where the elements are drawn
 
 The collision detection compares the elements where the logic moved them, instead of where they were at the start of the update. So a collision comes one update sooner than in v4: an element that moves into another one collides in the update it moved, and so does an element added on top of another one. A game whose timing counted on that update (a bullet fired from inside its target, an element placed and then moved away in the same update) may see collisions it didn't before.

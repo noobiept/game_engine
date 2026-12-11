@@ -118,7 +118,7 @@ const player = new Game.Rectangle({
 });
 
 const label = new Game.Text({
-    x: 16,
+    x: 16, // A text goes right and down from x/y (see its textAlign and textBaseline).
     y: 16,
     text: "Move with the arrows or WASD",
     fontSize: 18,

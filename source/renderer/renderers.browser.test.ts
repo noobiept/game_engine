@@ -576,6 +576,168 @@ describe("the 2d context and WebGPU draw the same", function () {
     });
 });
 
+describe("a Text's box (its collisions and mouse events)", function () {
+    /**
+     * The box of the pixels a scene drew (that aren't white): `[left, top, right, bottom]`.
+     */
+    function drawnBox(image: ImageData) {
+        let [left, top, right, bottom] = [Infinity, Infinity, -1, -1];
+
+        for (let y = 0; y < image.height; y++) {
+            for (let x = 0; x < image.width; x++) {
+                const index = (y * image.width + x) * 4;
+
+                if (image.data[index] < 200) {
+                    left = Math.min(left, x);
+                    right = Math.max(right, x + 1);
+                    top = Math.min(top, y);
+                    bottom = Math.max(bottom, y + 1);
+                }
+            }
+        }
+
+        return [left, top, right, bottom];
+    }
+
+    /**
+     * Draw a text with a renderer.
+     *
+     * @return The pixels, the text's box (`toAxisAligned()`), and where each was, to show when they differ.
+     */
+    async function drawText(renderer: RendererType, make: () => Game.Text) {
+        const made: { text?: Game.Text } = {};
+        const image = await render(renderer, function () {
+            made.text = make();
+            Game.addElement(made.text);
+        });
+        const box = made.text?.toAxisAligned();
+
+        if (!box) {
+            throw new Error("The text has no box.");
+        }
+
+        const drawn = drawnBox(image);
+        const where = `${renderer}: drawn in [${drawn.join(", ")}], box [${box.minX}, ${box.minY}, ${box.maxX}, ${box.maxY}]`;
+
+        return { box, drawn, where };
+    }
+
+    const cases: [string, Partial<Game.TextArgs>][] = [
+        ["the defaults (start, top)", {}],
+        ["center, middle", { textAlign: "center", textBaseline: "middle" }],
+        ["right, bottom", { textAlign: "right", textBaseline: "bottom" }],
+        ["left, alphabetic", { textAlign: "left", textBaseline: "alphabetic" }],
+        ["end, hanging", { textAlign: "end", textBaseline: "hanging" }],
+        [
+            "center, ideographic",
+            { textAlign: "center", textBaseline: "ideographic" },
+        ],
+        [
+            "lines, right, middle",
+            {
+                text: "Hey,\ngood day",
+                textAlign: "right",
+                textBaseline: "middle",
+            },
+        ],
+    ];
+
+    for (const [name, args] of cases) {
+        test(`covers what's drawn: ${name}`, async function () {
+            for (const renderer of ["2d", "webgpu"] as const) {
+                const { box, drawn, where } = await drawText(
+                    renderer,
+                    () =>
+                        new Game.Text({
+                            x: 100,
+                            y: 75,
+                            text: "Good day!",
+                            fontFamily: "serif",
+                            fontSize: 24,
+                            ...args,
+                        }),
+                );
+                const [left, top, right, bottom] = drawn;
+
+                // inside the box (but for the smoothed edges of the letters), and across most of it
+                expect(left, where).toBeGreaterThanOrEqual(box.minX - 1);
+                expect(right, where).toBeLessThanOrEqual(box.maxX + 1);
+                expect(top, where).toBeGreaterThanOrEqual(box.minY - 1);
+                expect(bottom, where).toBeLessThanOrEqual(box.maxY + 1);
+                expect(right - left, where).toBeGreaterThan(
+                    (box.maxX - box.minX) * 0.9,
+                );
+                expect(bottom - top, where).toBeGreaterThan(
+                    (box.maxY - box.minY) * 0.6,
+                );
+            }
+        });
+    }
+
+    test("covers what's drawn: scaled and turned around its position", async function () {
+        for (const renderer of ["2d", "webgpu"] as const) {
+            const { box, drawn, where } = await drawText(renderer, function () {
+                const text = new Game.Text({
+                    x: 60,
+                    y: 30,
+                    text: "Turned",
+                    fontFamily: "serif",
+                    fontSize: 24,
+                });
+
+                text.scaleX = 1.5;
+                text.scaleY = 1.5;
+                text.rotation = Math.PI / 2;
+                return text;
+            });
+            const [left, top, right, bottom] = drawn;
+
+            // turned a quarter (clockwise), it goes down from its position, and its top is to the right of it (the font
+            // starts a bit above the "top" baseline)
+            expect(box.minY, where).toBeCloseTo(30);
+            expect(box.maxX, where).toBeGreaterThan(60);
+            expect(box.maxX, where).toBeLessThan(70);
+            expect(left, where).toBeGreaterThanOrEqual(box.minX - 1);
+            expect(right, where).toBeLessThanOrEqual(box.maxX + 1);
+            expect(top, where).toBeGreaterThanOrEqual(box.minY - 1);
+            expect(bottom, where).toBeLessThanOrEqual(box.maxY + 1);
+            expect(bottom - top, where).toBeGreaterThan(
+                (box.maxY - box.minY) * 0.9,
+            );
+        }
+    });
+
+    test('covers what\'s drawn on a right-to-left page, where "start" is to the left of its position', async function () {
+        document.dir = "rtl";
+
+        try {
+            for (const renderer of ["2d", "webgpu"] as const) {
+                const { box, drawn, where } = await drawText(
+                    renderer,
+                    () =>
+                        new Game.Text({
+                            x: 150,
+                            y: 75,
+                            text: "Hey!",
+                            fontFamily: "serif",
+                            fontSize: 24,
+                        }),
+                );
+                const [left, , right] = drawn;
+
+                expect(box.maxX, where).toBeCloseTo(150);
+                expect(left, where).toBeGreaterThanOrEqual(box.minX - 1);
+                expect(right, where).toBeLessThanOrEqual(box.maxX + 1);
+                expect(right - left, where).toBeGreaterThan(
+                    (box.maxX - box.minX) * 0.9,
+                );
+            }
+        } finally {
+            document.dir = "";
+        }
+    });
+});
+
 describe("the lights", function () {
     test("the ambient light, and lights in colors, falloffs, intensities, scales and opacities", async function () {
         await expectSameWithBoth(async function () {
