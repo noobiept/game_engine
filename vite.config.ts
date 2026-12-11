@@ -1,3 +1,4 @@
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -8,6 +9,42 @@ export default defineConfig({
         },
     },
     test: {
+        projects: [
+            // in Node, with jsdom where a test needs the page (`// @vitest-environment jsdom`)
+            {
+                extends: true,
+                test: {
+                    name: "unit",
+                    include: ["source/**/*.test.ts"],
+                    exclude: ["source/**/*.browser.test.ts"],
+                },
+            },
+            // in Chromium, to check what the renderers draw (`pnpm run test:browser`)
+            {
+                extends: true,
+                test: {
+                    name: "browser",
+                    include: ["source/**/*.browser.test.ts"],
+                    browser: {
+                        enabled: true,
+                        headless: true,
+                        // WebGPU on SwiftShader (on the processor), the same on every computer: without these, the
+                        // headless Chromium has WebGPU but its canvas stays blank
+                        provider: playwright({
+                            launchOptions: {
+                                args: [
+                                    "--enable-unsafe-webgpu",
+                                    "--enable-features=Vulkan",
+                                    "--use-vulkan=swiftshader",
+                                    "--use-angle=swiftshader",
+                                ],
+                            },
+                        }),
+                        instances: [{ browser: "chromium" }],
+                    },
+                },
+            },
+        ],
         coverage: {
             provider: "v8",
             include: ["source/**/*.ts"],

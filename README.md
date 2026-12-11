@@ -603,7 +603,7 @@ There are also many runnable examples in the [examples/](examples/) directory. I
 
 ## Release
 
-1. Run the checks (`pnpm run format:check`, `pnpm run typecheck:all`, `pnpm run lint`, `pnpm test` and `pnpm run build`), and try the examples (`pnpm run dev`) in the different browsers.
+1. Run the checks (`pnpm run format:check`, `pnpm run typecheck:all`, `pnpm run lint`, `pnpm test`, `pnpm run test:browser` and `pnpm run build`), and try the examples (`pnpm run dev`) in the different browsers. The browser tests draw the same scenes with the 2d context and with WebGPU in Chromium, and compare them (install it once with `pnpm exec playwright install --only-shell chromium`).
 2. Update the version in `package.json`, the `CHANGELOG.md` and the API reference (`pnpm run docs`), and commit.
 3. Tag the commit and push it (`git tag vX.Y.Z` and `git push origin master vX.Y.Z`).
 4. The `release` workflow stages the package on npm (with provenance), then approve it on [npmjs.com](https://www.npmjs.com/package/@drk4/game-engine) to publish it.

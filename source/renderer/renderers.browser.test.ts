@@ -1,0 +1,639 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import * as Game from "../index";
+import { resetGame } from "../testing";
+import type { RendererType } from "./renderer";
+import { WebGPUBackend } from "./webgpu/webgpu_backend";
+
+// These tests run in Chromium (`pnpm run test:browser`): they draw the same scenes with the 2d context and with
+// WebGPU, and compare the pixels, so that the renderers don't drift apart.
+
+const WIDTH = 200;
+const HEIGHT = 150;
+
+/**
+ * Get a canvas' 2d context (and fail the test without it).
+ */
+function context2D(canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext("2d");
+
+    if (ctx === null) {
+        throw new Error("No 2d context.");
+    }
+
+    return ctx;
+}
+
+/**
+ * Make an image, drawn with the 2d context.
+ */
+async function makeImage(
+    width: number,
+    height: number,
+    paint: (ctx: CanvasRenderingContext2D) => void,
+) {
+    const canvas = document.createElement("canvas");
+
+    canvas.width = width;
+    canvas.height = height;
+    paint(context2D(canvas));
+
+    const image = new Image();
+
+    image.src = canvas.toDataURL();
+    await image.decode();
+
+    return image;
+}
+
+/**
+ * An image of 40x20 in 4 colors (a quarter each), with a transparent hole in the middle.
+ */
+function quarters() {
+    return makeImage(40, 20, (ctx) => {
+        const colors = ["crimson", "royalblue", "gold", "seagreen"];
+
+        colors.forEach((color, index) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(index * 10, 0, 10, 20);
+        });
+        ctx.clearRect(16, 6, 8, 8);
+    });
+}
+
+/**
+ * Get a canvas' pixels, on a white background (so that the transparent ones are compared by what's seen).
+ */
+function pixels(canvas: HTMLCanvasElement) {
+    const copy = document.createElement("canvas");
+    const ctx = context2D(copy);
+
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, copy.width, copy.height);
+    ctx.drawImage(canvas, 0, 0);
+
+    return ctx.getImageData(0, 0, copy.width, copy.height);
+}
+
+/**
+ * An element drawn with `draw2D()`, in a square box around its position.
+ */
+class Drawn extends Game.Circle {
+    protected _size: number;
+    protected _draw: ((ctx: CanvasRenderingContext2D) => void) | Game.Drawing2D;
+
+    constructor(
+        x: number,
+        y: number,
+        size: number,
+        draw: ((ctx: CanvasRenderingContext2D) => void) | Game.Drawing2D,
+    ) {
+        super({ x, y, radius: size / 2, color: "black" });
+        this._size = size;
+        this._draw = draw;
+    }
+
+    override drawElement(renderer: Game.Renderer) {
+        const half = this._size / 2;
+
+        renderer.save();
+        this._applyTransform(renderer);
+        renderer.draw2D(-half, -half, this._size, this._size, this._draw);
+        renderer.restore();
+    }
+}
+
+/**
+ * A scene: it adds its elements, and can return a function that changes them after the first frame (to draw a second
+ * one).
+ */
+type Scene = () => void | (() => void) | Promise<void | (() => void)>;
+
+/**
+ * Draw a scene with a renderer.
+ *
+ * @return Its pixels.
+ */
+async function render(renderer: RendererType, scene: Scene) {
+    resetGame();
+    await Game.init({
+        container: document.body,
+        width: WIDTH,
+        height: HEIGHT,
+        renderer,
+    });
+    Game.stopGameLoop();
+
+    const canvas = Game.getCanvas();
+
+    expect(canvas.getRenderer().type).toBe(renderer);
+
+    const change = await scene();
+
+    canvas.draw();
+
+    if (change !== undefined) {
+        change();
+        canvas.draw();
+    }
+
+    return pixels(canvas.getHtmlCanvasElement());
+}
+
+/**
+ * The distance from a color to the colors between two others (a blend of them), in RGB.
+ */
+function distanceToBlend(
+    color: number[],
+    from: number[],
+    to: number[],
+): number {
+    let dot = 0;
+    let length = 0;
+
+    for (let channel = 0; channel < 3; channel++) {
+        const segment = to[channel] - from[channel];
+
+        dot += (color[channel] - from[channel]) * segment;
+        length += segment * segment;
+    }
+
+    const t = length === 0 ? 0 : Math.min(1, Math.max(0, dot / length));
+    let distance = 0;
+
+    for (let channel = 0; channel < 3; channel++) {
+        const blend = from[channel] + (to[channel] - from[channel]) * t;
+
+        distance += (color[channel] - blend) ** 2;
+    }
+
+    return Math.sqrt(distance);
+}
+
+/**
+ * How two images are compared.
+ */
+interface CompareOptions {
+    /** How far apart (in RGB) two colors can be, and still be the same. */
+    tolerance?: number;
+
+    /**
+     * How many pixels around a pixel the other image can have its color (1 for shapes whose edges are smoothed: the
+     * renderers do it a bit differently, and they can be a fraction of a pixel apart; 0 for the scenes that have to
+     * match exactly).
+     */
+    around?: number;
+
+    /** The most pixels that can differ, as a part of the ones drawn on. */
+    maxDifferent?: number;
+}
+
+/**
+ * The pixels of an image that the other doesn't have: those that aren't close (in RGB) to a pixel of the other at
+ * the same place (or `around` it), or to a blend of two of those. A pixel on the edge of a shape is a blend of the
+ * colors on each side (a different one in each renderer), but a wrong color or opacity is different everywhere.
+ *
+ * @return How many pixels differ (in either image), where (the box around them), and how many are drawn on (not white
+ *         in either).
+ */
+function compare(
+    a: ImageData,
+    b: ImageData,
+    tolerance: number,
+    around: number,
+) {
+    const { width, height } = a;
+    const box = { left: width, top: height, right: -1, bottom: -1 };
+    let different = 0;
+    let drawn = 0;
+
+    const color = (image: ImageData, x: number, y: number) => {
+        const index = (y * width + x) * 4;
+
+        return [
+            image.data[index],
+            image.data[index + 1],
+            image.data[index + 2],
+        ];
+    };
+    const near = (from: ImageData, to: ImageData, x: number, y: number) => {
+        const pixel = color(from, x, y);
+        const colors: number[][] = [];
+
+        for (let dy = -around; dy <= around; dy++) {
+            for (let dx = -around; dx <= around; dx++) {
+                const nx = x + dx;
+                const ny = y + dy;
+
+                if (nx >= 0 && ny >= 0 && nx < width && ny < height) {
+                    colors.push(color(to, nx, ny));
+                }
+            }
+        }
+
+        for (let first = 0; first < colors.length; first++) {
+            for (let second = first; second < colors.length; second++) {
+                if (
+                    distanceToBlend(pixel, colors[first], colors[second]) <=
+                    tolerance
+                ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    };
+
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const index = (y * width + x) * 4;
+            const white = (data: Uint8ClampedArray) =>
+                data[index] === 255 &&
+                data[index + 1] === 255 &&
+                data[index + 2] === 255;
+
+            if (white(a.data) && white(b.data)) {
+                continue;
+            }
+
+            drawn++;
+
+            if (!near(a, b, x, y) || !near(b, a, x, y)) {
+                different++;
+                box.left = Math.min(box.left, x);
+                box.top = Math.min(box.top, y);
+                box.right = Math.max(box.right, x);
+                box.bottom = Math.max(box.bottom, y);
+            }
+        }
+    }
+
+    const where =
+        different === 0
+            ? "nowhere"
+            : `from (${box.left}, ${box.top}) to (${box.right}, ${box.bottom})`;
+
+    return { different, drawn, where };
+}
+
+/**
+ * Check that two images look the same.
+ */
+function expectSame(
+    a: ImageData,
+    b: ImageData,
+    { tolerance = 24, around = 1, maxDifferent = 0.01 }: CompareOptions = {},
+) {
+    const { different, drawn, where } = compare(a, b, tolerance, around);
+
+    expect(drawn, "nothing was drawn").toBeGreaterThan(100);
+    expect(
+        different / drawn,
+        `${different} of the ${drawn} pixels drawn differ (${where})`,
+    ).toBeLessThanOrEqual(maxDifferent);
+}
+
+/**
+ * Draw a scene with both renderers, and check that they look the same.
+ */
+async function expectSameWithBoth(scene: Scene, options?: CompareOptions) {
+    const a = await render("2d", scene);
+    const b = await render("webgpu", scene);
+
+    expectSame(a, b, options);
+}
+
+// what's drawn on the canvas' pixels (the texts, the draw2D() functions, and the Drawing2D that aren't turned) and the
+// images that are only moved and scaled are the same in both renderers: they can't be a pixel apart
+const EXACT: CompareOptions = { around: 0 };
+
+afterEach(function () {
+    resetGame();
+});
+
+describe("the 2d context and WebGPU draw the same", function () {
+    test("rectangles: filled, outlined, turned and see-through", async function () {
+        await expectSameWithBoth(function () {
+            const turned = new Game.Rectangle({
+                x: 60,
+                y: 100,
+                width: 60,
+                height: 40,
+                color: "rgba(0, 128, 0, 0.5)",
+            });
+            const faded = new Game.Rectangle({
+                x: 150,
+                y: 100,
+                width: 50,
+                height: 50,
+                color: "#ff00ff",
+            });
+
+            turned.rotation = 0.4;
+            faded.opacity = 0.3;
+            Game.addElement([
+                new Game.Rectangle({
+                    x: 40,
+                    y: 30,
+                    width: 50,
+                    height: 30,
+                    color: "tomato",
+                }),
+                new Game.Rectangle({
+                    x: 110,
+                    y: 30,
+                    width: 50,
+                    height: 30,
+                    color: "navy",
+                    fill: false,
+                }),
+                turned,
+                faded,
+            ]);
+        });
+    });
+
+    test("circles: big and small, stretched and see-through, in any CSS color", async function () {
+        await expectSameWithBoth(function () {
+            const stretched = new Game.Circle({
+                x: 150,
+                y: 50,
+                radius: 25,
+                color: "oklch(0.7 0.2 150)",
+            });
+
+            stretched.scaleX = 1.5;
+            stretched.opacity = 0.6;
+            Game.addElement([
+                new Game.Circle({ x: 40, y: 40, radius: 30, color: "#3a6ea5" }),
+                new Game.Circle({
+                    x: 100,
+                    y: 40,
+                    radius: 4,
+                    color: "hsl(50, 100%, 50%)",
+                }),
+                stretched,
+                new Game.Circle({
+                    x: 60,
+                    y: 110,
+                    radius: 35,
+                    color: "rgba(200, 0, 0, 0.4)",
+                }),
+            ]);
+        });
+    });
+
+    test("images and sprites: flipped, turned, scaled, and a part of them", async function () {
+        const image = await quarters();
+
+        await expectSameWithBoth(function () {
+            const flipped = new Game.Bitmap({ x: 40, y: 30, image });
+            const turned = new Game.Bitmap({ x: 120, y: 30, image });
+            const sprite = new Game.Sprite({
+                x: 60,
+                y: 100,
+                image,
+                frameWidth: 10,
+                frameHeight: 20,
+            });
+
+            flipped.scaleX = -1;
+            turned.rotation = 0.5;
+            turned.scaleX = 2;
+            turned.scaleY = 2;
+            sprite.setFrame(2);
+            sprite.scaleX = 3;
+            sprite.scaleY = 2;
+            Game.addElement([flipped, turned, sprite]);
+        });
+    });
+
+    test("a scrolling bitmap, wrapped around", async function () {
+        const image = await quarters();
+
+        await expectSameWithBoth(function () {
+            const scrolling = new Game.ScrollingBitmap({
+                x: 100,
+                y: 75,
+                image,
+                direction: Game.ScrollingBitmapArgs.Direction.left,
+                step: 13,
+            });
+
+            scrolling.scaleX = 3;
+            scrolling.scaleY = 3;
+            scrolling.scroll_left();
+            Game.addElement(scrolling);
+        }, EXACT);
+    });
+
+    test("containers in containers: their positions, scales, turns and opacities add up", async function () {
+        await expectSameWithBoth(function () {
+            const outer = new Game.Container({ x: 100, y: 75 });
+            const inner = new Game.Container({ x: 20, y: -10 });
+
+            outer.rotation = -0.3;
+            outer.opacity = 0.7;
+            outer.scaleX = 1.5;
+            inner.rotation = 0.8;
+            inner.scaleY = 2;
+            inner.opacity = 0.8;
+            inner.addChild(
+                new Game.Rectangle({
+                    x: 0,
+                    y: 0,
+                    width: 30,
+                    height: 15,
+                    color: "purple",
+                }),
+                new Game.Circle({ x: 20, y: 0, radius: 8, color: "orange" }),
+            );
+            outer.addChild(
+                new Game.Rectangle({
+                    x: -40,
+                    y: 0,
+                    width: 40,
+                    height: 20,
+                    color: "teal",
+                }),
+                inner,
+            );
+            Game.addElement(outer);
+        });
+    });
+
+    test("texts: filled and outlined, in lines, aligned, and scaled", async function () {
+        await expectSameWithBoth(function () {
+            const scaled = new Game.Text({
+                x: 10,
+                y: 120,
+                text: "Scaled",
+                fontSize: 14,
+                color: "navy",
+            });
+
+            scaled.scaleX = 2.5;
+            scaled.scaleY = 2.5;
+            Game.addElement([
+                new Game.Text({
+                    x: 10,
+                    y: 20,
+                    text: "Hello\nWebGPU",
+                    fontSize: 18,
+                    color: "black",
+                }),
+                new Game.Text({
+                    x: 150,
+                    y: 40,
+                    text: "Outline",
+                    fontSize: 22,
+                    color: "crimson",
+                    fill: false,
+                    textAlign: "center",
+                    textBaseline: "middle",
+                }),
+                scaled,
+            ]);
+        }, EXACT);
+    });
+
+    test("texts: turned", async function () {
+        await expectSameWithBoth(function () {
+            const turned = new Game.Text({
+                x: 100,
+                y: 75,
+                text: "Turned text",
+                fontSize: 20,
+                color: "teal",
+                textAlign: "center",
+            });
+
+            turned.rotation = -0.4;
+            Game.addElement(turned);
+        });
+    });
+
+    test("draw2D(): a function, and a Drawing2D", async function () {
+        const star = (ctx: CanvasRenderingContext2D) => {
+            ctx.beginPath();
+
+            for (let point = 0; point < 10; point++) {
+                const radius = point % 2 ? 8 : 20;
+                const angle = -Math.PI / 2 + (point * Math.PI) / 5;
+
+                ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+            }
+
+            ctx.closePath();
+            ctx.fillStyle = "gold";
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.lineJoin = "round";
+            ctx.stroke();
+        };
+
+        await expectSameWithBoth(function () {
+            const turned = new Drawn(150, 40, 46, star);
+            const scaled = new Drawn(60, 105, 46, new Game.Drawing2D(star));
+
+            turned.rotation = 0.5;
+            turned.scaleX = 1.5;
+            turned.scaleY = 1.5;
+            scaled.scaleX = 1.5;
+            scaled.scaleY = 1.5;
+            Game.addElement([
+                new Drawn(40, 40, 46, new Game.Drawing2D(star)),
+                turned,
+                scaled,
+            ]);
+        }, EXACT);
+    });
+
+    test("a text that changes, and a Drawing2D that's redrawn, are drawn again", async function () {
+        await expectSameWithBoth(function () {
+            let color = "crimson";
+            const text = new Game.Text({
+                x: 10,
+                y: 30,
+                text: "Score: 1",
+                fontSize: 20,
+            });
+            const drawing = new Game.Drawing2D((ctx) => {
+                ctx.fillStyle = color;
+                ctx.fillRect(-20, -20, 40, 40);
+            });
+
+            Game.addElement([text, new Drawn(100, 100, 40, drawing)]);
+
+            return function () {
+                text.text = "Score: 2";
+                color = "seagreen";
+                drawing.redraw();
+            };
+        }, EXACT);
+    });
+});
+
+describe("WebGPU", function () {
+    test('"auto" is WebGPU in a browser that has it', async function () {
+        await Game.init({
+            container: document.body,
+            width: 10,
+            height: 10,
+            renderer: "auto",
+        });
+
+        expect(Game.getCanvas().getRenderer().type).toBe("webgpu");
+    });
+
+    test("draws again once its device is lost (and replaced)", async function () {
+        const scene = function () {
+            Game.addElement([
+                new Game.Rectangle({
+                    x: 50,
+                    y: 50,
+                    width: 60,
+                    height: 40,
+                    color: "tomato",
+                }),
+                new Game.Text({ x: 100, y: 110, text: "Again", fontSize: 20 }),
+            ]);
+        };
+        const expected = await render("2d", scene);
+
+        await render("webgpu", scene);
+
+        const backend = await WebGPUBackend.get();
+        const device = backend?.device;
+        const generation = backend?.generation;
+
+        if (!backend || !device) {
+            throw new Error("No WebGPU device.");
+        }
+
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        try {
+            device.destroy();
+            await vi.waitFor(
+                () => {
+                    expect(backend.generation).toBe((generation ?? 0) + 1);
+                    expect(backend.device).not.toBe(null);
+                },
+                { timeout: 5000 },
+            );
+            expect(warn).toHaveBeenCalledWith(
+                expect.stringContaining("The GPU device was lost"),
+            );
+        } finally {
+            warn.mockRestore();
+        }
+
+        const canvas = Game.getCanvas();
+
+        canvas.draw();
+        expectSame(expected, pixels(canvas.getHtmlCanvasElement()), EXACT);
+    });
+});

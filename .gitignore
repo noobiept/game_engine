@@ -9,3 +9,4 @@ source/**/*.js
 info.txt
 .DS_Store
 .idea/
+.vitest/
