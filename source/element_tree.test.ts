@@ -337,7 +337,7 @@ describe("Destroying elements (destroy)", function () {
                 this._has_logic = true;
             }
 
-            logic() {
+            override logic() {
                 updated.push(this.name);
 
                 if (this.name === "killer") {
@@ -367,7 +367,7 @@ describe("Destroying elements (destroy)", function () {
                 this._has_logic = true;
             }
 
-            logic() {
+            override logic() {
                 updated.push(this.name);
                 this.onLogic?.();
             }

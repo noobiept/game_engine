@@ -62,7 +62,13 @@ function request(url: string) {
 function record(preload: Preload) {
     const events: { type: string; data: any }[] = [];
 
-    for (const type of ["complete", "error", "abort", "fileload", "progress"]) {
+    for (const type of [
+        "complete",
+        "error",
+        "abort",
+        "fileload",
+        "progress",
+    ] as const) {
         preload.addEventListener(type, (data) => events.push({ type, data }));
     }
 

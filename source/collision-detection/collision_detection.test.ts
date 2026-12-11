@@ -1,6 +1,19 @@
 import { describe, expect, test } from "vitest";
 import * as Game from "../index";
 
+/**
+ * Get the vertices of an element (and fail the test without them).
+ */
+function verticesOf(element: Game.Element) {
+    const vertices = element.getVertices();
+
+    if (vertices === null) {
+        throw new Error("The element has no vertices.");
+    }
+
+    return vertices;
+}
+
 describe("CollisionDetection", function () {
     // polygonPolygonList //
     test("polygonPolygonList()", function () {
@@ -98,8 +111,8 @@ describe("CollisionDetection", function () {
             two.updateVertices(0, 0, 1, 1, 0);
 
             const collides = Game.CollisionDetection.polygonPolygonList(
-                one.getVertices(),
-                two.getVertices(),
+                verticesOf(one),
+                verticesOf(two),
             );
 
             expect(collides).toEqual(test.collide);
