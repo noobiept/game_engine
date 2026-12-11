@@ -6,7 +6,7 @@ import type { Renderer } from "./renderer/renderer";
 import { EventDispatcher } from "./event_dispatcher";
 import { EventDispatcherArgs } from "./event_dispatcher";
 import * as CollisionDetection from "./collision-detection/collision_detection";
-import * as Vector from "./vector";
+import * as Transform from "./transform";
 import * as Game from "./game";
 import { Tween } from "./tween";
 
@@ -244,11 +244,12 @@ export abstract class Element extends EventDispatcher {
     protected _applyTransform(renderer: Renderer) {
         const alpha = Game._getRenderAlpha();
 
+        // turned after it's scaled, so it's scaled along its own sides (like its shape, see `updateVertices()`)
         if (alpha >= 1 || !this._has_previous) {
             renderer.multiplyOpacity(drawnOpacity(this.opacity));
             renderer.translate(this._x, this._y);
-            renderer.scale(this.scaleX, this.scaleY);
             renderer.rotate(this._rotation);
+            renderer.scale(this.scaleX, this.scaleY);
             return;
         }
 
@@ -266,11 +267,11 @@ export abstract class Element extends EventDispatcher {
             Utilities.lerp(this._previous_x, this._x, alpha),
             Utilities.lerp(this._previous_y, this._y, alpha),
         );
+        renderer.rotate(this._previous_rotation + shortestTurn * alpha);
         renderer.scale(
             lerpScale(this._previous_scale_x, this.scaleX, alpha),
             lerpScale(this._previous_scale_y, this.scaleY, alpha),
         );
-        renderer.rotate(this._previous_rotation + shortestTurn * alpha);
     }
 
     /**
@@ -376,24 +377,14 @@ export abstract class Element extends EventDispatcher {
             parent = parent._container;
         }
 
-        // from the outermost container in, like `Container.updateVertices()` passes them to its children
-        let x = 0;
-        let y = 0;
-        let scaleX = 1;
-        let scaleY = 1;
-        let rotation = 0;
+        // from the outermost container in, like `Container.updateVertices()` passes its transform to its children
+        let transform: Readonly<Transform.Matrix> = Transform.IDENTITY;
 
         for (let a = containers.length - 1; a >= 0; a--) {
-            const container = containers[a];
-
-            x += container.x * scaleX;
-            y += container.y * scaleY;
-            scaleX *= container.scaleX;
-            scaleY *= container.scaleY;
-            rotation += container.rotation;
+            transform = containers[a]._transformIn(transform);
         }
 
-        this.updateVertices(x, y, scaleX, scaleY, rotation);
+        this.updateVertices(transform);
     }
 
     mouseClickEvents(x: number, y: number, event: MouseEvent) {
@@ -641,50 +632,55 @@ export abstract class Element extends EventDispatcher {
     abstract clone(): Element;
 
     /**
-     * Get the global vertices points of this element.
-     * The arguments are the compound values from the parent containers.
+     * Calculate the vertices of this element on the canvas: the corners of its box, where they're drawn.
+     *
+     * @param parent The transform of its container, from the canvas (`Transform.IDENTITY`, the default, for an
+     *        element on the canvas). A custom shape puts its points through `Transform.compose()` and `apply()`.
      */
-    updateVertices(
-        x: number,
-        y: number,
-        scaleX: number,
-        scaleY: number,
-        rotation: number,
-    ) {
-        const position = Vector.rotate(
-            { x: x, y: y },
-            { x: x + this._x * scaleX, y: y + this._y * scaleY },
-            rotation,
-        );
+    updateVertices(parent: Readonly<Transform.Matrix> = Transform.IDENTITY) {
+        // like `Transform.compose()`, without a matrix for each element (there can be many)
+        const rotation = this._rotation;
+        const cos = rotation === 0 ? 1 : Math.cos(rotation);
+        const sin = rotation === 0 ? 0 : Math.sin(rotation);
+        const scaleX = this.scaleX;
+        const scaleY = this.scaleY;
+        const a = (parent.a * cos + parent.c * sin) * scaleX;
+        const b = (parent.b * cos + parent.d * sin) * scaleX;
+        const c = (parent.c * cos - parent.a * sin) * scaleY;
+        const d = (parent.d * cos - parent.b * sin) * scaleY;
+        const e = parent.a * this._x + parent.c * this._y + parent.e;
+        const f = parent.b * this._x + parent.d * this._y + parent.f;
 
-        scaleX *= this.scaleX;
-        scaleY *= this.scaleY;
+        // the box is around its center, which is off the position for an element that's drawn off it (a text)
+        const centerX = this._boxOffsetX();
+        const centerY = this._boxOffsetY();
+        const left = centerX - this._half_width;
+        const right = centerX + this._half_width;
+        const top = centerY - this._half_height;
+        const bottom = centerY + this._half_height;
 
-        const angle = this._rotation + rotation;
-        const cos = Math.cos(angle);
-        const sin = Math.sin(angle);
-
-        // the box is around its center, which is off the position for an element that's drawn off it (a text), and
-        // turns around the position with it
-        const offsetX = this._boxOffsetX() * scaleX;
-        const offsetY = this._boxOffsetY() * scaleY;
-        const center = {
-            x: position.x + offsetX * cos - offsetY * sin,
-            y: position.y + offsetX * sin + offsetY * cos,
-        };
-
-        const left = center.x - this._half_width * scaleX;
-        const right = center.x + this._half_width * scaleX;
-        const top = center.y - this._half_height * scaleY;
-        const bottom = center.y + this._half_height * scaleY;
-
-        // in clockwise order
+        // in clockwise order (unless it's flipped)
         this.vertices = [
-            rotateAround(center, left, top, cos, sin), // top left
-            rotateAround(center, right, top, cos, sin), // top right
-            rotateAround(center, right, bottom, cos, sin), // bottom right
-            rotateAround(center, left, bottom, cos, sin), // bottom left
+            { x: a * left + c * top + e, y: b * left + d * top + f },
+            { x: a * right + c * top + e, y: b * right + d * top + f },
+            { x: a * right + c * bottom + e, y: b * right + d * bottom + f },
+            { x: a * left + c * bottom + e, y: b * left + d * bottom + f },
         ];
+    }
+
+    /**
+     * This element's transform on the canvas, as it's drawn (moved to its position, turned, and scaled along its own
+     * sides), in its parent's.
+     */
+    protected _transformIn(parent: Readonly<Transform.Matrix>) {
+        return Transform.compose(
+            parent,
+            this._x,
+            this._y,
+            this._rotation,
+            this.scaleX,
+            this.scaleY,
+        );
     }
 
     /**
@@ -850,26 +846,6 @@ export abstract class Element extends EventDispatcher {
             height: this.height,
         };
     }
-}
-
-/**
- * Rotate a point around a center, like `Vector.rotate()` (with the same results), with the cosine and sine of the angle
- * calculated once for all the corners.
- */
-function rotateAround(
-    center: Vector.Vector,
-    x: number,
-    y: number,
-    cos: number,
-    sin: number,
-) {
-    const diffX = x - center.x;
-    const diffY = y - center.y;
-
-    return {
-        x: center.x + diffX * cos - diffY * sin,
-        y: center.y + diffX * sin + diffY * cos,
-    };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Circle } from "./circle";
+import * as Transform from "./transform";
 
 function makeCircle(x: number, y: number, radius = 10) {
     const circle = new Circle({
@@ -10,7 +11,7 @@ function makeCircle(x: number, y: number, radius = 10) {
         category: 1,
         collidesWith: 2,
     });
-    circle.updateVertices(0, 0, 1, 1, 0);
+    circle.updateVertices();
 
     return circle;
 }
@@ -29,10 +30,12 @@ describe("Circle", function () {
 
         circle.scaleX = 2;
         circle.rotation = 0.5;
-        circle.updateVertices(5, 5, 1, 1, 0);
+        circle.updateVertices(
+            Transform.compose(Transform.IDENTITY, 5, 5, 0, 1, 1),
+        );
 
         // the formula it had before the points were calculated once
-        const expected = [];
+        const expected: { x: number; y: number }[] = [];
 
         for (let a = 0; a < 16; a++) {
             const theta = (a / 16) * 2 * Math.PI;
@@ -45,7 +48,11 @@ describe("Circle", function () {
             });
         }
 
-        expect(circle.vertices).toEqual(expected);
+        expect(circle.vertices).toHaveLength(16);
+        circle.vertices?.forEach((vertex, index) => {
+            expect(vertex.x).toBeCloseTo(expected[index].x, 9);
+            expect(vertex.y).toBeCloseTo(expected[index].y, 9);
+        });
     });
 
     test("the mouse position is checked against the circle", function () {

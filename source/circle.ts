@@ -1,6 +1,7 @@
 import { Element, ElementArgs } from "./element";
 import type { Renderer } from "./renderer/renderer";
 import * as Vector from "./vector";
+import * as Transform from "./transform";
 
 // number of sides of the polygon used as the circle's shape in the collision detection
 const COLLISION_SIDES = 16;
@@ -58,38 +59,26 @@ export class Circle extends Element {
     }
 
     /**
-     * Get the global vertices points of this element (a polygon close to the circle).
-     * The arguments are the compound values from the parent containers.
+     * Calculate the vertices of this element (a polygon close to the circle, an ellipse when it's scaled differently in
+     * x and y).
+     *
+     * @param parent The transform of its container, from the canvas.
      */
     override updateVertices(
-        x: number,
-        y: number,
-        scaleX: number,
-        scaleY: number,
-        rotation: number,
+        parent: Readonly<Transform.Matrix> = Transform.IDENTITY,
     ) {
-        const center = Vector.rotate(
-            { x: x, y: y },
-            { x: x + this._x * scaleX, y: y + this._y * scaleY },
-            rotation,
-        );
-
-        // a non-uniform scale makes it an ellipse
-        const radiusX = this._radius * scaleX * this.scaleX;
-        const radiusY = this._radius * scaleY * this.scaleY;
-        const angle = this._rotation + rotation;
-        const cos = Math.cos(angle);
-        const sin = Math.sin(angle);
+        const matrix = this._transformIn(parent);
+        const radius = this._radius;
         const vertices = [];
 
         for (let a = 0; a < COLLISION_SIDES; a++) {
-            const pointX = UNIT_POLYGON[a].x * radiusX;
-            const pointY = UNIT_POLYGON[a].y * radiusY;
-
-            vertices.push({
-                x: center.x + pointX * cos - pointY * sin,
-                y: center.y + pointX * sin + pointY * cos,
-            });
+            vertices.push(
+                Transform.apply(
+                    matrix,
+                    UNIT_POLYGON[a].x * radius,
+                    UNIT_POLYGON[a].y * radius,
+                ),
+            );
         }
 
         this.vertices = vertices;

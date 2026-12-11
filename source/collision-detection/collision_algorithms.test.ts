@@ -27,7 +27,7 @@ function makeRect(name: string, x: number, y: number, size = 10) {
 function register(...elements: Rectangle[]) {
     for (const element of elements) {
         CollisionDetection.addElement(element);
-        element.updateVertices(0, 0, 1, 1, 0);
+        element.updateVertices();
     }
 }
 
@@ -176,7 +176,7 @@ describe("SpatialPartition", function () {
         expect(events).toEqual(["p->t", "q->s", "s->q", "t->p"]);
 
         // it's in its new cell on the next check
-        p.updateVertices(0, 0, 1, 1, 0);
+        p.updateVertices();
         expect(check([p, t, q, s])).toEqual(["q->s", "s->q"]);
     });
 
@@ -216,7 +216,7 @@ describe("SpatialPartition", function () {
         CollisionDetection.removeElement(a);
         a.x = 55;
         a.y = 55;
-        a.updateVertices(0, 0, 1, 1, 0);
+        a.updateVertices();
 
         expect(check([a, b])).toEqual([]);
     });
@@ -230,7 +230,7 @@ describe("SpatialPartition", function () {
         expect(() => check([a, b])).not.toThrow();
 
         a.x = 5;
-        a.updateVertices(0, 0, 1, 1, 0);
+        a.updateVertices();
         expect(check([a, b])).toEqual(["a->b", "b->a"]);
     });
 
@@ -415,7 +415,7 @@ describe("SpatialPartition between groups", function () {
         expect(check([a, b])).toEqual([]);
 
         a.x = a.y = 50;
-        a.updateVertices(0, 0, 1, 1, 0);
+        a.updateVertices();
         expect(check([a, b])).toEqual(["a->b", "b->a"]);
     });
 });

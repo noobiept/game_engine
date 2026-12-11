@@ -738,6 +738,146 @@ describe("a Text's box (its collisions and mouse events)", function () {
     });
 });
 
+describe("an element's shape (its collisions and mouse events) is where it's drawn", function () {
+    /**
+     * Draw an element (in black, on white) with each renderer, and check that the pixels it covers are the ones in
+     * its shape (`intersect()`): a pixel that's dark (all covered) is inside it, and one that's white (not covered) is
+     * outside. The pixels on its edges are a blend, and aren't checked.
+     *
+     * @param make Adds the elements, and gives the one whose shape is checked.
+     */
+    async function expectShapeDrawn(make: () => Game.Element) {
+        for (const renderer of ["2d", "webgpu"] as const) {
+            const made: { element?: Game.Element } = {};
+            const image = await render(renderer, function () {
+                made.element = make();
+            });
+            const element = made.element;
+
+            if (element === undefined) {
+                throw new Error("No element.");
+            }
+
+            let inside = 0;
+            const wrong: string[] = [];
+
+            for (let y = 0; y < HEIGHT; y++) {
+                for (let x = 0; x < WIDTH; x++) {
+                    const red = image.data[(y * WIDTH + x) * 4];
+                    const isInside =
+                        element.intersect(x + 0.5, y + 0.5).length > 0;
+
+                    if (isInside) {
+                        inside++;
+                    }
+
+                    if ((red < 50 && !isInside) || (red > 205 && isInside)) {
+                        wrong.push(`(${x}, ${y})`);
+                    }
+                }
+            }
+
+            expect(inside, renderer).toBeGreaterThan(200);
+            expect(
+                wrong.length,
+                `${renderer}: drawn differently from its shape at ${wrong.slice(0, 10).join(", ")}`,
+            ).toBeLessThanOrEqual(3);
+        }
+    }
+
+    test("scaled differently in x and y, and turned: it's stretched along its own sides", async function () {
+        await expectShapeDrawn(function () {
+            const rectangle = new Game.Rectangle({
+                x: 100,
+                y: 75,
+                width: 40,
+                height: 15,
+                color: "black",
+            });
+
+            rectangle.scaleX = 3;
+            rectangle.rotation = Math.PI / 6;
+            Game.addElement(rectangle);
+            return rectangle;
+        });
+    });
+
+    test("turned in a container that's scaled differently in x and y: it's slanted", async function () {
+        await expectShapeDrawn(function () {
+            const container = new Game.Container({ x: 100, y: 75 });
+            const rectangle = new Game.Rectangle({
+                x: 5,
+                y: 0,
+                width: 30,
+                height: 30,
+                color: "black",
+            });
+
+            container.scaleX = 2.5;
+            container.rotation = -0.3;
+            rectangle.rotation = Math.PI / 4;
+            container.addChild(rectangle);
+            Game.addElement(container);
+            return rectangle;
+        });
+    });
+
+    test("in containers in containers, each one turned, scaled and moved", async function () {
+        await expectShapeDrawn(function () {
+            const outer = new Game.Container({ x: 60, y: 40 });
+            const inner = new Game.Container({ x: 50, y: 10 });
+            // a rectangle (a circle's shape is a polygon, a bit inside it)
+            const rectangle = new Game.Rectangle({
+                x: 10,
+                y: -20,
+                width: 30,
+                height: 16,
+                color: "black",
+            });
+
+            outer.rotation = 0.6;
+            outer.scaleY = 1.5;
+            inner.rotation = -1.1;
+            inner.scaleX = 0.8;
+            rectangle.scaleX = 2;
+            rectangle.rotation = 0.4;
+            inner.addChild(rectangle);
+            outer.addChild(inner);
+            Game.addElement(outer);
+            return rectangle;
+        });
+    });
+
+    test("a flipped element turns the same way as the others (clockwise)", async function () {
+        // red on the left (its back), blue on the right (its front)
+        const image = await makeImage(40, 20, (ctx) => {
+            ctx.fillStyle = "red";
+            ctx.fillRect(0, 0, 20, 20);
+            ctx.fillStyle = "blue";
+            ctx.fillRect(20, 0, 20, 20);
+        });
+
+        for (const renderer of ["2d", "webgpu"] as const) {
+            const pixels = await render(renderer, function () {
+                const bitmap = new Game.Bitmap({ x: 100, y: 75, image });
+
+                // facing left, and turned a quarter clockwise: facing up
+                bitmap.scaleX = -1;
+                bitmap.rotation = Math.PI / 2;
+                Game.addElement(bitmap);
+            });
+            const at = (x: number, y: number) => {
+                const index = (y * WIDTH + x) * 4;
+
+                return [...pixels.data.slice(index, index + 3)];
+            };
+
+            expect(at(100, 65), renderer).toEqual([0, 0, 255]);
+            expect(at(100, 85), renderer).toEqual([255, 0, 0]);
+        }
+    });
+});
+
 describe("the lights", function () {
     test("the ambient light, and lights in colors, falloffs, intensities, scales and opacities", async function () {
         await expectSameWithBoth(async function () {

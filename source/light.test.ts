@@ -54,8 +54,8 @@ describe("Light", function () {
             { method: "save", args: [] },
             { method: "multiplyOpacity", args: [0.5] },
             { method: "translate", args: [10, 20] },
-            { method: "scale", args: [2, 1] },
             { method: "rotate", args: [0] },
+            { method: "scale", args: [2, 1] },
             {
                 method: "drawLight",
                 args: [0, 0, 50, "orange", 1.5, 1],

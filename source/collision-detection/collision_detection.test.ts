@@ -107,8 +107,8 @@ describe("CollisionDetection", function () {
             two.x = test.x2;
             two.y = test.y2;
 
-            one.updateVertices(0, 0, 1, 1, 0);
-            two.updateVertices(0, 0, 1, 1, 0);
+            one.updateVertices();
+            two.updateVertices();
 
             const collides = Game.CollisionDetection.polygonPolygonList(
                 verticesOf(one),
@@ -155,7 +155,7 @@ describe("CollisionDetection", function () {
             height: 10,
             color: "red",
         });
-        rect.updateVertices(0, 0, 1, 1, 0);
+        rect.updateVertices();
 
         const tests = [
             { x: -5, y: 0, collide: true },

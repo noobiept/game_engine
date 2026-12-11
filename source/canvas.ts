@@ -238,7 +238,7 @@ export class Canvas {
      */
     updateVertices() {
         for (let a = this._children.length - 1; a >= 0; a--) {
-            this._children[a].updateVertices(0, 0, 1, 1, 0);
+            this._children[a].updateVertices();
         }
     }
 

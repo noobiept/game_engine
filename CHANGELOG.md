@@ -40,6 +40,12 @@ awaited: see the [migration guide](MIGRATION.md).
   most once per update, so `element.vertices` can be out of date (or `null`):
   `getVertices()` calculates them first. The game loop no longer calls
   `Canvas.updateVertices()`.
+- **Breaking**: `updateVertices()` takes the transform of the element's
+  container (a `Transform.Matrix`, like the 2d context's: `Transform.IDENTITY`
+  by default), instead of the position, scale and rotation of its containers,
+  which couldn't describe a shape that a container slants. `Game.Transform`
+  has `compose()` and `apply()`, to put a custom shape's points where they're
+  drawn.
 - Faster with many elements: the collision detection only compares the
   elements that can collide (one of them collides with the other's category),
   so the bullets that hit the ships aren't compared with each other.
@@ -104,6 +110,16 @@ awaited: see the [migration guide](MIGRATION.md).
   `fontSize` or `fontFamily` changes. It was measured with the canvas' default
   font (`10px sans-serif`), so its width, and the area of its mouse events and
   collisions, were smaller than the text that's drawn.
+- **Breaking**: an element scaled differently in x and y, and turned, is
+  drawn stretched along its own sides, like its shape (for the collisions and
+  the mouse events) is. It was turned first and then scaled, so it was drawn
+  stretched along the canvas' sides, and slanted. A flipped element (a
+  negative scale) turns the same way as the others when its rotation goes up
+  (clockwise): it turned the other way.
+- The shapes of the elements in containers are where they're drawn: a turned
+  element in a container scaled differently in x and y is slanted (its shape
+  was a rectangle), and an element in a container in a turned container is
+  in its place (the inner container's position wasn't turned).
 - **Breaking**: a `Text`'s box (the area of its mouse events and collisions,
   and its `left`, `top`, `right`, `bottom` and `getBoundingBox()`) is where
   it's drawn. It was centered on its position, but a text is drawn from its

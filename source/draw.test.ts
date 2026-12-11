@@ -32,8 +32,8 @@ function placed(x: number, y: number, ...drawn: unknown[]) {
         { method: "save", args: [] },
         { method: "multiplyOpacity", args: [1] },
         { method: "translate", args: [x, y] },
-        { method: "scale", args: [1, 1] },
         { method: "rotate", args: [0] },
+        { method: "scale", args: [1, 1] },
         ...drawn,
         { method: "restore", args: [] },
     ];

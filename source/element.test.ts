@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Circle } from "./circle";
 import { Container } from "./container";
 import { Rectangle } from "./rectangle";
+import * as Transform from "./transform";
 import * as Vector from "./vector";
 
 describe("Element top-left bounds", function () {
@@ -89,7 +90,7 @@ describe("Element geometry and events", function () {
     test("the vertices follow the position, rotation and scale", function () {
         const element = rect(50, 50);
 
-        element.updateVertices(0, 0, 1, 1, 0);
+        element.updateVertices();
         expect(element.toAxisAligned()).toEqual({
             minX: 40,
             maxX: 60,
@@ -99,7 +100,7 @@ describe("Element geometry and events", function () {
 
         element.rotateDegrees(90);
         element.scaleX = 2;
-        element.updateVertices(0, 0, 1, 1, 0);
+        element.updateVertices();
         const box = element.toAxisAligned();
 
         // 40 wide (scaled) and 10 tall, turned on its side
@@ -109,23 +110,65 @@ describe("Element geometry and events", function () {
         expect(box?.maxY).toBeCloseTo(70);
     });
 
-    test("the corners are rotated around the center (like Vector.rotate())", function () {
+    test("the corners are where they're drawn: in a container turned and scaled differently in x and y, a turned element is slanted", function () {
         const element = rect(50, 40);
 
         element.scaleY = 3;
         element.rotation = 0.7;
-        element.updateVertices(10, 5, 2, 1, 0.3);
+        element.updateVertices(
+            Transform.compose(Transform.IDENTITY, 10, 5, 0.3, 2, 1),
+        );
 
-        const center = Vector.rotate({ x: 10, y: 5 }, { x: 110, y: 45 }, 0.3);
-        const corner = (x: number, y: number) =>
-            Vector.rotate(center, { x: center.x + x, y: center.y + y }, 1);
+        // the steps of the drawing, from the element's own coordinate system out: its scale, rotation and position,
+        // then the container's
+        const drawn = (x: number, y: number) => {
+            const steps: ((point: Vector.Vector) => Vector.Vector)[] = [
+                (p) => ({ x: p.x, y: p.y * 3 }),
+                (p) => Vector.rotate({ x: 0, y: 0 }, p, 0.7),
+                (p) => ({ x: p.x + 50, y: p.y + 40 }),
+                (p) => ({ x: p.x * 2, y: p.y }),
+                (p) => Vector.rotate({ x: 0, y: 0 }, p, 0.3),
+                (p) => ({ x: p.x + 10, y: p.y + 5 }),
+            ];
 
-        expect(element.vertices).toEqual([
-            corner(-20, -15),
-            corner(20, -15),
-            corner(20, 15),
-            corner(-20, 15),
-        ]);
+            return steps.reduce((point, step) => step(point), { x, y });
+        };
+        const expected = [
+            drawn(-10, -5),
+            drawn(10, -5),
+            drawn(10, 5),
+            drawn(-10, 5),
+        ];
+
+        expect(element.vertices).toHaveLength(4);
+        element.vertices?.forEach((vertex, index) => {
+            expect(vertex.x).toBeCloseTo(expected[index].x);
+            expect(vertex.y).toBeCloseTo(expected[index].y);
+        });
+
+        // the sides aren't at a right angle
+        const [topLeft, topRight, , bottomLeft] = expected;
+        const dot =
+            (topRight.x - topLeft.x) * (bottomLeft.x - topLeft.x) +
+            (topRight.y - topLeft.y) * (bottomLeft.y - topLeft.y);
+
+        expect(Math.abs(dot)).toBeGreaterThan(1);
+    });
+
+    test("a child's vertices follow the positions and rotations of containers in containers", function () {
+        const child = rect(0, 0, 4, 4);
+        const inner = new Container({ x: 30, y: 0, children: child });
+        const outer = new Container({ x: 100, y: 100, children: inner });
+
+        outer.rotateDegrees(90);
+        outer.updateVertices();
+
+        // the inner container is 30 to the right of the outer one, turned to below it
+        const box = child.toAxisAligned();
+        expect(box?.minX).toBeCloseTo(98);
+        expect(box?.maxX).toBeCloseTo(102);
+        expect(box?.minY).toBeCloseTo(128);
+        expect(box?.maxY).toBeCloseTo(132);
     });
 
     test("a child's vertices follow the container's position, scale and rotation", function () {
@@ -134,7 +177,7 @@ describe("Element geometry and events", function () {
 
         container.scaleX = container.scaleY = 2;
         container.rotateDegrees(90);
-        container.updateVertices(0, 0, 1, 1, 0);
+        container.updateVertices();
 
         // 10 to the right of the container, scaled to 20 and rotated to below it
         const box = child.toAxisAligned();
@@ -152,7 +195,7 @@ describe("Element geometry and events", function () {
         // before its vertices are calculated (the frame it was added) it doesn't intersect anything
         expect(element.intersect(50, 50)).toEqual([]);
 
-        element.updateVertices(0, 0, 1, 1, 0);
+        element.updateVertices();
 
         expect(element.intersect(50, 50)).toEqual([element]);
         expect(element.intersect(59, 54)).toEqual([element]);

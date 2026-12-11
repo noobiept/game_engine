@@ -61,6 +61,22 @@ override drawElement(renderer: Game.Renderer) {
 }
 ```
 
+An element that has its own shape for the collisions and the mouse events (it overrides `updateVertices()`) gets the transform of its container, a matrix like the 2d context's, instead of the position, scale and rotation of its containers. Put its points through its transform in it:
+
+```ts
+// v4
+override updateVertices(x: number, y: number, scaleX: number, scaleY: number, rotation: number) {
+    // ...the points, scaled, turned and moved by hand
+}
+
+// v5
+override updateVertices(parent = Game.Transform.IDENTITY) {
+    const transform = Game.Transform.compose(parent, this.x, this.y, this.rotation, this.scaleX, this.scaleY);
+
+    this.vertices = this.points.map((point) => Game.Transform.apply(transform, point.x, point.y));
+}
+```
+
 ## 3. `getCanvasContext()` is gone
 
 `Canvas.getCanvasContext()` is replaced by `getRenderer()`. To measure a text, use the `width` of a `Game.Text`, or a 2d context of your own (`document.createElement("canvas").getContext("2d")`).
@@ -79,6 +95,10 @@ Its box is where it's drawn as well. In v4, it was centered on the text's positi
 The collision detection compares the elements where the logic moved them, instead of where they were at the start of the update. So a collision comes one update sooner than in v4: an element that moves into another one collides in the update it moved, and so does an element added on top of another one. A game whose timing counted on that update (a bullet fired from inside its target, an element placed and then moved away in the same update) may see collisions it didn't before.
 
 The vertices of an element are calculated when they're needed, so `element.vertices` can be out of date, or `null`. Read them with `getVertices()` instead, which calculates them first.
+
+## 6. Scaled and turned elements
+
+An element is scaled before it's turned, as its shape always was: one scaled differently in x and y, and turned, is stretched along its own sides. In v4, it was drawn turned first and then scaled, stretched along the canvas' sides and slanted, while its collisions were with the unslanted shape. A flipped element (`scaleX = -1`) turns clockwise like the others when its rotation goes up: in v4, it turned the other way. Check the elements that are both flipped and turned (a ship that faces left and aims), and those scaled differently in x and y and turned.
 
 ---
 

@@ -1,6 +1,7 @@
 import { Element, ElementArgs } from "./element";
 import { takeOut } from "./element_list";
 import type { Renderer } from "./renderer/renderer";
+import * as Transform from "./transform";
 
 /**
  * Get the elements given as `Element`, `...Element` or `Element[]`, in a new array (the given array can be one that
@@ -544,25 +545,17 @@ export class Container extends Element {
     }
 
     /**
-     * Calculate the vertices of the children (a container is the shapes of its children).
-     * The arguments are the compound values from the parent containers.
+     * Calculate the vertices of the children (a container is the shapes of its children), in its transform.
+     *
+     * @param parent The transform of its container, from the canvas.
      */
     override updateVertices(
-        x: number,
-        y: number,
-        scaleX: number,
-        scaleY: number,
-        rotation: number,
+        parent: Readonly<Transform.Matrix> = Transform.IDENTITY,
     ) {
-        x += this.x * scaleX;
-        y += this.y * scaleY;
-
-        scaleX *= this.scaleX;
-        scaleY *= this.scaleY;
-        rotation += this.rotation;
+        const matrix = this._transformIn(parent);
 
         for (let a = this._children.length - 1; a >= 0; a--) {
-            this._children[a].updateVertices(x, y, scaleX, scaleY, rotation);
+            this._children[a].updateVertices(matrix);
         }
     }
 
