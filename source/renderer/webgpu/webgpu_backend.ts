@@ -285,13 +285,30 @@ export class WebGPUBackend {
     }
 
     /**
-     * Copy an image (or a canvas) to a texture, from its top-left corner (premultiplied by its alpha).
+     * Copy an image (or a canvas) to a texture, or a part of it to the same part of the texture (premultiplied by its
+     * alpha).
+     *
+     * @param width The width to copy (the texture's by default), at most the image's.
+     * @param height The height to copy (the texture's by default), at most the image's.
+     * @param x Where the part to copy starts, in the image and in the texture.
+     * @param y Where the part to copy starts, in the image and in the texture.
      */
-    upload(source: GPUCopyExternalImageSource, image: GPUImage) {
+    upload(
+        source: GPUCopyExternalImageSource,
+        image: GPUImage,
+        width = image.width,
+        height = image.height,
+        x = 0,
+        y = 0,
+    ) {
         this._device().queue.copyExternalImageToTexture(
-            { source },
-            { texture: image.texture, premultipliedAlpha: true },
-            [image.width, image.height],
+            { source, origin: { x, y } },
+            {
+                texture: image.texture,
+                origin: { x, y },
+                premultipliedAlpha: true,
+            },
+            [width, height],
         );
     }
 

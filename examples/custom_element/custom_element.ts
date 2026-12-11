@@ -23,7 +23,10 @@ runOnLoad(async function () {
         category: categories.target,
     });
     star1.addEventListener("click", function () {
-        console.log("Star clicked!");
+        // a new color for the star (which draws it again)
+        const hue = Math.floor(Math.random() * 360);
+
+        star1.setColors(`hsl(${hue}, 90%, 55%)`, "black");
     });
     Game.addElement(star1);
 

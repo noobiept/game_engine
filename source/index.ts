@@ -9,6 +9,7 @@ export * from "./game";
 export * from "./event_dispatcher";
 export * from "./element";
 export * from "./canvas";
+export { Drawing2D } from "./renderer/drawing_2d";
 export type {
     Renderer,
     RendererImage,

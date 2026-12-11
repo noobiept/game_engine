@@ -459,7 +459,9 @@ Game.getCanvas().getRenderer().type; // "webgpu" or "2d"
 - `"webgpu"` draws with [WebGPU](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API). `Game.init()` rejects when the browser doesn't have it.
 - `"auto"` is WebGPU when the browser has it, and the 2d context otherwise.
 
-The elements look the same with both (the edges of the shapes differ by a few pixels). WebGPU draws the rectangles, circles and images of a frame together on the GPU, so it keeps up with many more elements: thousands of bullets, particles or tiles. The texts, and what's drawn in `draw2D()`, are still drawn with a 2d context, and then copied to the GPU in each frame, so they cost more with WebGPU than the other elements.
+The elements look the same with both (the edges of the shapes differ by a few pixels). WebGPU draws the rectangles, circles and images of a frame together on the GPU, so it keeps up with many more elements: thousands of bullets, particles or tiles.
+
+The GPU has no fonts, so WebGPU draws a text with a 2d context, and keeps it on the GPU while it's drawn the same way (the same text and style, and the same scale and rotation): it's drawn again when it changes. A text that changes in every frame, like a timer, costs a bit more than with the 2d context, and one that doesn't change costs less. The same goes for `draw2D()` (see [Custom elements](#custom-elements)).
 
 With WebGPU:
 
@@ -485,7 +487,7 @@ class Coin extends Game.Circle {
 }
 ```
 
-For what the renderer doesn't draw (paths, gradients, shadows), `draw2D()` gives the 2d context, to draw in a box around the element. What's outside the box is cut off, so make it big enough. The `custom_element` example draws a star with it:
+For what the renderer doesn't draw (paths, gradients, shadows), `draw2D()` gives the 2d context, to draw in a box around the element. What's outside the box is cut off, so make it big enough:
 
 ```ts
 renderer.draw2D(-size, -size, size * 2, size * 2, (ctx) => {
@@ -493,6 +495,29 @@ renderer.draw2D(-size, -size, size * 2, size * 2, (ctx) => {
     // ...the star's points
     ctx.fill();
 });
+```
+
+With WebGPU, what a function draws is copied to the GPU in each frame. For a drawing that doesn't change in each frame, give a `Game.Drawing2D` instead: WebGPU keeps it on the GPU (at the element's scale, and turns it like an image), until its `redraw()` is called. The `custom_element` example draws its stars this way:
+
+```ts
+class Star extends Game.Circle {
+    protected _drawing = new Game.Drawing2D((ctx) => this._drawStar(ctx));
+
+    setColors(fillColor: string, strokeColor: string) {
+        this.fill_color = fillColor;
+        this.stroke_color = strokeColor;
+        this._drawing.redraw(); // what it draws changed
+    }
+
+    override drawElement(renderer: Game.Renderer) {
+        const size = this.outer_radius + 2; // the outline is 2 pixels wide
+
+        renderer.save();
+        this._applyTransform(renderer);
+        renderer.draw2D(-size, -size, size * 2, size * 2, this._drawing);
+        renderer.restore();
+    }
+}
 ```
 
 ## Accessibility and translation

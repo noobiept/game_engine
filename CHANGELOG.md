@@ -38,9 +38,15 @@ awaited: see the [migration guide](MIGRATION.md).
   default), `"webgpu"` (which rejects when the browser doesn't have WebGPU) or
   `"auto"` (WebGPU when the browser has it, the 2d context otherwise). It draws
   the rectangles, circles and images of a frame together on the GPU, with 4x
-  multisampling for smooth edges, and the texts and `draw2D()` with a 2d
-  context that it copies to the GPU. When the GPU device is lost, it asks for a
-  new one, and goes on drawing with it.
+  multisampling for smooth edges. It draws the texts and `draw2D()` with a 2d
+  context, and copies them to the GPU together (to an atlas of textures, once
+  in each frame), where the texts are kept while they're drawn the same way.
+  When the GPU device is lost, it asks for a new one, and goes on drawing with
+  it.
+- `Drawing2D`, a drawing with the 2d context for `Renderer.draw2D()` (instead
+  of a function), which WebGPU keeps on the GPU until its `redraw()` is called.
+  The `custom_element` example draws its stars with it, and changes a star's
+  colors when it's clicked.
 - `Renderer.type` (`"2d"` or `"webgpu"`): which renderer draws a canvas.
 - `RecordingRenderer` in `@drk4/game-engine/testing`: a renderer that draws
   nothing, but records what's drawn with it, to check how an element draws

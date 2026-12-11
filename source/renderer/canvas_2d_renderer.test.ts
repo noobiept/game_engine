@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Canvas2DRenderer } from "./canvas_2d_renderer";
+import { Drawing2D } from "./drawing_2d";
 import type { TextStyle } from "./renderer";
 
 /**
@@ -171,5 +172,19 @@ describe("Canvas2DRenderer", function () {
             }),
         ).toThrow("oops");
         expect(log[log.length - 1]).toEqual(["restore"]);
+    });
+
+    test("draw2D() draws a Drawing2D in each frame, like a function (redraw() changes its version)", function () {
+        const draw = vi.fn();
+        const drawing = new Drawing2D(draw);
+
+        renderer.draw2D(0, 0, 1, 1, drawing);
+        renderer.draw2D(0, 0, 1, 1, drawing);
+        expect(draw).toHaveBeenCalledTimes(2);
+        expect(log.filter((call) => call[0] === "clip")).toHaveLength(2);
+
+        expect(drawing.version).toBe(0);
+        drawing.redraw();
+        expect(drawing.version).toBe(1);
     });
 });

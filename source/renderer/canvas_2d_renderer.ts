@@ -1,3 +1,4 @@
+import type { Drawing2D } from "./drawing_2d";
 import type { Renderer, RendererImage, TextStyle } from "./renderer";
 
 /**
@@ -146,7 +147,7 @@ export class Canvas2DRenderer implements Renderer {
         y: number,
         width: number,
         height: number,
-        draw: (ctx: CanvasRenderingContext2D) => void,
+        draw: ((ctx: CanvasRenderingContext2D) => void) | Drawing2D,
     ) {
         const ctx = this._ctx;
 
@@ -159,7 +160,11 @@ export class Canvas2DRenderer implements Renderer {
         ctx.beginPath();
 
         try {
-            draw(ctx);
+            if (typeof draw === "function") {
+                draw(ctx);
+            } else {
+                draw.draw(ctx);
+            }
         } finally {
             ctx.restore();
         }

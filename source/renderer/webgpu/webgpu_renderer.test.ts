@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { WebGPUBackend } from "./webgpu_backend";
 import { WebGPURenderer } from "./webgpu_renderer";
 import { VERTEX_SIZE } from "./quad_batch";
+import { Drawing2D } from "../drawing_2d";
+import type { TextStyle } from "../renderer";
 import {
     createFakeDevice,
     createFakeGPUContext,
@@ -62,6 +64,18 @@ function loadedImage(width: number, height: number, src = "ship.png") {
     return image;
 }
 
+const STYLE: TextStyle = {
+    font: "20px serif",
+    color: "#000000",
+    fill: true,
+    textAlign: "start",
+    textBaseline: "alphabetic",
+    lineHeight: 20,
+};
+
+type FakeContext = { canvas: HTMLCanvasElement; calls: unknown[][] };
+
+let contexts: FakeContext[]; // every 2d context made in a test
 let fake: ReturnType<typeof createFakeDevice>;
 let gpu: WebGPUBackend;
 let canvas: HTMLCanvasElement;
@@ -108,6 +122,61 @@ function drawnQuads() {
 }
 
 /**
+ * The 2d context that the texts are measured with, and that what's too big for the atlas is drawn with.
+ */
+function scratch() {
+    return gpu.scratch() as unknown as FakeContext;
+}
+
+/**
+ * If the atlas has a page (made with the first text or drawing).
+ */
+function hasPage() {
+    return contexts.some((ctx) => ctx.canvas.width === 1024);
+}
+
+/**
+ * The 2d context of the atlas' first page.
+ */
+function page() {
+    const ctx = contexts.find((ctx) => ctx.canvas.width === 1024);
+
+    if (ctx === undefined) {
+        throw new Error("The atlas has no page.");
+    }
+
+    return ctx;
+}
+
+/**
+ * The calls to a method of the 2d contexts.
+ */
+function calls(method: string) {
+    return contexts
+        .flatMap((ctx) => ctx.calls)
+        .filter((call) => call[0] === method);
+}
+
+/**
+ * The copies of the atlas' pages to the GPU.
+ */
+function atlasCopies() {
+    return fake.device.queue.copyExternalImageToTexture.mock.calls.filter(
+        ([source]) =>
+            (source as { source: HTMLCanvasElement }).source.width === 1024,
+    );
+}
+
+/**
+ * How many textures were made (not counting the samples').
+ */
+function textures() {
+    return fake.device.createTexture.mock.calls.filter(
+        ([descriptor]) => (descriptor.sampleCount ?? 1) === 1,
+    ).length;
+}
+
+/**
  * The rectangle a quad covers (its top-left and bottom-right corners).
  */
 function bounds(quad: { x: number; y: number }[]) {
@@ -115,9 +184,13 @@ function bounds(quad: { x: number; y: number }[]) {
 }
 
 beforeEach(function () {
+    contexts = [];
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
         function (this: HTMLCanvasElement) {
-            return fake2DContext(this) as any;
+            const ctx = fake2DContext(this);
+
+            contexts.push(ctx as unknown as FakeContext);
+            return ctx as any;
         },
     );
 
@@ -328,112 +401,349 @@ describe("WebGPURenderer", function () {
         expect(warn).toHaveBeenCalledTimes(1);
     });
 
-    test("draw2D() draws on a 2d context, cut to the box, which is uploaded and drawn where the box is", function () {
+    test("a draw2D() function draws on an atlas page with the coordinate system, on the canvas' pixels that its box covers", function () {
         const draw = vi.fn();
 
         renderer.beginFrame();
+        renderer.translate(50.5, 20);
+        renderer.scale(2, 2);
         renderer.multiplyOpacity(0.5);
-        renderer.draw2D(-10.5, -5, 21, 10, draw);
+        renderer.draw2D(-10, -5, 20, 10, draw);
         renderer.endFrame();
 
-        const scratch = gpu.scratch() as unknown as {
-            canvas: HTMLCanvasElement;
-            calls: unknown[][];
-        };
+        const ctx = page();
         const quad = drawnQuads()[0];
 
-        // the same context (compared as it is: the fake answers any method, even the ones of a matcher)
+        // from (30.5, 10) to (70.5, 30) on the canvas: 41 by 20 pixels, with a transparent one around them
         expect(draw).toHaveBeenCalledTimes(1);
-        expect(draw.mock.calls[0][0]).toBe(scratch);
-        expect(scratch.calls).toEqual([
-            ["translate", 10.5, 5],
+        expect(draw.mock.calls[0][0]).toBe(ctx); // (compared as it is: the fake answers any method, even a matcher's)
+        expect(ctx.calls).toEqual([
+            ["save"],
+            ["clearRect", 0, 0, 43, 22],
             ["beginPath"],
-            ["rect", -10.5, -5, 21, 10],
+            ["rect", 0, 0, 43, 22],
             ["clip"],
             ["beginPath"],
+            ["setTransform", 2, 0, 0, 2, 21.5, 11],
+            ["beginPath"],
+            ["rect", -10, -5, 20, 10],
+            ["clip"],
+            ["beginPath"],
+            ["restore"],
         ]);
         expect(
             fake.device.queue.copyExternalImageToTexture,
         ).toHaveBeenCalledWith(
-            { source: scratch.canvas },
-            expect.objectContaining({ premultipliedAlpha: true }),
-            [21, 10],
+            { source: ctx.canvas, origin: { x: 0, y: 0 } },
+            expect.objectContaining({
+                origin: { x: 0, y: 0 },
+                premultipliedAlpha: true,
+            }),
+            [43, 22],
         );
-        expect(bounds(quad)).toEqual([-10.5, -5, 10.5, 5]);
+        expect(bounds(quad)).toEqual([30, 10, 71, 30]);
+        expect([quad[0].u, quad[0].v, quad[2].u, quad[2].v]).toEqual([
+            1 / 1024,
+            1 / 1024,
+            42 / 1024,
+            21 / 1024,
+        ]);
         expect(quad[0].alpha).toBe(128);
     });
 
-    test("each draw2D() of a frame has its own texture, and they're reused in the next frame", function () {
-        const created = () =>
-            fake.device.createTexture.mock.calls.filter(
-                ([descriptor]) => (descriptor.sampleCount ?? 1) === 1,
-            ).length;
-        const before = created();
+    test("a draw2D() function is drawn only in the canvas: turned, cut at its edges, or not at all", function () {
+        const draw = vi.fn();
+
+        renderer.beginFrame();
+        renderer.draw2D(-50, -50, 100, 100, draw);
+        renderer.draw2D(300, 0, 10, 10, draw); // past the right edge
+        renderer.draw2D(0, 0, 0, 10, draw); // empty
+        renderer.save();
+        renderer.translate(100, 50);
+        renderer.rotate(Math.PI / 2);
+        renderer.draw2D(0, 0, 10, 20, draw);
+        renderer.restore();
+        renderer.endFrame();
+
+        expect(draw).toHaveBeenCalledTimes(2);
+        expect(drawnQuads().map(bounds)).toEqual([
+            [0, 0, 50, 50],
+            [80, 50, 100, 60],
+        ]);
+    });
+
+    test("a draw2D() function that throws gives back its part of the atlas, and the context is restored", function () {
+        renderer.beginFrame();
+        expect(() =>
+            renderer.draw2D(0, 0, 10, 10, () => {
+                throw new Error("oops");
+            }),
+        ).toThrow("oops");
+        renderer.draw2D(0, 0, 10, 10, () => {});
+        renderer.endFrame();
+
+        const ctx = page();
+
+        expect(ctx.calls.filter((call) => call[0] === "restore")).toHaveLength(
+            2,
+        );
+        // the second one is in the same place
+        expect(drawnQuads()[0][0].u).toBe(1 / 1024);
+    });
+
+    test("the texts and drawings of a frame share an atlas page: it's copied once, and they're drawn with one draw call", function () {
+        const drawing = new Drawing2D(() => {});
+        const frame = () => {
+            renderer.beginFrame();
+            renderer.draw2D(0, 0, 10, 10, () => {});
+            renderer.drawText(20, 20, ["hi"], STYLE);
+            renderer.draw2D(0, 0, 10, 10, drawing);
+            renderer.endFrame();
+        };
+
+        frame();
+        expect(atlasCopies()).toHaveLength(1);
+        expect(fake.pass.drawIndexed.mock.calls).toEqual([[18, 1, 0]]);
+
+        // the function is drawn again (in the same place, given back at the end of the frame), the others are kept
+        const first = drawnQuads()[0][0].u;
+
+        frame();
+        expect(atlasCopies()).toHaveLength(2);
+        expect(atlasCopies()[1][2]).toEqual([12, 12]);
+        expect(drawnQuads()[0][0].u).toBe(first);
+        expect(calls("fillText")).toHaveLength(1);
+    });
+
+    test("a draw2D() function too big for the atlas has a texture of its own, reused in the next frame", function () {
+        const before = textures();
+
+        canvas.width = 800; // (a box is cut at the canvas' edges)
 
         for (let frame = 0; frame < 2; frame++) {
             renderer.beginFrame();
-            renderer.draw2D(0, 0, 10, 10, () => {});
-            renderer.draw2D(0, 0, 10, 10, () => {});
+            renderer.draw2D(0, 0, 600, 10, () => {});
             renderer.endFrame();
         }
 
-        expect(created() - before).toBe(2);
-
-        // a bigger box needs a bigger texture
-        renderer.beginFrame();
-        renderer.draw2D(0, 0, 20, 5, () => {});
-        renderer.endFrame();
-        expect(created() - before).toBe(3);
-        expect(fake.device.createTexture).toHaveBeenLastCalledWith(
-            expect.objectContaining({ size: [20, 10] }),
+        // the atlas has no page, and the texture has a transparent column and row past the drawing
+        expect(textures() - before).toBe(1);
+        expect(fake.device.createTexture).toHaveBeenCalledWith(
+            expect.objectContaining({ size: [601, 11] }),
         );
+        expect(scratch().calls[0]).toEqual(["setTransform", 1, 0, 0, 1, 0, 0]);
+        expect(hasPage()).toBe(false);
     });
 
-    test("draw2D() of an empty box draws nothing, and of one bigger than a texture warns", function () {
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    test("a Drawing2D is kept in the atlas, until its redraw() (or until it's drawn in another box)", function () {
+        const draw = vi.fn();
+        const drawing = new Drawing2D(draw);
+        const frame = (box = [-10, -10, 20, 20]) => {
+            renderer.beginFrame();
+            renderer.translate(100, 50);
+            renderer.draw2D(box[0], box[1], box[2], box[3], drawing);
+            renderer.draw2D(box[0], box[1], box[2], box[3], drawing);
+            renderer.endFrame();
+        };
+
+        frame();
+        expect(draw).toHaveBeenCalledTimes(1);
+        expect(draw.mock.calls[0][0]).toBe(page());
+        expect(atlasCopies()).toHaveLength(1);
+        expect(drawnQuads().map(bounds)).toEqual([
+            [90, 40, 110, 60],
+            [90, 40, 110, 60],
+        ]);
+        expect(fake.pass.drawIndexed).toHaveBeenLastCalledWith(12, 1, 0); // both in one draw call
+
+        frame();
+        expect(draw).toHaveBeenCalledTimes(1);
+        expect(atlasCopies()).toHaveLength(1); // nothing new to copy
+
+        drawing.redraw();
+        frame();
+        expect(draw).toHaveBeenCalledTimes(2);
+        expect(atlasCopies()).toHaveLength(2);
+
+        frame([-20, -10, 40, 20]);
+        expect(draw).toHaveBeenCalledTimes(3);
+    });
+
+    test("a Drawing2D is drawn at its scale, and turned like an image (it's not drawn again)", function () {
+        const draw = vi.fn();
+        const drawing = new Drawing2D(draw);
 
         renderer.beginFrame();
-        renderer.draw2D(0, 0, 0, 10, () => {});
-        renderer.draw2D(0, 0, 10000, 10, () => {});
-        renderer.fillRect(0, 0, 1, 1, "#000000");
+        renderer.scale(2, 3);
+        renderer.draw2D(-10, -10, 20, 20, drawing);
         renderer.endFrame();
 
-        expect(drawnQuads()).toHaveLength(1);
-        expect(warn).toHaveBeenCalledTimes(1);
+        expect(page().calls).toContainEqual([
+            "setTransform",
+            2,
+            0,
+            0,
+            3,
+            21,
+            31,
+        ]);
+        expect(bounds(drawnQuads()[0])).toEqual([-20, -30, 20, 30]);
+
+        // (like an element, which turns and then scales)
+        renderer.beginFrame();
+        renderer.rotate(Math.PI / 2);
+        renderer.scale(2, 3);
+        renderer.draw2D(-10, -10, 20, 20, drawing);
+        renderer.endFrame();
+
+        const turned = drawnQuads()[0];
+
+        expect(draw).toHaveBeenCalledTimes(1);
+        expect(turned[0].x).toBeCloseTo(30); // the top-left corner is at the top-right
+        expect(turned[0].y).toBeCloseTo(-20);
+    });
+
+    test("a Drawing2D bigger than a texture is drawn with fewer pixels, and one scaled down to nothing isn't drawn", function () {
+        const draw = vi.fn();
+        const drawing = new Drawing2D(draw);
+
+        renderer.beginFrame();
+        renderer.draw2D(0, 0, 10000, 10, drawing);
+        renderer.scale(0, 1);
+        renderer.draw2D(0, 0, 10, 10, drawing);
+        renderer.endFrame();
+
+        const quads = drawnQuads();
+
+        expect(draw).toHaveBeenCalledTimes(1);
+        // (both ways, to keep its shape)
+        expect(scratch().calls[0]).toEqual([
+            "setTransform",
+            8191 / 10000,
+            0,
+            0,
+            8191 / 10000,
+            0,
+            0,
+        ]);
+        expect(scratch().canvas.width).toBe(8192);
+        expect(quads).toHaveLength(1);
+        expect(quads[0][2].x).toBeCloseTo(10000);
     });
 
     test("a text is drawn in the box where its lines are, measured with its font and alignment", function () {
         renderer.beginFrame();
-        renderer.drawText(5, 10, ["hi", "", "hello"], {
-            font: "20px serif",
-            color: "#000000",
-            fill: true,
-            textAlign: "start",
-            textBaseline: "alphabetic",
-            lineHeight: 20,
-        });
-        renderer.drawText(0, 0, ["", ""], {
-            font: "20px serif",
-            color: "#000000",
-            fill: true,
-            textAlign: "start",
-            textBaseline: "alphabetic",
-            lineHeight: 20,
-        });
+        renderer.drawText(5, 10, ["hi", "", "hello"], STYLE);
+        renderer.drawText(0, 0, ["", ""], STYLE);
         renderer.endFrame();
 
-        const scratch = gpu.scratch() as unknown as { calls: unknown[][] };
         const quads = drawnQuads();
 
         // from 2 pixels left of the text, to 2 right of "hello" (50 wide), and from 8 above the first line to 2 below
         // the third one (40 lower), with 2 pixels around
         expect(quads).toHaveLength(1);
         expect(bounds(quads[0])).toEqual([3, 0, 57, 54]);
-        expect(scratch.calls.filter((call) => call[0] === "fillText")).toEqual([
-            ["fillText", "hi", 5, 10],
-            ["fillText", "", 5, 30],
-            ["fillText", "hello", 5, 50],
+        expect(page().calls).toContainEqual([
+            "setTransform",
+            1,
+            0,
+            0,
+            1,
+            3,
+            11,
         ]);
+        expect(calls("fillText")).toEqual([
+            ["fillText", "hi", 0, 0],
+            ["fillText", "", 0, 20],
+            ["fillText", "hello", 0, 40],
+        ]);
+    });
+
+    test("a text is kept while it's drawn (the same text, twice, is drawn once), and drawn again when it changes", function () {
+        const texts = () => calls("fillText").length;
+        const frame = (text: string, style = STYLE) => {
+            renderer.beginFrame();
+            renderer.drawText(0, 10, [text], style);
+            renderer.drawText(100, 10, [text], style);
+            renderer.endFrame();
+        };
+
+        frame("score 1");
+        expect(texts()).toBe(1);
+        expect(drawnQuads()).toHaveLength(2);
+        expect(fake.pass.drawIndexed).toHaveBeenLastCalledWith(12, 1, 0);
+
+        const before = textures();
+
+        frame("score 1");
+        expect(texts()).toBe(1);
+
+        frame("score 1", { ...STYLE, color: "red" });
+        frame("score 2");
+        expect(texts()).toBe(3);
+
+        // the space of the texts that aren't drawn anymore is reused (from the end of the frame they're not drawn in)
+        for (let score = 3; score < 300; score++) {
+            frame(`score ${score}`);
+        }
+
+        expect(texts()).toBe(300);
+        expect(textures()).toBe(before);
+    });
+
+    test("a text is drawn with the coordinate system (again when it changes), on whole pixels, and not at all when it's scaled down to nothing", function () {
+        const texts = () => calls("fillText").length;
+        const frame = (scale: number, angle = 0) => {
+            renderer.beginFrame();
+            renderer.translate(10.4, 20.6);
+            renderer.scale(scale, scale);
+            renderer.rotate(angle);
+            renderer.drawText(0, 0, ["hi"], STYLE);
+            renderer.endFrame();
+        };
+
+        frame(1.01);
+        frame(1.01);
+        expect(texts()).toBe(1);
+
+        // 20 pixels wide, 8 above the line and 2 below, and 2 more on each side (at that scale)
+        frame(4);
+        expect(texts()).toBe(2);
+        expect(bounds(drawnQuads()[0])).toEqual([2, -19, 98, 37]);
+
+        // turned a quarter clockwise
+        frame(1, Math.PI / 2);
+        expect(texts()).toBe(3);
+        expect(bounds(drawnQuads()[0])).toEqual([6, 19, 20, 43]);
+
+        fake.pass.drawIndexed.mockClear();
+        frame(0);
+        expect(texts()).toBe(3);
+        expect(fake.pass.drawIndexed).not.toHaveBeenCalled();
+    });
+
+    test("the textures of their own (of what's too big for the atlas) that aren't reused for 60 frames are destroyed", function () {
+        const created = fake.device.createTexture.mock;
+
+        renderer.beginFrame();
+
+        const index = created.calls.length; // its texture (before the samples')
+
+        renderer.draw2D(0, 0, 600, 10, new Drawing2D(() => {}));
+        renderer.endFrame();
+
+        const texture = created.results[index].value;
+
+        for (let frame = 0; frame < 60; frame++) {
+            renderer.beginFrame();
+            renderer.endFrame();
+        }
+
+        expect(texture.destroy).not.toHaveBeenCalled();
+
+        renderer.beginFrame();
+        renderer.endFrame();
+        expect(texture.destroy).toHaveBeenCalledTimes(1);
     });
 
     test("a canvas without pixels isn't drawn", function () {
@@ -474,14 +784,23 @@ describe("WebGPURenderer", function () {
             }),
         ]);
 
+        const texts = () => calls("fillText").length;
+
         try {
+            renderer.beginFrame();
+            renderer.drawText(0, 10, ["kept"], STYLE);
+            renderer.endFrame();
+            fake.device.queue.submit.mockClear();
+
             fake.lose();
             await vi.waitFor(() => expect(gpu.device).toBe(null));
 
             renderer.beginFrame();
             renderer.fillRect(0, 0, 1, 1, "#000000");
+            renderer.drawText(0, 10, ["kept"], STYLE);
             renderer.endFrame();
             expect(fake.device.queue.submit).not.toHaveBeenCalled();
+            expect(texts()).toBe(1);
 
             giveDevice(replacement.device);
 
@@ -489,9 +808,12 @@ describe("WebGPURenderer", function () {
             expect(gpu.generation).toBe(2);
             expect(warn).toHaveBeenCalledTimes(1);
 
+            // the text's texture was the lost device's
             renderer.beginFrame();
             renderer.fillRect(0, 0, 1, 1, "#000000");
+            renderer.drawText(0, 10, ["kept"], STYLE);
             renderer.endFrame();
+            expect(texts()).toBe(2);
 
             expect(context.configure).toHaveBeenLastCalledWith(
                 expect.objectContaining({ device: replacement.device }),

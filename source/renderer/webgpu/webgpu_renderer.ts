@@ -1,5 +1,7 @@
 import { drawTextLines } from "../canvas_2d_renderer";
+import type { Drawing2D } from "../drawing_2d";
 import type { Renderer, RendererImage, TextStyle } from "../renderer";
+import { Atlas, type AtlasRegion } from "./atlas";
 import { packColor, parseColor, WHITE } from "./color";
 import { QuadBatch, type Transform } from "./quad_batch";
 import {
@@ -10,13 +12,85 @@ import {
     WebGPUBackend,
 } from "./webgpu_backend";
 
-const TEXT_MARGIN = 2; // around the text that's measured, for its smooth edges and its outline
+const TEXT_MARGIN = 2; // around the text that's measured, for its smooth edges and its outline (in pixels)
+const PRECISION = 4096; // the coordinate system of the kept texts and drawings is rounded to this fraction, for their keys
+const FREE_FRAMES = 60; // a texture that isn't reused for this many frames is destroyed
+const ATLAS_SIZE = 1024; // the width and height of the atlas' pages
+const ATLAS_PAGES = 4; // the most pages of the atlas (what doesn't fit has a texture of its own)
+const IDENTITY: Transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+
+/**
+ * Pixels drawn with the 2d context, in a texture: in a part of the atlas, or in a texture of their own.
+ */
+interface Painted {
+    image: GPUImage;
+    region: AtlasRegion | null; // the part of the atlas, or `null` with a texture of its own
+    u0: number; // where they are in the texture (from 0 to 1)
+    v0: number;
+    u1: number;
+    v1: number;
+}
+
+/**
+ * A text or a `Drawing2D` drawn with the 2d context, which is kept in a texture while it's drawn in each frame.
+ */
+interface Raster extends Painted {
+    onCanvas: boolean; // a text is drawn on the canvas' pixels (it has the coordinate system), a `Drawing2D` with the coordinate system
+    x: number; // its box, from the position it's drawn at (on the canvas, or in the coordinate system)
+    y: number;
+    width: number;
+    height: number;
+    frame: number; // the last frame it was drawn in
+}
+
+const DRAWING_IDS = new WeakMap<Drawing2D, number>();
+let NEXT_DRAWING_ID = 0;
+
+/**
+ * A number for each `Drawing2D`, for the key of its texture.
+ */
+function drawingId(drawing: Drawing2D) {
+    let id = DRAWING_IDS.get(drawing);
+
+    if (id === undefined) {
+        id = NEXT_DRAWING_ID++;
+        DRAWING_IDS.set(drawing, id);
+    }
+
+    return id;
+}
+
+/**
+ * Round a value of the coordinate system, so that the same one computed again (with other rounding errors) is the same.
+ */
+function round(value: number) {
+    return Math.round(value * PRECISION) / PRECISION;
+}
+
+/**
+ * Cut off what's drawn outside of a box (in the context's coordinate system).
+ */
+function clip(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+) {
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
+    ctx.beginPath();
+}
 
 /**
  * Draws with the GPU, with WebGPU. Everything is a quad (two triangles): the quads of a frame go in one buffer, in
  * the order they're drawn, and are drawn with as few draw calls as there are changes of texture.
  *
- * What the GPU doesn't draw itself (text, and `draw2D()`) is drawn on a 2d context first, and uploaded as a texture.
+ * What the GPU doesn't draw itself (text, and `draw2D()`) is drawn on a 2d context first, and copied to a texture: to
+ * the pages of an atlas, which are copied once in each frame (each copy takes long), and drawn with a draw call for
+ * each page. The texts and the `Drawing2D`s are kept while they're drawn in each frame (and drawn again when they
+ * change): a function of `draw2D()` is drawn in each frame.
  */
 export class WebGPURenderer implements Renderer {
     readonly type = "webgpu";
@@ -32,8 +106,13 @@ export class WebGPURenderer implements Renderer {
     protected _samples: GPUTexture | null = null; // what's drawn, with several samples per pixel (then averaged on the canvas)
     protected _uniforms!: GPUBuffer;
     protected _uniform_group!: GPUBindGroup;
-    protected _scratch: GPUImage[] = []; // the textures of the text and `draw2D()`, reused in each frame
+    protected _atlas: Atlas | null = null; // made with the first text or drawing
+    protected _transient: AtlasRegion[] = []; // the parts of the atlas with the `draw2D()` functions of this frame
+    protected _scratch: GPUImage[] = []; // the textures of the `draw2D()` functions too big for the atlas, reused in each frame
     protected _scratch_used = 0;
+    protected _frame = 0;
+    protected _kept = new Map<string, Raster>(); // the texts and the `Drawing2D`s of the last frame, by what they draw
+    protected _free: { image: GPUImage; frame: number }[] = []; // the textures of their own to reuse for the next ones (since that frame)
 
     // the coordinate system and the opacity, and the ones kept with `save()` (7 values each)
     protected _transform: Transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
@@ -77,6 +156,10 @@ export class WebGPURenderer implements Renderer {
         this._vertices = null;
         this._samples = null;
         this._scratch = [];
+        this._atlas = null; // its textures were the previous device's
+        this._transient = [];
+        this._kept.clear();
+        this._free = [];
         this._generation = this._gpu.generation;
     }
 
@@ -93,7 +176,9 @@ export class WebGPURenderer implements Renderer {
         }
 
         this._gpu.nextFrame();
+        this._frame++;
         this._batch.clear();
+        this._freeTransient(); // if the last frame wasn't finished
         this._scratch_used = 0;
         this._transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
         this._opacity = 1;
@@ -115,6 +200,8 @@ export class WebGPURenderer implements Renderer {
 
         const batch = this._batch;
 
+        // what was drawn on the atlas in this frame
+        this._atlas?.upload();
         device.queue.writeBuffer(
             this._uniforms,
             0,
@@ -187,6 +274,7 @@ export class WebGPURenderer implements Renderer {
 
         pass.end();
         device.queue.submit([encoder.finish()]);
+        this._release();
     }
 
     save() {
@@ -375,49 +463,69 @@ export class WebGPURenderer implements Renderer {
     }
 
     drawText(x: number, y: number, lines: readonly string[], style: TextStyle) {
-        if (!this._drawing) {
+        const device = this._gpu.device;
+
+        if (!this._drawing || device === null) {
             return;
         }
 
-        // measure where the text is drawn (its alignment moves it around the position), to draw it in that box
-        const ctx = this._gpu.scratch();
-        let left = Infinity;
-        let right = -Infinity;
-        let top = Infinity;
-        let bottom = -Infinity;
+        // drawn with the coordinate system (without its position), as the 2d context draws it: kept while it's drawn
+        // with the same one
+        const t = this._transform;
+        const a = round(t.a);
+        const b = round(t.b);
+        const c = round(t.c);
+        const d = round(t.d);
+        const scale = Math.min(Math.hypot(a, b), Math.hypot(c, d));
 
-        ctx.font = style.font;
-        ctx.textAlign = style.textAlign;
-        ctx.textBaseline = style.textBaseline;
+        if (a * d - b * c === 0) {
+            return; // flattened (scaled down to nothing)
+        }
 
-        for (let a = 0; a < lines.length; a++) {
-            if (lines[a] === "") {
-                continue;
+        // the style can't have a new line, so the key of each text is different
+        const key = [
+            "text",
+            a,
+            b,
+            c,
+            d,
+            style.font,
+            style.color,
+            style.fill,
+            style.textAlign,
+            style.textBaseline,
+            style.lineHeight,
+            ...lines,
+        ].join("\n");
+        let raster = this._kept.get(key);
+
+        if (raster === undefined) {
+            const box = this._measureText(lines, style);
+
+            if (box === null) {
+                return;
             }
 
-            const metrics = ctx.measureText(lines[a]);
-            const lineY = y + a * style.lineHeight;
+            // at least `TEXT_MARGIN` pixels, and the outline (which is scaled) needs as much
+            const margin = TEXT_MARGIN * Math.max(1, 1 / scale);
+            const drawn = this._rasterize(
+                device,
+                box.left - margin,
+                box.top - margin,
+                box.right - box.left + margin * 2,
+                box.bottom - box.top + margin * 2,
+                a,
+                b,
+                c,
+                d,
+                (ctx) => drawTextLines(ctx, 0, 0, lines, style),
+            );
 
-            left = Math.min(left, x - metrics.actualBoundingBoxLeft);
-            right = Math.max(right, x + metrics.actualBoundingBoxRight);
-            top = Math.min(top, lineY - metrics.actualBoundingBoxAscent);
-            bottom = Math.max(bottom, lineY + metrics.actualBoundingBoxDescent);
+            raster = { ...drawn, onCanvas: true, frame: this._frame };
+            this._kept.set(key, raster);
         }
 
-        if (left >= right || top >= bottom) {
-            return;
-        }
-
-        left = Math.floor(left - TEXT_MARGIN);
-        top = Math.floor(top - TEXT_MARGIN);
-
-        this.draw2D(
-            left,
-            top,
-            Math.ceil(right + TEXT_MARGIN) - left,
-            Math.ceil(bottom + TEXT_MARGIN) - top,
-            (context) => drawTextLines(context, x, y, lines, style),
-        );
+        this._drawRaster(raster, x, y);
     }
 
     draw2D(
@@ -425,58 +533,73 @@ export class WebGPURenderer implements Renderer {
         y: number,
         width: number,
         height: number,
-        draw: (ctx: CanvasRenderingContext2D) => void,
+        draw: ((ctx: CanvasRenderingContext2D) => void) | Drawing2D,
     ) {
         const device = this._gpu.device;
-        const pixelsWidth = Math.ceil(width);
-        const pixelsHeight = Math.ceil(height);
 
         if (
             !this._drawing ||
             device === null ||
-            pixelsWidth <= 0 ||
-            pixelsHeight <= 0
+            !(width > 0) ||
+            !(height > 0)
         ) {
             return;
         }
 
-        const limit = device.limits.maxTextureDimension2D;
-
-        if (pixelsWidth > limit || pixelsHeight > limit) {
-            console.warn(
-                `draw2D() can't draw a box of ${pixelsWidth}x${pixelsHeight} pixels with WebGPU (at most ${limit}).`,
-            );
+        if (typeof draw === "function") {
+            this._draw2DNow(x, y, width, height, draw);
             return;
         }
 
-        const image = this._scratchImage(pixelsWidth, pixelsHeight);
-        const ctx = this._gpu.scratch();
-        const canvas = ctx.canvas;
+        // drawn at the coordinate system's scale, and turned like an image: kept while it's drawn at the same one
+        const t = this._transform;
+        const scaleX = round(Math.hypot(t.a, t.b));
+        const scaleY = round(Math.hypot(t.c, t.d));
 
-        // the whole texture is drawn on (and so cleared), so its pixels around the box are transparent when it's smoothed
-        canvas.width = image.width;
-        canvas.height = image.height;
-        ctx.translate(-x, -y);
-        ctx.beginPath();
-        ctx.rect(x, y, width, height);
-        ctx.clip();
-        ctx.beginPath();
-        draw(ctx);
+        if (scaleX === 0 || scaleY === 0) {
+            return;
+        }
 
-        this._gpu.upload(canvas, image);
-        this._batch.add(
-            image,
-            this._transform,
+        const key = [
+            "drawing",
+            drawingId(draw),
+            draw.version,
+            scaleX,
+            scaleY,
             x,
             y,
-            pixelsWidth,
-            pixelsHeight,
-            0,
-            0,
-            pixelsWidth / image.width,
-            pixelsHeight / image.height,
-            packColor(WHITE, this._opacity),
-        );
+            width,
+            height,
+        ].join("\n");
+        let raster = this._kept.get(key);
+
+        if (raster === undefined) {
+            const drawn = this._rasterize(
+                device,
+                x,
+                y,
+                width,
+                height,
+                scaleX,
+                0,
+                0,
+                scaleY,
+                (ctx) => draw.draw(ctx),
+            );
+
+            raster = {
+                ...drawn,
+                onCanvas: false,
+                x: drawn.x / scaleX,
+                y: drawn.y / scaleY,
+                width: drawn.width / scaleX,
+                height: drawn.height / scaleY,
+                frame: this._frame,
+            };
+            this._kept.set(key, raster);
+        }
+
+        this._drawRaster(raster, 0, 0);
     }
 
     protected _rectangle(
@@ -502,8 +625,315 @@ export class WebGPURenderer implements Renderer {
     }
 
     /**
-     * Get a texture of at least the given size for the next text or `draw2D()` of this frame (each one is drawn on its
-     * own, as they're all drawn at the end of the frame).
+     * Measure where lines of text are drawn, from the position they're drawn at (their alignment moves them around it).
+     *
+     * @return Their box, or `null` if they draw nothing.
+     */
+    protected _measureText(lines: readonly string[], style: TextStyle) {
+        const ctx = this._gpu.scratch();
+        let left = Infinity;
+        let right = -Infinity;
+        let top = Infinity;
+        let bottom = -Infinity;
+
+        ctx.font = style.font;
+        ctx.textAlign = style.textAlign;
+        ctx.textBaseline = style.textBaseline;
+
+        for (let a = 0; a < lines.length; a++) {
+            if (lines[a] === "") {
+                continue;
+            }
+
+            const metrics = ctx.measureText(lines[a]);
+            const lineY = a * style.lineHeight;
+
+            left = Math.min(left, -metrics.actualBoundingBoxLeft);
+            right = Math.max(right, metrics.actualBoundingBoxRight);
+            top = Math.min(top, lineY - metrics.actualBoundingBoxAscent);
+            bottom = Math.max(bottom, lineY + metrics.actualBoundingBoxDescent);
+        }
+
+        if (!(left < right && top < bottom)) {
+            return null;
+        }
+
+        return { left, top, right, bottom };
+    }
+
+    /**
+     * Draw a box with the 2d context in a texture, with the given coordinate system (without a position), to keep it.
+     *
+     * @return Its box in that coordinate system's pixels, and where it is in the texture.
+     */
+    protected _rasterize(
+        device: GPUDevice,
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        a: number,
+        b: number,
+        c: number,
+        d: number,
+        draw: (ctx: CanvasRenderingContext2D) => void,
+    ) {
+        let left = Infinity;
+        let right = -Infinity;
+        let top = Infinity;
+        let bottom = -Infinity;
+
+        for (const [cornerX, cornerY] of [
+            [x, y],
+            [x + width, y],
+            [x + width, y + height],
+            [x, y + height],
+        ]) {
+            const pixelX = a * cornerX + c * cornerY;
+            const pixelY = b * cornerX + d * cornerY;
+
+            left = Math.min(left, pixelX);
+            right = Math.max(right, pixelX);
+            top = Math.min(top, pixelY);
+            bottom = Math.max(bottom, pixelY);
+        }
+
+        // a box that's bigger than a texture is drawn with fewer pixels, and stretched (with a column and a row more,
+        // see `_paint()`)
+        const maxSize = device.limits.maxTextureDimension2D - 1;
+        const fit = Math.min(
+            1,
+            maxSize / (right - left),
+            maxSize / (bottom - top),
+        );
+
+        // on whole pixels, so that a text that's drawn on whole pixels has the canvas' pixels (it isn't blurred)
+        left = Math.floor(left * fit);
+        top = Math.floor(top * fit);
+
+        const pixelsWidth = Math.min(maxSize, Math.ceil(right * fit) - left);
+        const pixelsHeight = Math.min(maxSize, Math.ceil(bottom * fit) - top);
+        const painted = this._paint(
+            device,
+            pixelsWidth,
+            pixelsHeight,
+            true,
+            (ctx, originX, originY) => {
+                ctx.setTransform(
+                    a * fit,
+                    b * fit,
+                    c * fit,
+                    d * fit,
+                    originX - left,
+                    originY - top,
+                );
+                clip(ctx, x, y, width, height);
+                draw(ctx);
+            },
+        );
+
+        return {
+            ...painted,
+            x: left / fit,
+            y: top / fit,
+            width: pixelsWidth / fit,
+            height: pixelsHeight / fit,
+        };
+    }
+
+    /**
+     * Draw a kept text or `Drawing2D`, at the given position (in the coordinate system).
+     */
+    protected _drawRaster(raster: Raster, x: number, y: number) {
+        const t = this._transform;
+        let transform = t;
+
+        if (raster.onCanvas) {
+            // on the canvas' whole pixels (a text moves a pixel at a time, but it's as sharp as with the 2d context)
+            transform = IDENTITY;
+            [x, y] = [
+                Math.round(t.a * x + t.c * y + t.e),
+                Math.round(t.b * x + t.d * y + t.f),
+            ];
+        }
+
+        raster.frame = this._frame;
+        this._batch.add(
+            raster.image,
+            transform,
+            x + raster.x,
+            y + raster.y,
+            raster.width,
+            raster.height,
+            raster.u0,
+            raster.v0,
+            raster.u1,
+            raster.v1,
+            packColor(WHITE, this._opacity),
+        );
+    }
+
+    /**
+     * Draw a function of `draw2D()`, for this frame only: as the 2d context would draw it on the canvas (with the
+     * whole coordinate system), on the canvas' pixels that the box covers.
+     */
+    protected _draw2DNow(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        draw: (ctx: CanvasRenderingContext2D) => void,
+    ) {
+        const device = this._gpu.device;
+        const t = this._transform;
+        let left = Infinity;
+        let right = -Infinity;
+        let top = Infinity;
+        let bottom = -Infinity;
+
+        if (device === null) {
+            return;
+        }
+
+        for (const [cornerX, cornerY] of [
+            [x, y],
+            [x + width, y],
+            [x + width, y + height],
+            [x, y + height],
+        ]) {
+            const canvasX = t.a * cornerX + t.c * cornerY + t.e;
+            const canvasY = t.b * cornerX + t.d * cornerY + t.f;
+
+            left = Math.min(left, canvasX);
+            right = Math.max(right, canvasX);
+            top = Math.min(top, canvasY);
+            bottom = Math.max(bottom, canvasY);
+        }
+
+        left = Math.max(0, Math.floor(left));
+        top = Math.max(0, Math.floor(top));
+        right = Math.min(this._canvas.width, Math.ceil(right));
+        bottom = Math.min(this._canvas.height, Math.ceil(bottom));
+
+        // outside of the canvas (or not a number)
+        if (!(left < right && top < bottom)) {
+            return;
+        }
+
+        const pixelsWidth = right - left;
+        const pixelsHeight = bottom - top;
+        const painted = this._paint(
+            device,
+            pixelsWidth,
+            pixelsHeight,
+            false,
+            (ctx, originX, originY) => {
+                ctx.setTransform(
+                    t.a,
+                    t.b,
+                    t.c,
+                    t.d,
+                    t.e - left + originX,
+                    t.f - top + originY,
+                );
+                clip(ctx, x, y, width, height);
+                draw(ctx);
+            },
+        );
+
+        this._batch.add(
+            painted.image,
+            IDENTITY,
+            left,
+            top,
+            pixelsWidth,
+            pixelsHeight,
+            painted.u0,
+            painted.v0,
+            painted.u1,
+            painted.v1,
+            packColor(WHITE, this._opacity),
+        );
+    }
+
+    /**
+     * Draw pixels with the 2d context, in a part of the atlas (copied to the GPU at the end of the frame), or in a
+     * texture of their own if they don't fit (copied now).
+     *
+     * @param keep If they're kept (a text or a `Drawing2D`), or only for this frame (a `draw2D()` function).
+     * @param paint Draws them with the context, with their top-left corner at the given position.
+     */
+    protected _paint(
+        device: GPUDevice,
+        pixelsWidth: number,
+        pixelsHeight: number,
+        keep: boolean,
+        paint: (
+            ctx: CanvasRenderingContext2D,
+            originX: number,
+            originY: number,
+        ) => void,
+    ): Painted {
+        const maxSize = device.limits.maxTextureDimension2D;
+        const atlas = (this._atlas ??= new Atlas(
+            this._gpu,
+            Math.min(ATLAS_SIZE, maxSize),
+            ATLAS_PAGES,
+        ));
+
+        // with a transparent pixel around them, so that the pixels next to them aren't blended in their edges
+        const region = atlas.allocate(pixelsWidth + 2, pixelsHeight + 2);
+        let image: GPUImage;
+        let x = 0;
+        let y = 0;
+
+        if (region !== null) {
+            const ctx = atlas.paint(region);
+
+            image = region.page.image;
+            x = region.x + 1;
+            y = region.y + 1;
+
+            try {
+                paint(ctx, x, y);
+            } catch (error) {
+                atlas.free(region);
+                throw error;
+            } finally {
+                ctx.restore();
+            }
+
+            if (!keep) {
+                this._transient.push(region);
+            }
+        } else {
+            // a transparent column and row past them (sizing the canvas clears it, and resets the context)
+            image = keep
+                ? this._takeImage(pixelsWidth + 1, pixelsHeight + 1, maxSize)
+                : this._scratchImage(pixelsWidth + 1, pixelsHeight + 1);
+
+            const ctx = this._gpu.scratch();
+            const canvas = ctx.canvas;
+
+            canvas.width = pixelsWidth + 1;
+            canvas.height = pixelsHeight + 1;
+            paint(ctx, 0, 0);
+            this._gpu.upload(canvas, image, canvas.width, canvas.height);
+        }
+
+        return {
+            image,
+            region,
+            u0: x / image.width,
+            v0: y / image.height,
+            u1: (x + pixelsWidth) / image.width,
+            v1: (y + pixelsHeight) / image.height,
+        };
+    }
+
+    /**
+     * Get a texture of at least the given size for the next `draw2D()` function of this frame that doesn't fit in the
+     * atlas (each one is drawn on its own, as they're all drawn at the end of the frame).
      */
     protected _scratchImage(width: number, height: number) {
         let image = this._scratch[this._scratch_used];
@@ -524,5 +954,82 @@ export class WebGPURenderer implements Renderer {
         this._scratch_used++;
 
         return image;
+    }
+
+    /**
+     * Get a texture of at least the given size, for a text or a `Drawing2D` to keep that doesn't fit in the atlas: the
+     * smallest free one that fits (if it's not much bigger), or a new one (a bit bigger, to be reused by others).
+     *
+     * @param maxSize The textures' biggest width and height.
+     */
+    protected _takeImage(width: number, height: number, maxSize: number) {
+        const roundedWidth = Math.min(maxSize, Math.ceil(width / 32) * 32);
+        const roundedHeight = Math.min(maxSize, Math.ceil(height / 32) * 32);
+        const free = this._free;
+        let best = -1;
+        let bestArea = Infinity;
+
+        for (let a = 0; a < free.length; a++) {
+            const image = free[a].image;
+            const area = image.width * image.height;
+
+            if (
+                image.width >= width &&
+                image.height >= height &&
+                area <= roundedWidth * roundedHeight * 4 &&
+                area < bestArea
+            ) {
+                best = a;
+                bestArea = area;
+            }
+        }
+
+        if (best !== -1) {
+            return free.splice(best, 1)[0].image;
+        }
+
+        return this._gpu.createImage(roundedWidth, roundedHeight);
+    }
+
+    /**
+     * Free the parts of the atlas of the `draw2D()` functions of this frame.
+     */
+    protected _freeTransient() {
+        for (const region of this._transient) {
+            this._atlas?.free(region);
+        }
+
+        this._transient.length = 0;
+    }
+
+    /**
+     * Free the atlas parts and textures of the texts and `Drawing2D`s that weren't drawn in this frame (and of the
+     * `draw2D()` functions), for the next ones, and destroy the free textures that weren't reused for a while.
+     */
+    protected _release() {
+        const frame = this._frame;
+
+        this._freeTransient();
+
+        for (const [key, raster] of this._kept) {
+            if (raster.frame !== frame) {
+                this._kept.delete(key);
+
+                if (raster.region !== null) {
+                    this._atlas?.free(raster.region);
+                } else {
+                    this._free.push({ image: raster.image, frame });
+                }
+            }
+        }
+
+        this._free = this._free.filter((free) => {
+            if (frame - free.frame < FREE_FRAMES) {
+                return true;
+            }
+
+            free.image.texture.destroy();
+            return false;
+        });
     }
 }

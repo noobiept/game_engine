@@ -1,4 +1,5 @@
 import { Canvas2DRenderer } from "./canvas_2d_renderer";
+import type { Drawing2D } from "./drawing_2d";
 import { WebGPUBackend } from "./webgpu/webgpu_backend";
 import { WebGPURenderer } from "./webgpu/webgpu_renderer";
 
@@ -165,13 +166,16 @@ export interface Renderer {
      * `draw` function gets the context in the current coordinate system and opacity, and draws in the given box (from
      * its top-left corner). What it draws outside the box is cut off: a renderer that doesn't use the 2d context draws
      * the box on a separate canvas first. The context is restored after it, so `draw` can change its settings.
+     *
+     * A function is called in each frame. With WebGPU, what it draws is copied to the GPU each time, so for a drawing
+     * that doesn't change in each frame, give a `Drawing2D`: WebGPU keeps it until its `redraw()` is called.
      */
     draw2D(
         x: number,
         y: number,
         width: number,
         height: number,
-        draw: (ctx: CanvasRenderingContext2D) => void,
+        draw: ((ctx: CanvasRenderingContext2D) => void) | Drawing2D,
     ): void;
 }
 

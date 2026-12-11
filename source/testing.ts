@@ -156,7 +156,8 @@ export type RecordedCall = {
  *     expect( renderer.callsTo( 'drawImage' ) ).toHaveLength( 1 );
  *     expect( renderer.calls ).toContainEqual({ method: 'translate', args: [ 100, 50 ] });
  *
- * `draw2D()` doesn't call its function: get it from the recorded arguments to call it with a context.
+ * `draw2D()` doesn't call its function (or its `Drawing2D`'s): get it from the recorded arguments to call it with a
+ * context.
  */
 export class RecordingRenderer implements Renderer {
     /**
