@@ -1,21 +1,21 @@
-import { CollisionDetectionAlgorithm } from "./collision-detection/collision_detection";
-import { Element } from "./element";
-import { EventDispatcher } from "./event_dispatcher";
-import * as Keyboard from "./keyboard";
+import { CollisionDetectionAlgorithm } from "./collision-detection/collision_detection.js";
+import { Element } from "./element.js";
+import { EventDispatcher } from "./event_dispatcher.js";
+import * as Keyboard from "./keyboard.js";
 import * as Utilities from "@drk4/utilities";
-import * as CollisionDetection from "./collision-detection/collision_detection";
-import * as Sound from "./sound";
-import { Canvas, type CanvasArgs } from "./canvas";
-import type { Container } from "./container";
-import { Tween } from "./tween";
-import { hasReached, timePast } from "./time";
+import * as CollisionDetection from "./collision-detection/collision_detection.js";
+import * as Sound from "./sound.js";
+import { Canvas, type CanvasArgs } from "./canvas.js";
+import type { Container } from "./container.js";
+import { Tween } from "./tween.js";
+import { hasReached, timePast } from "./time.js";
 import {
     _reset as resetRenderer,
     _setUp as setUpRenderer,
     _use as useRenderer,
     type RendererBackend,
     type RendererOption,
-} from "./renderer/renderer";
+} from "./renderer/renderer.js";
 
 /**
  * Basic usage:

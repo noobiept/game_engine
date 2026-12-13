@@ -1,7 +1,7 @@
-import { Element, ElementArgs } from "./element";
-import type { Renderer } from "./renderer/renderer";
-import * as Vector from "./vector";
-import * as Transform from "./transform";
+import { Element, ElementArgs } from "./element.js";
+import type { Renderer } from "./renderer/renderer.js";
+import * as Vector from "./vector.js";
+import * as Transform from "./transform.js";
 
 // number of sides of the polygon used as the circle's shape in the collision detection
 const COLLISION_SIDES = 16;

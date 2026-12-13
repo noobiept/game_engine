@@ -1,8 +1,8 @@
 import * as Utilities from "@drk4/utilities";
-import { Element, ElementArgs } from "./element";
-import * as Game from "./game";
-import type { Renderer } from "./renderer/renderer";
-import { hasReached } from "./time";
+import { Element, ElementArgs } from "./element.js";
+import * as Game from "./game.js";
+import type { Renderer } from "./renderer/renderer.js";
+import { hasReached } from "./time.js";
 
 export interface SparksArgs extends ElementArgs {
     count: number; // how many sparks

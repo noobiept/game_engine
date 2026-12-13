@@ -1,4 +1,4 @@
-import type { Renderer } from "./renderer";
+import type { Renderer } from "./renderer.js";
 
 /**
  * The texture a `GPUDrawing` renders on, of the size its box covers on the canvas (in the canvas' pixels).

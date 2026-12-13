@@ -1,7 +1,7 @@
-import type { GPUDrawing } from "../gpu_drawing";
-import type { RendererImage } from "../renderer";
-import { quadIndices, VERTEX_SIZE } from "./quad_batch";
-import { COMPOSITE_SHADER, LIGHT_SHADER, SHADER } from "./shader";
+import type { GPUDrawing } from "../gpu_drawing.js";
+import type { RendererImage } from "../renderer.js";
+import { quadIndices, VERTEX_SIZE } from "./quad_batch.js";
+import { COMPOSITE_SHADER, LIGHT_SHADER, SHADER } from "./shader.js";
 
 // WebGPU's flags (`GPUBufferUsage`, `GPUTextureUsage` and `GPUShaderStage`), which TypeScript doesn't declare
 export const BUFFER_USAGE = {

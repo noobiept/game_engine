@@ -1,8 +1,8 @@
-import type { Drawing2D } from "./drawing_2d";
-import type { GPUDrawing } from "./gpu_drawing";
-import type { FrameRenderer, RendererImage, TextStyle } from "./renderer";
-import { parseColor } from "./webgpu/color";
-import { resolveTextAlign } from "./text_align";
+import type { Drawing2D } from "./drawing_2d.js";
+import type { GPUDrawing } from "./gpu_drawing.js";
+import type { FrameRenderer, RendererImage, TextStyle } from "./renderer.js";
+import { parseColor } from "./webgpu/color.js";
+import { resolveTextAlign } from "./text_align.js";
 
 // the color stops of a light's gradient, closer together towards its edge (where it changes the most when it stays
 // bright until close to it)

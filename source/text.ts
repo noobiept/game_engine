@@ -1,7 +1,7 @@
-import { Element, ElementArgs } from "./element";
+import { Element, ElementArgs } from "./element.js";
 import * as Utilities from "@drk4/utilities";
-import type { Renderer } from "./renderer/renderer";
-import { resolveTextAlign } from "./renderer/text_align";
+import type { Renderer } from "./renderer/renderer.js";
+import { resolveTextAlign } from "./renderer/text_align.js";
 
 let MEASURE_CANVAS: HTMLCanvasElement | null = null;
 

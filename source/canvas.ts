@@ -1,10 +1,10 @@
-import { Element } from "./element";
-import { takeOut } from "./element_list";
+import { Element } from "./element.js";
+import { takeOut } from "./element_list.js";
 import {
     _createRenderer,
     type FrameRenderer,
     type Renderer,
-} from "./renderer/renderer";
+} from "./renderer/renderer.js";
 import * as Utilities from "@drk4/utilities";
 
 /**

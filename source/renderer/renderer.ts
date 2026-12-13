@@ -1,8 +1,8 @@
-import { Canvas2DRenderer } from "./canvas_2d_renderer";
-import type { Drawing2D } from "./drawing_2d";
-import type { GPUDrawing } from "./gpu_drawing";
-import { WebGPUBackend } from "./webgpu/webgpu_backend";
-import { WebGPURenderer } from "./webgpu/webgpu_renderer";
+import { Canvas2DRenderer } from "./canvas_2d_renderer.js";
+import type { Drawing2D } from "./drawing_2d.js";
+import type { GPUDrawing } from "./gpu_drawing.js";
+import { WebGPUBackend } from "./webgpu/webgpu_backend.js";
+import { WebGPURenderer } from "./webgpu/webgpu_renderer.js";
 
 /**
  * What draws the game: `"2d"` is the canvas' 2d context, and `"webgpu"` the GPU, with WebGPU.

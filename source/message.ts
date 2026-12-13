@@ -1,4 +1,4 @@
-import * as Html from "./html";
+import * as Html from "./html.js";
 import * as Utilities from "@drk4/utilities";
 
 export interface MessageArgs extends Html.HtmlContainerArgs {

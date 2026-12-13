@@ -1,6 +1,6 @@
 import * as Utilities from "@drk4/utilities";
-import { Light, LightArgs } from "./light";
-import { hasReached } from "./time";
+import { Light, LightArgs } from "./light.js";
+import { hasReached } from "./time.js";
 
 export interface FlashArgs extends LightArgs {
     duration: number; // how long it takes to fade out, in seconds

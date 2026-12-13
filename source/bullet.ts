@@ -1,6 +1,6 @@
-import { Container, ContainerArgs } from "./container";
-import { Movement } from "./movement";
-import { Element } from "./element";
+import { Container, ContainerArgs } from "./container.js";
+import { Movement } from "./movement.js";
+import { Element } from "./element.js";
 
 export interface BulletArgs extends ContainerArgs {
     // bullet moves in a fixed direction if an angle is given, until its out of the canvas (in radians)

@@ -1,11 +1,11 @@
-import { CollisionDetectionAlgorithm } from "./collision_detection";
-import { Element } from "../element";
+import { CollisionDetectionAlgorithm } from "./collision_detection.js";
+import { Element } from "../element.js";
 import {
     CollisionGroup,
     checkPair,
     groupKey,
     groupsMeet,
-} from "./collision_pair";
+} from "./collision_pair.js";
 
 /**
  * The registered elements with the same `category` and `collidesWith`.

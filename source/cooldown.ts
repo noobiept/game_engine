@@ -1,4 +1,4 @@
-import { hasReached, timePast } from "./time";
+import { hasReached, timePast } from "./time.js";
 
 export interface CooldownOptions {
     ready?: boolean; // if it starts ready to be used (default `true`), or has to wait the interval first

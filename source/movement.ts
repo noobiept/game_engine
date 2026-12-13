@@ -1,6 +1,6 @@
 import * as Utilities from "@drk4/utilities";
-import { Element } from "./element";
-import * as Game from "./game";
+import { Element } from "./element.js";
+import * as Game from "./game.js";
 
 export interface MovementArgs {
     element: Element;

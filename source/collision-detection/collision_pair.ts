@@ -1,4 +1,4 @@
-import type { Element } from "../element";
+import type { Element } from "../element.js";
 
 /**
  * The elements with the same `category` and `collidesWith` collide (or not) with the same elements, so the collision

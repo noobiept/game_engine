@@ -1,14 +1,14 @@
 import * as Utilities from "@drk4/utilities";
-import { Vertices } from "./collision-detection/collision_detection";
-import type { Canvas } from "./canvas";
-import type { Container } from "./container";
-import type { Renderer } from "./renderer/renderer";
-import { EventDispatcher } from "./event_dispatcher";
-import { EventDispatcherArgs } from "./event_dispatcher";
-import * as CollisionDetection from "./collision-detection/collision_detection";
-import * as Transform from "./transform";
-import * as Game from "./game";
-import { Tween } from "./tween";
+import { Vertices } from "./collision-detection/collision_detection.js";
+import type { Canvas } from "./canvas.js";
+import type { Container } from "./container.js";
+import type { Renderer } from "./renderer/renderer.js";
+import { EventDispatcher } from "./event_dispatcher.js";
+import { EventDispatcherArgs } from "./event_dispatcher.js";
+import * as CollisionDetection from "./collision-detection/collision_detection.js";
+import * as Transform from "./transform.js";
+import * as Game from "./game.js";
+import { Tween } from "./tween.js";
 
 export interface ElementArgs extends EventDispatcherArgs {
     x?: number;

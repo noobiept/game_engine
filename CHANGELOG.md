@@ -153,6 +153,9 @@ they draw, and `Game.init()` has to be awaited: see the
 
 ### Fixed
 
+- TypeScript projects using `NodeNext` or `Node16` can resolve the declarations
+  for `@drk4/game-engine` and `@drk4/game-engine/testing`. Relative imports in
+  the declarations now include the file extension.
 - **Breaking**: a `Text` is measured with its own font, and again when its
   `fontSize` or `fontFamily` changes. It was measured with the canvas' default
   font (`10px sans-serif`), so its width, and the area of its mouse events and

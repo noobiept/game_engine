@@ -1,4 +1,4 @@
-import type { Element } from "./element";
+import type { Element } from "./element.js";
 
 /**
  * Take the given elements out of a list of children (in place, keeping the order of the others), going through it

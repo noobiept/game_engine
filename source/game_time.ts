@@ -1,4 +1,4 @@
-import * as Game from "./game";
+import * as Game from "./game.js";
 
 /**
  * A timeout that counts game time: it runs on the game loop, so it pauses with it (while the page is hidden, or after

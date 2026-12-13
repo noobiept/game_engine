@@ -1,6 +1,6 @@
-import { EventDispatcher, EventDispatcherArgs } from "./event_dispatcher";
+import { EventDispatcher, EventDispatcherArgs } from "./event_dispatcher.js";
 import * as Utilities from "@drk4/utilities";
-import * as Sound from "./sound";
+import * as Sound from "./sound.js";
 
 export interface PreloadArgs extends EventDispatcherArgs {
     saveGlobal?: boolean; // save the files on `Game.Preload` as well (to get them from there), not only on this object

@@ -1,11 +1,11 @@
-import { drawTextLines } from "../canvas_2d_renderer";
-import { resolveTextAlign } from "../text_align";
-import type { Drawing2D } from "../drawing_2d";
-import type { GPUDrawing, GPUDrawingTarget } from "../gpu_drawing";
-import type { FrameRenderer, RendererImage, TextStyle } from "../renderer";
-import { Atlas, type AtlasRegion } from "./atlas";
-import { type Color, packColor, parseColor, WHITE } from "./color";
-import { QuadBatch, type Transform } from "./quad_batch";
+import { drawTextLines } from "../canvas_2d_renderer.js";
+import { resolveTextAlign } from "../text_align.js";
+import type { Drawing2D } from "../drawing_2d.js";
+import type { GPUDrawing, GPUDrawingTarget } from "../gpu_drawing.js";
+import type { FrameRenderer, RendererImage, TextStyle } from "../renderer.js";
+import { Atlas, type AtlasRegion } from "./atlas.js";
+import { type Color, packColor, parseColor, WHITE } from "./color.js";
+import { QuadBatch, type Transform } from "./quad_batch.js";
 import {
     BUFFER_USAGE,
     type GPUImage,
@@ -14,7 +14,7 @@ import {
     SAMPLE_COUNT,
     TEXTURE_USAGE,
     WebGPUBackend,
-} from "./webgpu_backend";
+} from "./webgpu_backend.js";
 
 const TEXT_MARGIN = 2; // around the text that's measured, for its smooth edges and its outline (in pixels)
 const PRECISION = 4096; // the coordinate system of the kept texts and drawings is rounded to this fraction, for their keys

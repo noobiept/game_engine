@@ -1,6 +1,6 @@
-import { Bitmap, BitmapArgs } from "./bitmap";
-import type { Renderer } from "./renderer/renderer";
-import { hasReached, timePast } from "./time";
+import { Bitmap, BitmapArgs } from "./bitmap.js";
+import type { Renderer } from "./renderer/renderer.js";
+import { hasReached, timePast } from "./time.js";
 
 /**
  * Keep a position within `0` and `size` (going past one end continues from the other, keeping the remainder).

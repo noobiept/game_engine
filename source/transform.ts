@@ -1,4 +1,4 @@
-import type { Vector } from "./vector";
+import type { Vector } from "./vector.js";
 
 /**
  * A 2d transform (a matrix), like the canvas' 2d context's (`DOMMatrix`'s `a` to `f`): it takes a point `(x, y)` to

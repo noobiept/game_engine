@@ -1,52 +1,56 @@
 /** @module Game */
 
-import * as CollisionDetection from "./collision-detection/collision_detection";
-import * as HighScore from "./highscore";
-import * as Html from "./html";
-import * as PathFinding from "./path_finding";
-import * as Sound from "./sound";
-import * as Transform from "./transform";
-import * as Vector from "./vector";
+import * as CollisionDetection from "./collision-detection/collision_detection.js";
+import * as HighScore from "./highscore.js";
+import * as Html from "./html.js";
+import * as PathFinding from "./path_finding.js";
+import * as Sound from "./sound.js";
+import * as Transform from "./transform.js";
+import * as Vector from "./vector.js";
 
-export * from "./game";
-export * from "./event_dispatcher";
-export * from "./element";
-export * from "./canvas";
-export { Drawing2D } from "./renderer/drawing_2d";
-export { GPUDrawing, type GPUDrawingTarget } from "./renderer/gpu_drawing";
+export * from "./game.js";
+export * from "./event_dispatcher.js";
+export * from "./element.js";
+export * from "./canvas.js";
+export { Drawing2D } from "./renderer/drawing_2d.js";
+export { GPUDrawing, type GPUDrawingTarget } from "./renderer/gpu_drawing.js";
 export type {
     Renderer,
     RendererImage,
     RendererOption,
     RendererType,
     TextStyle,
-} from "./renderer/renderer";
-export * from "./container";
-export * from "./bitmap";
-export * from "./circle";
-export * from "./light";
-export * from "./flash";
-export * from "./sparks";
-export * from "./rectangle";
-export * from "./grid";
-export * from "./element_grid";
-export * from "./movement";
-export * from "./preload";
-export * from "./scrolling_bitmap";
-export * from "./sprite";
-export * from "./text";
-export * from "./tween";
-export * from "./bullet";
-export * from "./weapon";
-export * from "./cooldown";
-export * from "./game_time";
-export { Keyboard, type KeyboardKeys, type KeyboardOptions } from "./keyboard";
-export * from "./message";
-export { CheckAll } from "./collision-detection/collision_check_all";
+} from "./renderer/renderer.js";
+export * from "./container.js";
+export * from "./bitmap.js";
+export * from "./circle.js";
+export * from "./light.js";
+export * from "./flash.js";
+export * from "./sparks.js";
+export * from "./rectangle.js";
+export * from "./grid.js";
+export * from "./element_grid.js";
+export * from "./movement.js";
+export * from "./preload.js";
+export * from "./scrolling_bitmap.js";
+export * from "./sprite.js";
+export * from "./text.js";
+export * from "./tween.js";
+export * from "./bullet.js";
+export * from "./weapon.js";
+export * from "./cooldown.js";
+export * from "./game_time.js";
+export {
+    Keyboard,
+    type KeyboardKeys,
+    type KeyboardOptions,
+} from "./keyboard.js";
+export * from "./message.js";
+export { CheckAll } from "./collision-detection/collision_check_all.js";
 export {
     SpatialPartition,
     type SpatialPartitionArgs,
-} from "./collision-detection/collision_spatial_partition";
+} from "./collision-detection/collision_spatial_partition.js";
 export {
     CollisionDetection,
     HighScore,

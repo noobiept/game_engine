@@ -1,9 +1,9 @@
-import { EventDispatcher, EventDispatcherArgs } from "./event_dispatcher";
-import { Grid, GridArgs } from "./grid";
-import { Rectangle } from "./rectangle";
-import { Element } from "./element";
-import * as Game from "./game";
-import { Tween } from "./tween";
+import { EventDispatcher, EventDispatcherArgs } from "./event_dispatcher.js";
+import { Grid, GridArgs } from "./grid.js";
+import { Rectangle } from "./rectangle.js";
+import { Element } from "./element.js";
+import * as Game from "./game.js";
+import { Tween } from "./tween.js";
 
 export interface ElementGridArgs extends EventDispatcherArgs, GridArgs {
     squareSize: number;

@@ -1,5 +1,5 @@
-import { Bitmap, BitmapArgs } from "./bitmap";
-import { hasReached, TIME_TOLERANCE } from "./time";
+import { Bitmap, BitmapArgs } from "./bitmap.js";
+import { hasReached, TIME_TOLERANCE } from "./time.js";
 
 export interface SpriteArgs extends BitmapArgs {
     frameWidth: number;

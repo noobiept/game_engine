@@ -1,8 +1,8 @@
-import { Element, ElementArgs } from "./element";
-import * as CollisionDetection from "./collision-detection/collision_detection";
-import { takeOut } from "./element_list";
-import type { Renderer } from "./renderer/renderer";
-import * as Transform from "./transform";
+import { Element, ElementArgs } from "./element.js";
+import * as CollisionDetection from "./collision-detection/collision_detection.js";
+import { takeOut } from "./element_list.js";
+import type { Renderer } from "./renderer/renderer.js";
+import * as Transform from "./transform.js";
 
 /**
  * Get the elements given as `Element`, `...Element` or `Element[]`, in a new array (the given array can be one that

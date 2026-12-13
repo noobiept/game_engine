@@ -1,7 +1,7 @@
-import * as Vector from "../vector";
-import { Element } from "../element";
-import { CheckAll } from "./collision_check_all";
-import { SpatialPartition } from "./collision_spatial_partition";
+import * as Vector from "../vector.js";
+import { Element } from "../element.js";
+import { CheckAll } from "./collision_check_all.js";
+import { SpatialPartition } from "./collision_spatial_partition.js";
 
 export { CheckAll, SpatialPartition };
 

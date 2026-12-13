@@ -1,5 +1,5 @@
 import * as Utilities from "@drk4/utilities";
-import { hasReached } from "./time";
+import { hasReached } from "./time.js";
 
 export enum TweenAction {
     properties,

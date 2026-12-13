@@ -29,12 +29,12 @@
  *         expect( countCars() ).toBe( 1 );
  *     });
  */
-import * as Game from "./game";
-import * as Keyboard from "./keyboard";
-import { Preload } from "./preload";
-import type { Renderer, RendererType } from "./renderer/renderer";
-import * as Sound from "./sound";
-import { Tween } from "./tween";
+import * as Game from "./game.js";
+import * as Keyboard from "./keyboard.js";
+import { Preload } from "./preload.js";
+import type { Renderer, RendererType } from "./renderer/renderer.js";
+import * as Sound from "./sound.js";
+import { Tween } from "./tween.js";
 
 let restoreCanvas: (() => void) | null = null;
 let restoreFrames: (() => void) | null = null;

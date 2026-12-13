@@ -1,11 +1,11 @@
-import { Bullet } from "./bullet";
-import { Canvas } from "./canvas";
-import { Container } from "./container";
-import { Cooldown } from "./cooldown";
-import { Element } from "./element";
-import { Rectangle } from "./rectangle";
+import { Bullet } from "./bullet.js";
+import { Canvas } from "./canvas.js";
+import { Container } from "./container.js";
+import { Cooldown } from "./cooldown.js";
+import { Element } from "./element.js";
+import { Rectangle } from "./rectangle.js";
 import * as Utilities from "@drk4/utilities";
-import { hasReached, timePast } from "./time";
+import { hasReached, timePast } from "./time.js";
 
 export interface WeaponArgs {
     element: Element; // the associated element

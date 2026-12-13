@@ -75,7 +75,7 @@
     },
     "scripts": {
         "dev": "vite",
-        "build": "pnpm run typecheck && pnpm run build:clean && vite build --mode production && pnpm run build:types && pnpm run build:css",
+        "build": "pnpm run typecheck && pnpm run build:clean && vite build --mode production && pnpm run build:types && pnpm run build:css && pnpm run test:types",
         "build:clean": "rimraf dist/",
         "build:css": "node -e \"import('node:fs').then(fs => fs.copyFileSync('source/css/game_engine.css', 'dist/game_engine.css'))\"",
         "prepack": "pnpm run build",
@@ -88,6 +88,7 @@
         "preview": "vite preview",
         "test": "vitest run --coverage --project unit",
         "test:unit": "vitest run --project unit",
+        "test:types": "tsc --ignoreConfig --strict --noEmit --module nodenext tests/package.mts && tsc --ignoreConfig --strict --noEmit --module esnext --moduleResolution bundler tests/package.mts",
         "test:browser": "vitest run --project browser",
         "test:site": "node scripts/test-site.mjs",
         "lint": "eslint .",

@@ -1,4 +1,4 @@
-import type { GPUImage, WebGPUBackend } from "./webgpu_backend";
+import type { GPUImage, WebGPUBackend } from "./webgpu_backend.js";
 
 const SHELF_STEP = 8; // the heights of the shelves are a multiple of this, so that a shelf fits several
 

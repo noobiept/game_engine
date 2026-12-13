@@ -1,5 +1,5 @@
-import { Element, ElementArgs } from "./element";
-import type { Renderer } from "./renderer/renderer";
+import { Element, ElementArgs } from "./element.js";
+import type { Renderer } from "./renderer/renderer.js";
 
 export interface LightArgs extends ElementArgs {
     radius: number; // how far it reaches, in pixels
