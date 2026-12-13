@@ -317,6 +317,8 @@ tween.start();
 
 The ease function (the third argument of `to()`) changes the speed along the way. `Game.Tween.Ease` has the usual ones, the `Easing` of `@drk4/utilities` (see [easings.net](https://easings.net/) for how each one moves): `quadIn` starts slow, `quadOut` ends slow, `quadInOut` does both, and the same with `sine`, `cubic`, `quart`, `quint`, `expo` and `circ`. `backOut` and `elasticOut` go past the end value on the way (and `backIn` and `elasticIn` back from the start), and `bounceOut` bounces on it. The tween still ends on the end value (an `opacity` past `0` or `1` is drawn as `0` or `1`).
 
+Try [Tween Override](https://noobiept.github.io/game_engine/playground/#/examples/tween_override/tween_override.ts) in the playground. Click a track to interrupt a four-second slide with a half-second move. Green cancels both the slide and the pulse. Blue cancels only the slide. Red keeps both tweens running, so it jumps back to where the original slide has reached when the short move ends.
+
 ## Game loop
 
 Run your own logic on the loop with `Game.addToGameLoop()`. The callback receives `deltaTime`, the number of seconds since the last update. By default it runs every tick; pass a `delay` in seconds to run on an interval.

@@ -1,4 +1,4 @@
-import { Game, exampleRenderer, runOnLoad } from "../shared";
+import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(async function () {
     await Game.init({
@@ -18,12 +18,9 @@ runOnLoad(async function () {
     });
 
     const canvas = Game.getCanvas().getHtmlCanvasElement();
-    const canvasRect = canvas.getBoundingClientRect();
 
     canvas.addEventListener("click", function (event) {
-        const x = event.clientX - canvasRect.left;
-        const y = event.clientY - canvasRect.top;
-
+        const { x, y } = eventPosition(event);
         const gridPosition = grid.toGrid(x, y);
         const normalized = grid.normalizePosition(
             gridPosition.column,

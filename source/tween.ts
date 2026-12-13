@@ -57,7 +57,7 @@ export type TweenStep =
  *
  *     new Game.Tween( block, { override: 'properties' } ).to( { x: 200, y: 100 }, 0.1 ).start();
  *
- * Examples -- `2048`, `basic_example`, `clone`, `multiple_canvas`, `tween`
+ * Examples -- `2048`, `basic_example`, `clone`, `multiple_canvas`, `tween`, `tween_override`
  */
 export class Tween {
     static _tweens: Tween[] = [];

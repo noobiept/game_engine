@@ -1,0 +1,66 @@
+#Game-canvasContainer canvas.TweenOverride-field {
+    display: block;
+    margin-inline: auto;
+    max-width: 100%;
+    height: auto;
+    background: #101622;
+    cursor: crosshair;
+}
+
+#TweenOverride-menu {
+    display: grid;
+    grid-template-columns: 1fr 98px 84px;
+    align-items: center;
+    text-align: left;
+    box-sizing: border-box;
+    margin-inline: auto;
+    padding: 14px 18px;
+    gap: 10px;
+    border-top: 1px solid #38465c;
+    background: #101622;
+    color: #edf3ff;
+    font:
+        14px/1.4 system-ui,
+        sans-serif;
+}
+
+#TweenOverride-menu .Game-Button {
+    margin: 0;
+}
+
+#TweenOverride-menu button {
+    width: 100%;
+    border-radius: 7px;
+    padding: 8px;
+    font-weight: 650;
+    color: #101622;
+    background: #ffda8b;
+    text-decoration: none;
+}
+
+#TweenOverride-menu .Game-Button:last-child button {
+    color: #edf3ff;
+    background: #283449;
+}
+
+#TweenOverride-menu button:hover {
+    filter: brightness(1.15);
+}
+
+#TweenOverride-menu button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
+#TweenOverride-menu [role="status"] {
+    min-height: 2.8em;
+}
+
+@media (max-width: 499px) {
+    #TweenOverride-menu {
+        grid-template-columns: 1fr 1fr;
+    }
+    #TweenOverride-menu [role="status"] {
+        grid-column: 1 / -1;
+    }
+}

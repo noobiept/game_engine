@@ -44,8 +44,22 @@ runOnLoad(async function () {
         });
     tween1.start();
 
-    // example 2: the same move with different ease functions (they start and end together, but go at a different
-    // speed on the way, and some go past the end)
+    // Mark both endpoints and leave room for backOut and elasticOut to
+    // overshoot in either direction without hitting the labels or the edge.
+    const from = 155;
+    const to = 325;
+    for (const x of [from, to]) {
+        canvas.addChild(
+            new Game.Rectangle({
+                x,
+                y: 75,
+                width: 1,
+                height: 140,
+                color: "#bbc7d6",
+            }),
+        );
+    }
+
     const eases: EasingName[] = [
         "linear",
         "quadIn",
@@ -66,7 +80,7 @@ runOnLoad(async function () {
             textBaseline: "middle",
         });
         const rect = new Game.Rectangle({
-            x: 110,
+            x: from,
             y: y,
             width: 10,
             height: 10,
@@ -79,9 +93,9 @@ runOnLoad(async function () {
             const ease = Game.Tween.Ease[name];
 
             new Game.Tween(rect)
-                .to({ x: 390 }, 2, ease)
+                .to({ x: to }, 2, ease)
                 .wait(1)
-                .to({ x: 110 }, 2, ease)
+                .to({ x: from }, 2, ease)
                 .wait(1)
                 .call(race)
                 .start();

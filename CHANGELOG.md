@@ -76,6 +76,9 @@ they draw, and `Game.init()` has to be awaited: see the
   took 3.3 seconds before drawing; it takes about 14 ms. A container's size
   covers where its children are when it's read (it was where they were when
   the last one was added or removed).
+- The `tween_override` example lets you interrupt a four-second slide with
+  a half-second move. Replay it to compare which squares keep pulsing and
+  which one returns to its original slide.
 - Updated the development tools to Node.js 26.15.0, pnpm 12.29.0, Vite
   8.4.2, Vitest 5.1.2 and Playwright 1.66.0. TypeScript stays on 6.0.3 for
   compatibility with TypeDoc and typescript-eslint.
@@ -190,6 +193,8 @@ they draw, and `Game.init()` has to be awaited: see the
   made while the loop is paused.
 - A `Text` can be created before `Game.init()` (it measured itself with the
   game's canvas).
+- The `grid` example tracks clicks after a resize. In `tween`, the
+  `backOut` and `elasticOut` squares stay visible as they pass the endpoints.
 
 ## [4.5.0] - 2026-12-08
 

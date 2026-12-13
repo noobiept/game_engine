@@ -50,9 +50,105 @@ try {
         await run("ripple_garden");
         await checkGardenMenu(page);
     }
+    // Advance the examples explicitly so that slow frames don't affect the checks.
+    await page.clock.install({ time: new Date(0) });
+    await page.clock.pauseAt(new Date(1000));
+    await run("tween_override");
+    await checkTweenOverride(page);
+    await page.setViewportSize({ width: 800, height: 662 });
+    await run("grid");
+    await checkGrid(page);
+    await run("tween");
+    await checkEasing(page);
 } finally {
     await browser?.close();
     await server.close();
+}
+
+async function checkGrid(page) {
+    const canvas = page.locator("canvas");
+    await canvas.waitFor();
+    await page.setViewportSize({ width: 600, height: 662 });
+    await canvas.click({ position: { x: 150, y: 150 } });
+    await page.clock.runFor(50);
+    assert.equal(
+        await canvas.evaluate(
+            (el) => el.getContext("2d").getImageData(150, 150, 1, 1).data[2],
+        ),
+        255,
+        "Grid places the blue cell under the pointer after resizing",
+    );
+}
+
+async function checkEasing(page) {
+    const canvas = page.locator("canvas");
+    await canvas.waitFor();
+    // At each peak the whole square should be visible beyond the endpoint.
+    const checkPeak = async (ms, y, left, right) => {
+        await page.clock.runFor(ms);
+        const blue = await canvas.evaluate(
+            (el, { y, left, right }) => {
+                const row = el
+                    .getContext("2d")
+                    .getImageData(left, y, right - left, 1);
+                return row.data.filter(
+                    (value, i) => i % 4 === 2 && value === 255,
+                ).length;
+            },
+            { y, left, right },
+        );
+        assert.ok(blue >= 10, `Clipped easing square on row ${y}`);
+    };
+    await checkPeak(270, 115, 330, 400); // elasticOut
+    await checkPeak(890, 95, 330, 400); // backOut
+    await checkPeak(2110, 115, 80, 150); // elasticOut, returning
+    await checkPeak(890, 95, 80, 150); // backOut, returning
+}
+
+// Sample the squares just above the track lines on a scaled canvas.
+async function checkTweenOverride(page) {
+    const canvas = page.locator("canvas");
+    const interrupt = page.getByRole("button", { name: "Interrupt" });
+    await interrupt.waitFor();
+    const opacity = (x) =>
+        canvas.evaluate((el, x) => {
+            const ctx = el.getContext("2d");
+            return [63, 163, 263].map(
+                (y) => ctx.getImageData(x, y, 1, 1).data[3],
+            );
+        }, x);
+
+    await page.clock.runFor(1000);
+    const box = await canvas.boundingBox();
+    await page.mouse.click(box.x + box.width * 0.7, box.y + box.height / 2);
+    await page.clock.runFor(400);
+    assert.ok(
+        (await opacity(320)).every((value) => value > 0),
+        "All three move toward the click",
+    );
+    await page.clock.runFor(400);
+    const [green, blue, red] = await opacity(364);
+    assert.ok(green > 0 && blue > 0);
+    assert.equal(red, 0);
+    assert.ok(
+        (await opacity(238))[2] > 0,
+        "Red resumed its original four-second slide",
+    );
+    await page.clock.runFor(600);
+    const [still, pulsing] = await opacity(364);
+    assert.equal(still, green);
+    assert.ok(pulsing > blue);
+
+    await page.getByRole("button", { name: "Replay" }).press("Enter");
+    await page.clock.runFor(4100);
+    assert.ok((await opacity(484)).every((value) => value > 0));
+    await interrupt.press("Space");
+    await page.clock.runFor(1000);
+    assert.ok(
+        (await opacity(148))[2] > 0,
+        "Late interruptions start a fresh slide",
+    );
+    console.log("Checked Tween Override with pointer and keyboard input.");
 }
 
 // Keep each control and counter in its place when values change.
