@@ -1,3 +1,5 @@
+/** @module Game */
+
 import * as CollisionDetection from "./collision-detection/collision_detection";
 import * as HighScore from "./highscore";
 import * as Html from "./html";

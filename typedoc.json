@@ -1,0 +1,20 @@
+{
+    "$schema": "https://typedoc.org/schema.json",
+    "entryPoints": ["source/index.ts", "source/testing.ts"],
+    "out": "build/docs",
+    "name": "Game Engine",
+    "includeVersion": true,
+    "readme": "README.md",
+    "excludePrivate": true,
+    "excludeProtected": true,
+    "intentionallyNotExported": [
+        "EventListener",
+        "Position",
+        "TweenProperties"
+    ],
+    "navigationLinks": {
+        "Examples": "https://noobiept.github.io/game_engine/playground/",
+        "GitHub": "https://github.com/noobiept/game_engine"
+    },
+    "treatWarningsAsErrors": true
+}

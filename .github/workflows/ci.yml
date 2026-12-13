@@ -75,3 +75,9 @@ jobs:
 
             - name: Test in Chromium (the 2d context and WebGPU)
               run: pnpm run test:browser
+
+            - name: Build documentation and examples
+              run: pnpm run site
+
+            - name: Check the playground under the GitHub Pages path
+              run: pnpm run test:site

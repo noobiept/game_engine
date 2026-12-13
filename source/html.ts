@@ -205,7 +205,7 @@ export class HtmlContainer extends HtmlElement {
      *     addChild( element1, element2 );
      *     addChild( [ element1, element2 ] );
      *
-     * @param args `HtmlElement` or `...HtmlElement` or `HtmlElement[]`.
+     * @param children `HtmlElement` or `...HtmlElement` or `HtmlElement[]`.
      */
     addChild(children: HtmlElement | HtmlElement[]): void;
     addChild(...elements: HtmlElement[]): void;
@@ -230,7 +230,7 @@ export class HtmlContainer extends HtmlElement {
      *     removeChild( element1, element2 );
      *     removeChild( [ element1, element2 ] );
      *
-     * @param args `HtmlElement` or `...HtmlElement` or `HtmlElement[]`.
+     * @param children `HtmlElement` or `...HtmlElement` or `HtmlElement[]`.
      */
     removeChild(children: HtmlElement | HtmlElement[]): void;
     removeChild(...elements: HtmlElement[]): void;

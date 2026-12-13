@@ -360,7 +360,7 @@ export class Movement {
     /**
      * Its called in every update. This is going to be assigned to a different movement logic method, depending on the current movement type.
      *
-     * @param delta Time elapsed since the last update.
+     * @param _delta Time elapsed since the last update.
      */
     logic(_delta: number) {
         // empty

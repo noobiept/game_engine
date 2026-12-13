@@ -1,5 +1,7 @@
 const searchParams = new URLSearchParams(window.location.search);
 const modulePath = searchParams.get("module");
+// Only load bundled modules, both in development and on the static site.
+const modules = import.meta.glob(["/examples/*/*.ts", "!/examples/_test/**"]);
 const LOG_LIMIT = 100;
 
 type ConsoleMethod = "log" | "info" | "warn" | "error";
@@ -263,7 +265,11 @@ function mirrorConsoleToUi() {
 }
 
 function setExampleBase(modulePath: string) {
-    const moduleUrl = new URL(modulePath, window.location.href);
+    // Resolve assets from the example's own directory, even under a Pages project path.
+    const moduleUrl = new URL(
+        modulePath.slice("/examples/".length),
+        window.location.href,
+    );
     const baseHref = new URL(".", moduleUrl).href;
     let baseElement = document.head.querySelector("base");
 
@@ -319,8 +325,11 @@ if (!modulePath) {
     showError("Missing ?module=... query parameter.");
 } else {
     try {
+        if (!Object.prototype.hasOwnProperty.call(modules, modulePath)) {
+            throw new Error("Unknown example.");
+        }
         setExampleBase(modulePath);
-        await import(/* @vite-ignore */ modulePath);
+        await modules[modulePath]();
     } catch (error) {
         reportError(error);
         showError(

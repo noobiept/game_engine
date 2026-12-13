@@ -1,7 +1,7 @@
 # @drk4/game-engine
 
 [![npm version](https://img.shields.io/npm/v/@drk4/game-engine.svg)](https://www.npmjs.com/package/@drk4/game-engine)
-[![license](https://img.shields.io/npm/l/@drk4/game-engine.svg)](license.txt)
+[![license](https://img.shields.io/npm/l/@drk4/game-engine.svg)](https://github.com/noobiept/game_engine/blob/master/license.txt)
 
 A small TypeScript-first 2D game engine for browser games rendered with the HTML canvas, with its 2d context or with WebGPU. It provides the pieces most simple games need:
 
@@ -14,7 +14,7 @@ A small TypeScript-first 2D game engine for browser games rendered with the HTML
 - **Collision detection** — category-based collisions, with a spatial-partition mode for many elements.
 - **HTML helpers** — lightweight, styled UI helpers like buttons, menus, and messages, which work from the keyboard and with screen readers.
 
-The full API reference is in [docs/README.md](docs/README.md), and runnable examples live in [examples/](examples/).
+Browse the [API reference](https://noobiept.github.io/game_engine/modules.html) or [run the examples](https://noobiept.github.io/game_engine/playground/) with Canvas 2D or WebGPU.
 
 ## Contents
 
@@ -83,7 +83,7 @@ When your game extends the engine's classes, enable [`noImplicitOverride`](https
 
 ## Upgrading
 
-The changes in each version are in the [changelog](CHANGELOG.md). To update a game from v4 to v5, or from v3 to v4, follow the [migration guide](MIGRATION.md).
+The changes in each version are in the [changelog](https://github.com/noobiept/game_engine/blob/master/CHANGELOG.md). To update a game from v4 to v5, or from v3 to v4, follow the [migration guide](https://github.com/noobiept/game_engine/blob/master/MIGRATION.md).
 
 ## Getting started
 
@@ -441,6 +441,8 @@ await Game.init({
 });
 ```
 
+Choose the grid size so that a cell is at least as wide and tall as the largest collider after scaling and rotation. In this example, each cell is 40 × 40 pixels. The grid uses the center of each shape on the canvas, including its parent transforms and text alignment.
+
 ## Renderers
 
 The game draws with the canvas' 2d context, unless `Game.init()` is given another renderer:
@@ -457,8 +459,8 @@ Game.getCanvas().getRenderer().type; // "webgpu" or "2d"
 ```
 
 - `"2d"` (the default) draws with the canvas' 2d context, in every browser.
-- `"webgpu"` draws with [WebGPU](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API). `Game.init()` rejects when the browser doesn't have it.
-- `"auto"` is WebGPU when the browser has it, and the 2d context otherwise.
+- `"webgpu"` draws with [WebGPU](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API). `Game.init()` rejects if the device or canvas context is unavailable. A game already running keeps its canvas and renderer.
+- `"auto"` tries WebGPU first. If setup fails, it tries the 2d context on a fresh canvas.
 
 The elements look the same with both (the edges of the shapes differ by a few pixels). WebGPU draws the rectangles, circles and images of a frame together on the GPU, so it keeps up with many more elements: thousands of bullets, particles or tiles.
 
@@ -470,9 +472,13 @@ With WebGPU:
 
 - The canvas has no 2d context: `getHtmlCanvasElement().getContext("2d")` gives `null`. Draw on it through the renderer.
 - An image from another site is drawn only if its server allows it ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTML/CORS_enabled_image)), and the image asks for it (`image.crossOrigin = "anonymous"`, before its `src`). Otherwise it's skipped, with a warning. The 2d context draws it, but then the canvas can't be read.
-- If the GPU stops (its driver restarts, for example), the engine asks the browser for it again, and goes on drawing once it's back.
+- Paint a source canvas before passing it to `drawImage()`. WebGPU uploads it on its first draw in each frame and again if its size changes. Further paints at the same size appear in the next frame.
+- The full image must fit the device's texture size limit, even for a small crop. WebGPU skips an oversized image and warns once per source. Other draws in the frame continue.
+- If the device is lost, the engine requests a replacement and resumes drawing when it becomes available. If that request fails, the next `Game.init()` with `"webgpu"` or `"auto"` tries again.
 
 ## Lights
+
+The canvas reads `canvas.ambientLight` at the start of each frame. A change made while drawing takes effect on the next frame. Custom elements can add lights with `renderer.drawLight()` and read the last frame's `renderer.lightCount`.
 
 A canvas is lit once it has an ambient light, the light that reaches everything on it: what's drawn is multiplied by it, and by the lights (`Game.Light`) where they reach. Black is pitch dark but for the lights, and white leaves the colors as they are. Until a canvas has one (`null`, the default), its lights aren't drawn, and nothing changes.
 
@@ -521,7 +527,7 @@ Game.addElement(
 );
 ```
 
-A `Sparks` element draws all of its sparks itself (they aren't elements), so a burst is cheap. Each spark flies in a random direction, from a third of its `distance` to all of it, and lasts from half of its `duration` to all of it. Its `random` option takes the utilities' `seededRandom()`, for the same sparks from the same seed.
+A `Sparks` element draws all of its sparks itself (they aren't elements), so a burst is cheap. Each spark flies in a random direction, from a third of its `distance` to all of it, and lasts from half of its `duration` to all of it. Its `random` option accepts a function such as `Math.random` (the default) or a generator from the utilities' `seededRandom(42)` for reproducible bursts.
 
 To see how many lights a game draws, the renderer has the count of the last frame: `Game.getCanvas().getRenderer().lightCount`.
 
@@ -557,7 +563,7 @@ renderer.draw2D(-size, -size, size * 2, size * 2, (ctx) => {
 });
 ```
 
-With WebGPU, what a function draws is copied to the GPU in each frame. For a drawing that doesn't change in each frame, give a `Game.Drawing2D` instead: WebGPU keeps it on the GPU (at the element's scale, and turns it like an image), until its `redraw()` is called. The `custom_element` example draws its stars this way:
+The context starts with the current opacity in `globalAlpha`. It applies to each paint operation, including overlapping fills. WebGPU copies a function's output to the GPU in each frame. For a drawing that changes infrequently, use `Game.Drawing2D`. WebGPU reuses it until the box, scale or opacity changes, or until you call `redraw()`. The `custom_element` example draws its stars this way:
 
 ```ts
 class Star extends Game.Circle {
@@ -740,18 +746,21 @@ test("a car spawns every 2 seconds", function () {
 
 ## Documentation
 
-The full API reference is available in [docs/README.md](docs/README.md).
+The [documentation site](https://noobiept.github.io/game_engine/) covers the [engine](https://noobiept.github.io/game_engine/modules/Game.html) and its [testing helpers](https://noobiept.github.io/game_engine/modules/testing.html). Try the [examples](https://noobiept.github.io/game_engine/playground/) or browse their [source code](https://github.com/noobiept/game_engine/tree/master/examples).
 
-There are also many runnable examples in the [examples/](examples/) directory. Inside this repository, run `pnpm run dev` to browse them locally.
+- Run `pnpm run dev` to work on the examples locally.
+- Run `pnpm run docs` to generate the API reference from the README and TypeScript comments.
+- Run `pnpm run site` to build the full site, then `pnpm exec vite preview --outDir build/docs` to preview it. The generated files in `build/docs/` are ignored by Git.
 
 ## Release
 
-1. Run the checks (`pnpm run format:check`, `pnpm run typecheck:all`, `pnpm run lint`, `pnpm test`, `pnpm run test:browser` and `pnpm run build`), and try the examples (`pnpm run dev`) in the different browsers. The browser tests draw the same scenes with the 2d context and with WebGPU in Chromium, and compare them (install it once with `pnpm exec playwright install --only-shell chromium`).
-2. Update the version in `package.json`, the `CHANGELOG.md` and the API reference (`pnpm run docs`), and commit.
+1. Run the checks (`pnpm run format:check`, `pnpm run typecheck:all`, `pnpm run lint`, `pnpm test`, `pnpm run test:browser`, `pnpm run build`, `pnpm run site` and `pnpm run test:site`), and try the examples (`pnpm run dev`) in the different browsers. The browser tests draw the same scenes with the 2d context and with WebGPU in Chromium, and compare them (install it once with `pnpm exec playwright install --only-shell chromium`).
+2. Update the version in `package.json` and the `CHANGELOG.md`, then commit the source changes.
 3. Tag the commit and push it (`git tag vX.Y.Z` and `git push origin master vX.Y.Z`).
 4. The `release` workflow stages the package on npm (with provenance), then approve it on [npmjs.com](https://www.npmjs.com/package/@drk4/game-engine) to publish it.
-5. Before announcing it, check that it installs: npm can list a new version a minute before its files can be downloaded.
+5. The [Documentation workflow](https://github.com/noobiept/game_engine/actions/workflows/docs.yml) deploys the API reference and examples for that tag to GitHub Pages. You can also run it manually from Actions.
+6. Before announcing it, check that it installs: npm can list a new version a minute before its files can be downloaded.
 
 ## License
 
-[MIT](license.txt)
+[MIT](https://github.com/noobiept/game_engine/blob/master/license.txt)

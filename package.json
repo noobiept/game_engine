@@ -68,7 +68,6 @@
         "prettier": "^3.10.1",
         "rimraf": "^6.1.4",
         "typedoc": "^0.28.20",
-        "typedoc-plugin-markdown": "^4.14.1",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.72.2",
         "vite": "^8.3.8",
@@ -90,13 +89,13 @@
         "test": "vitest run --coverage --project unit",
         "test:unit": "vitest run --project unit",
         "test:browser": "vitest run --project browser",
+        "test:site": "node scripts/test-site.mjs",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
         "format": "prettier . --write",
         "format:check": "prettier . --check",
-        "docs": "pnpm run docs:clean && pnpm run docs:build",
-        "docs:clean": "rimraf docs/",
-        "docs:build": "typedoc --plugin typedoc-plugin-markdown --out docs/ source/index.ts --name \"Game Engine\" --readme none --formatWithPrettier"
+        "docs": "typedoc",
+        "site": "pnpm run docs && node scripts/build-examples.mjs"
     },
     "dependencies": {
         "@drk4/utilities": "^9.1.0"
