@@ -86,6 +86,7 @@ const STYLE: TextStyle = {
 };
 
 type FakeContext = {
+    globalAlpha?: number;
     canvas: HTMLCanvasElement;
     calls: unknown[][];
     textAlign?: CanvasTextAlign;
@@ -368,6 +369,25 @@ describe("WebGPURenderer", function () {
         ]);
     });
 
+    test("negative image extents grow backwards and clip both axes proportionally", function () {
+        const image = loadedImage(40, 20);
+        renderer.beginFrame();
+        renderer.drawImage(image, 50, 30, -60, -40, 130, 90, -120, -80);
+        renderer.drawImage(image, 50, 0, 10, 10, 0, 0, 10, 10); // fully clipped
+        renderer.drawImage(image, 0, 0, 0, 10, 0, 0, 10, 10);
+        renderer.endFrame();
+
+        const quads = drawnQuads();
+        expect(quads).toHaveLength(1);
+        expect(bounds(quads[0])).toEqual([30, 30, 110, 70]);
+        expect([
+            quads[0][0].u,
+            quads[0][0].v,
+            quads[0][2].u,
+            quads[0][2].v,
+        ]).toEqual([0, 0, 1, 1]);
+    });
+
     test("an image is uploaded again when its source changes, and a canvas in each frame it's drawn", function () {
         const image = loadedImage(40, 20);
         const source = document.createElement("canvas");
@@ -464,7 +484,8 @@ describe("WebGPURenderer", function () {
             42 / 1024,
             21 / 1024,
         ]);
-        expect(quad[0].alpha).toBe(128);
+        expect(ctx.globalAlpha).toBe(0.5);
+        expect(quad[0].alpha).toBe(255);
     });
 
     test("a draw2D() function is drawn only in the canvas: turned, cut at its edges, or not at all", function () {
@@ -583,6 +604,23 @@ describe("WebGPURenderer", function () {
 
         frame([-20, -10, 40, 20]);
         expect(draw).toHaveBeenCalledTimes(3);
+    });
+
+    test("a Drawing2D is reused only for paints at the same opacity", function () {
+        const alphas: number[] = [];
+        const drawing = new Drawing2D((ctx) => alphas.push(ctx.globalAlpha));
+
+        renderer.beginFrame();
+        renderer.draw2D(0, 0, 10, 10, drawing);
+        renderer.multiplyOpacity(0.5);
+        renderer.draw2D(0, 0, 10, 10, drawing);
+        renderer.draw2D(0, 0, 10, 10, drawing);
+        renderer.endFrame();
+
+        expect(alphas).toEqual([1, 0.5]);
+        expect(drawnQuads().map((quad) => quad[0].alpha)).toEqual([
+            255, 255, 255,
+        ]);
     });
 
     test("a Drawing2D is drawn at its scale, and turned like an image (it's not drawn again)", function () {
@@ -971,8 +1009,7 @@ describe("WebGPURenderer lights", function () {
     });
 
     test("a lit frame is drawn on a texture, the lights on a light map (that starts with the ambient light), and it's multiplied by them on the canvas", function () {
-        renderer.setAmbientLight("rgba(255, 0, 0, 0.5)");
-        renderer.beginFrame();
+        renderer.beginFrame("rgba(255, 0, 0, 0.5)");
         renderer.fillRect(0, 0, 10, 10, "#ff0000");
         renderer.save();
         renderer.translate(100, 50);
@@ -1029,8 +1066,7 @@ describe("WebGPURenderer lights", function () {
     });
 
     test("a light without a radius or any light isn't drawn", function () {
-        renderer.setAmbientLight("#000000");
-        renderer.beginFrame();
+        renderer.beginFrame("#000000");
         renderer.drawLight(0, 0, 0, "#ffffff", 1, 2);
         renderer.drawLight(0, 0, 10, "#ffffff", 0, 2);
         renderer.drawLight(0, 0, 10, "rgba(255, 255, 255, 0)", 1, 2);
@@ -1048,8 +1084,7 @@ describe("WebGPURenderer lights", function () {
         renderer.endFrame();
         expect(renderer.lightCount).toBe(0);
 
-        renderer.setAmbientLight("#000000");
-        renderer.beginFrame();
+        renderer.beginFrame("#000000");
         renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
         renderer.drawLight(5, 5, 10, "#ffffff", 1, 2);
         renderer.drawLight(0, 0, 0, "#ffffff", 1, 2);
@@ -1063,16 +1098,14 @@ describe("WebGPURenderer lights", function () {
         expect(renderer.lightCount).toBe(0);
     });
 
-    test("an ambient light set during a frame lights the next one, and taking it away stops it", function () {
+    test("switching the ambient light on and off changes only the selected frame", function () {
         renderer.beginFrame();
-        renderer.setAmbientLight("#000000");
         renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
         renderer.endFrame();
         expect(passes()).toHaveLength(1);
 
-        renderer.beginFrame();
+        renderer.beginFrame("#000000");
         renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
-        renderer.setAmbientLight(null);
         renderer.endFrame();
         expect(passes()).toHaveLength(4);
 
@@ -1088,7 +1121,7 @@ describe("WebGPURenderer lights", function () {
                 .filter(([descriptor]) => descriptor.usage === 0x28)
                 .map(([descriptor]) => descriptor.size);
         const frame = (lights: number) => {
-            renderer.beginFrame();
+            renderer.beginFrame("#000000");
 
             for (let a = 0; a < lights; a++) {
                 renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
@@ -1097,7 +1130,6 @@ describe("WebGPURenderer lights", function () {
             renderer.endFrame();
         };
 
-        renderer.setAmbientLight("#000000");
         frame(1);
         frame(2);
         frame(5);
@@ -1328,7 +1360,7 @@ describe("WebGPURenderer GPUDrawing", function () {
 
         expect(working.renders).toHaveLength(1);
         expect(submits()).toHaveLength(2); // the working one's, and the frame's
-        expect(drawnQuads()).toHaveLength(2);
+        expect(fake.pass.drawIndexed).toHaveBeenCalledTimes(1); // only the working drawing
 
         // a setUp() that throws is called again the next time
         const other = new FakeDrawing();

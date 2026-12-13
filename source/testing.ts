@@ -196,14 +196,6 @@ export class RecordingRenderer implements Renderer {
         return args;
     }
 
-    beginFrame(...args: Parameters<Renderer["beginFrame"]>) {
-        this.calls.push({ method: "beginFrame", args });
-    }
-
-    endFrame(...args: Parameters<Renderer["endFrame"]>) {
-        this.calls.push({ method: "endFrame", args });
-    }
-
     save(...args: Parameters<Renderer["save"]>) {
         this.calls.push({ method: "save", args });
     }
@@ -258,9 +250,5 @@ export class RecordingRenderer implements Renderer {
 
     drawLight(...args: Parameters<Renderer["drawLight"]>) {
         this.calls.push({ method: "drawLight", args });
-    }
-
-    setAmbientLight(...args: Parameters<Renderer["setAmbientLight"]>) {
-        this.calls.push({ method: "setAmbientLight", args });
     }
 }

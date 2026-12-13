@@ -52,6 +52,7 @@ export class Circle extends Element {
         this._radius = value;
         this._width = this._height = value * 2;
         this._half_width = this._half_height = value;
+        this._shapeChanged();
     }
 
     get radius() {

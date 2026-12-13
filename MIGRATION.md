@@ -44,6 +44,8 @@ The compiler doesn't report a missing `await`. ESLint's [`no-floating-promises`]
 | `ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h)`          | `renderer.drawImage(image, sx, sy, sw, sh, x, y, w, h)` |
 | `ctx.fillText(text, x, y)`, `ctx.strokeText()`              | `renderer.drawText(x, y, lines, style)`                 |
 
+The canvas manages the frame and reads `canvas.ambientLight` once at its start. Custom elements contribute lights through `renderer.drawLight()`. The current opacity applies to each paint inside `draw2D()`.
+
 Draw the rest (paths, gradients, shadows) in `draw2D()`, which gives the 2d context to draw in a box around the element, from its top-left corner. What's outside the box is cut off, with every renderer, so make it big enough: a line's width, and its sharp corners (`lineJoin`), go past the shape it outlines. To draw with WebGPU later, a drawing that doesn't change in each frame is better as a `Game.Drawing2D` (see [Custom elements](README.md#custom-elements)).
 
 ```ts

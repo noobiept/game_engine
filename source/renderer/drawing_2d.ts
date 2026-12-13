@@ -1,6 +1,6 @@
 /**
  * A drawing with the 2d context, for `Renderer.draw2D()`, which the renderer can keep instead of drawing it in each
- * frame: WebGPU keeps it as a texture, until `redraw()` is called (or it's drawn in another box, or at another scale).
+ * frame: WebGPU keeps it as a texture, until `redraw()` is called (or it's drawn in another box, or at another scale or opacity).
  * The 2d context draws it in each frame, like a function.
  *
  * Keep it in the element, and call `redraw()` when what it draws changes:

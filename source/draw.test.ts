@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Bitmap } from "./bitmap";
 import { Canvas } from "./canvas";
+import type { FrameRenderer } from "./renderer/renderer";
 import { Circle } from "./circle";
 import { Container } from "./container";
 import { Rectangle } from "./rectangle";
@@ -216,20 +217,17 @@ describe("how the elements draw themselves", function () {
         const shown = new Circle({ x: 1, y: 2, radius: 3, color: "red" });
         const hidden = new Circle({ x: 4, y: 5, radius: 6, color: "red" });
 
-        (canvas as unknown as { _renderer: RecordingRenderer })._renderer =
-            renderer;
+        const frame = canvas.getRenderer() as FrameRenderer;
+        const begin = vi.spyOn(frame, "beginFrame");
+        const end = vi.spyOn(frame, "endFrame");
+        const circle = vi.spyOn(frame, "fillCircle");
         canvas.addChild(shown, hidden);
         hidden.visible = false;
         canvas.draw();
 
-        expect(canvas.getRenderer()).toBe(renderer);
-        expect(renderer.calls).toEqual([
-            { method: "beginFrame", args: [] },
-            ...placed(1, 2, {
-                method: "fillCircle",
-                args: [0, 0, 3, "red"],
-            }),
-            { method: "endFrame", args: [] },
-        ]);
+        expect(begin).toHaveBeenCalledWith(null);
+        expect(begin).toHaveBeenCalledBefore(circle);
+        expect(circle).toHaveBeenCalledExactlyOnceWith(0, 0, 3, "red");
+        expect(circle).toHaveBeenCalledBefore(end);
     });
 });

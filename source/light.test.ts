@@ -140,18 +140,13 @@ describe("Light", function () {
 });
 
 describe("Canvas.ambientLight", function () {
-    test("isn't set by default, and is given to the renderer when it's set (or taken away)", function () {
-        const renderer = canvas.getRenderer();
-        const setAmbientLight = vi.spyOn(renderer, "setAmbientLight");
-
-        expect(canvas.ambientLight).toBe(null);
-
+    test("the canvas owns ambient light, initially off", function () {
+        expect(canvas.getRenderer()).not.toHaveProperty("setAmbientLight");
+        expect(canvas.ambientLight).toBeNull();
         canvas.ambientLight = "#101018";
         expect(canvas.ambientLight).toBe("#101018");
-
         canvas.ambientLight = null;
-        expect(canvas.ambientLight).toBe(null);
-        expect(setAmbientLight.mock.calls).toEqual([["#101018"], [null]]);
+        expect(canvas.ambientLight).toBeNull();
     });
 
     test("can be set when the canvas is created", function () {

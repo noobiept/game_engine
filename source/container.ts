@@ -1,4 +1,5 @@
 import { Element, ElementArgs } from "./element";
+import * as CollisionDetection from "./collision-detection/collision_detection";
 import { takeOut } from "./element_list";
 import type { Renderer } from "./renderer/renderer";
 import * as Transform from "./transform";
@@ -72,7 +73,7 @@ export class Container extends Element {
      *
      * Throws if an element was destroyed (with `destroy()`), or when adding a container to itself or to one of its children.
      *
-     * @param elements Either `Element` or `...Element` or `Element[]`.
+     * @param children Either `Element` or `...Element` or `Element[]`.
      */
     addChild(children: Element | readonly Element[]): void;
     addChild(...elements: Element[]): void;
@@ -100,6 +101,7 @@ export class Container extends Element {
         }
 
         this._size_changed = true;
+        this._shapeChanged();
     }
 
     /**
@@ -111,7 +113,7 @@ export class Container extends Element {
      *     removeChild( element1, element2 );
      *     removeChild( [ element1, element2 ] );
      *
-     * @param args Either `Element` or `...Element` or `Element[]`.
+     * @param children Either `Element` or `...Element` or `Element[]`.
      * @return If any of the elements was a child (and was detached).
      */
     removeChild(children: Element | readonly Element[]): boolean;
@@ -135,6 +137,7 @@ export class Container extends Element {
 
         if (removed) {
             this._size_changed = true;
+            this._shapeChanged();
         }
 
         return removed;
@@ -154,6 +157,7 @@ export class Container extends Element {
 
         if (removed.length > 0) {
             this._size_changed = true;
+            this._shapeChanged();
         }
     }
 
@@ -170,6 +174,7 @@ export class Container extends Element {
         }
 
         this._size_changed = true;
+        this._shapeChanged();
     }
 
     /**
@@ -221,6 +226,11 @@ export class Container extends Element {
 
         for (const child of this._children) {
             child._attach();
+        }
+
+        // A compound collider can measure its children's bounds once they're attached.
+        if (this._children.length > 1) {
+            this._shapeChanged();
         }
     }
 
@@ -436,7 +446,7 @@ export class Container extends Element {
     }
 
     override set width(width: number) {
-        this._size_changed = false;
+        this._updateSize();
         this._width = width;
         this._half_width = width / 2;
     }
@@ -447,7 +457,7 @@ export class Container extends Element {
     }
 
     override set height(height: number) {
-        this._size_changed = false;
+        this._updateSize();
         this._height = height;
         this._half_height = height / 2;
     }
@@ -476,49 +486,51 @@ export class Container extends Element {
         }
     }
 
+    override _invalidateTransform() {
+        super._invalidateTransform();
+        for (const child of this._children) {
+            child._invalidateTransform();
+            if (child.category !== 0) {
+                CollisionDetection.updateElement(child);
+            }
+        }
+    }
+
+    override _collisionCenter(): { x: number; y: number } {
+        // Single-shape containers (such as bullets) need no polygon calculation.
+        if (this._children.length === 1) {
+            return this._children[0]._collisionCenter();
+        }
+
+        const bounds = this.toAxisAligned();
+        if (!bounds) {
+            return super._collisionCenter();
+        }
+        return {
+            x: (bounds.minX + bounds.maxX) / 2,
+            y: (bounds.minY + bounds.maxY) / 2,
+        };
+    }
+
     /**
      * Calculates an axis-aligned rectangle from the rotated shape.
      */
     override toAxisAligned() {
-        const length = this._children.length;
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
 
-        if (length === 0) {
-            return null;
-        }
-
-        let minX = this.x;
-        let maxX = minX;
-        let minY = this.y;
-        let maxY = minY;
-
-        for (let a = this._children.length - 1; a >= 0; a--) {
-            const rect = this._children[a].toAxisAligned();
-
+        for (const child of this._children) {
+            const rect = child.toAxisAligned();
             if (rect) {
-                if (rect.minX < minX) {
-                    minX = rect.minX;
-                }
-
-                if (rect.maxX > maxX) {
-                    maxX = rect.maxX;
-                }
-
-                if (rect.minY < minY) {
-                    minY = rect.minY;
-                }
-
-                if (rect.maxY > maxY) {
-                    maxY = rect.maxY;
-                }
+                minX = Math.min(minX, rect.minX);
+                maxX = Math.max(maxX, rect.maxX);
+                minY = Math.min(minY, rect.minY);
+                maxY = Math.max(maxY, rect.maxY);
             }
         }
-
-        return {
-            minX: minX,
-            maxX: maxX,
-            minY: minY,
-            maxY: maxY,
-        };
+        return minX === Infinity ? null : { minX, maxX, minY, maxY };
     }
 
     /**

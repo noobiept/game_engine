@@ -5,7 +5,7 @@ import * as Keyboard from "./keyboard";
 import * as Utilities from "@drk4/utilities";
 import * as CollisionDetection from "./collision-detection/collision_detection";
 import * as Sound from "./sound";
-import { Canvas } from "./canvas";
+import { Canvas, type CanvasArgs } from "./canvas";
 import type { Container } from "./container";
 import { Tween } from "./tween";
 import { hasReached, timePast } from "./time";
@@ -13,6 +13,7 @@ import {
     _reset as resetRenderer,
     _setUp as setUpRenderer,
     _use as useRenderer,
+    type RendererBackend,
     type RendererOption,
 } from "./renderer/renderer";
 
@@ -107,7 +108,7 @@ export interface InitArgs {
  *
  * @param args Initialization options.
  * @return Resolves once the game is ready. Rejects (keeping the previous game, if any) with an unknown `renderer`,
- *         with `"webgpu"` when the browser doesn't have it, or when `init()` is called again before this one is ready
+ *         with `"webgpu"` if setup fails, or when `init()` is called again before this one is ready
  *         (the last one sets up the game).
  */
 export async function init(args: InitArgs) {
@@ -123,7 +124,21 @@ export async function init(args: InitArgs) {
         );
     }
 
-    useRenderer(renderer);
+    // A canvas that failed to configure WebGPU can't be reused for a 2D context.
+    const options = {
+        width: args.width,
+        height: args.height,
+        label: args.label,
+    };
+    let canvas: Canvas;
+    try {
+        canvas = prepareCanvas(options, renderer);
+    } catch (error) {
+        if (args.renderer !== "auto" || renderer.type !== "webgpu") {
+            throw error;
+        }
+        canvas = prepareCanvas(options, { type: "2d" });
+    }
 
     if (INITIALIZED) {
         teardown();
@@ -139,11 +154,6 @@ export async function init(args: InitArgs) {
     // set up the collision detection first, so it's ready when elements are added
     CollisionDetection.init(args.collision);
 
-    const canvas = new Canvas({
-        width: args.width,
-        height: args.height,
-        label: args.label,
-    });
     addCanvas(canvas);
 
     Sound.init();
@@ -156,6 +166,17 @@ export async function init(args: InitArgs) {
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     startGameLoop();
+}
+
+// Leave the current game and its choice of renderer intact if the new context fails.
+function prepareCanvas(options: CanvasArgs, backend: RendererBackend) {
+    const previous = useRenderer(backend);
+    try {
+        return new Canvas(options);
+    } catch (error) {
+        useRenderer(previous);
+        throw error;
+    }
 }
 
 /**
@@ -438,7 +459,7 @@ export function _getRenderAlpha() {
 
 /**
  * The number of the last collision check (it goes up right before each one, and isn't reset). The elements keep the
- * number their vertices were calculated with, so they're calculated again (at most once) after the logic moved them.
+ * number their vertices were calculated with, so they're recalculated on demand after the logic runs.
  */
 export function _getCheckNumber() {
     return CHECK_NUMBER;

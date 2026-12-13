@@ -1,6 +1,6 @@
 import type { Drawing2D } from "./drawing_2d";
 import type { GPUDrawing } from "./gpu_drawing";
-import type { Renderer, RendererImage, TextStyle } from "./renderer";
+import type { FrameRenderer, RendererImage, TextStyle } from "./renderer";
 import { parseColor } from "./webgpu/color";
 import { resolveTextAlign } from "./text_align";
 
@@ -61,12 +61,11 @@ export function drawTextLines(
  * A lit canvas (with an ambient light) has a light map, another canvas of its size: each frame starts it with the
  * ambient light, adds the lights to it (each one a radial gradient), and multiplies what was drawn by it at the end.
  */
-export class Canvas2DRenderer implements Renderer {
+export class Canvas2DRenderer implements FrameRenderer {
     readonly type = "2d";
     lightCount = 0;
     protected _canvas: HTMLCanvasElement;
     protected _ctx: CanvasRenderingContext2D;
-    protected _ambient: string | null = null;
     protected _light_map: CanvasRenderingContext2D | null = null; // made when the canvas is lit
     protected _lit = false; // the current frame is lit (the canvas had an ambient light when it started)
     protected _frame_lights = 0; // the lights drawn in the current frame
@@ -82,15 +81,15 @@ export class Canvas2DRenderer implements Renderer {
         this._ctx = ctx;
     }
 
-    beginFrame() {
+    beginFrame(ambientLight: string | null = null) {
         const width = this._canvas.width;
         const height = this._canvas.height;
 
         this._frame_lights = 0;
         this._ctx.clearRect(0, 0, width, height);
-        this._lit = this._ambient !== null;
+        this._lit = ambientLight !== null;
 
-        if (this._ambient === null) {
+        if (ambientLight === null) {
             return;
         }
 
@@ -101,7 +100,7 @@ export class Canvas2DRenderer implements Renderer {
         lights.globalCompositeOperation = "source-over";
         lights.fillStyle = "black";
         lights.fillRect(0, 0, width, height);
-        lights.fillStyle = this._ambient;
+        lights.fillStyle = ambientLight;
         lights.fillRect(0, 0, width, height);
         lights.globalCompositeOperation = "lighter";
     }
@@ -175,10 +174,6 @@ export class Canvas2DRenderer implements Renderer {
         lights.fillStyle = gradient;
         lights.fill();
         this._frame_lights++;
-    }
-
-    setAmbientLight(color: string | null) {
-        this._ambient = color;
     }
 
     /**

@@ -70,5 +70,6 @@ export class Bitmap extends Element {
         this._half_width = newImage.width / 2;
         this._half_height = newImage.height / 2;
         this._image = newImage;
+        this._shapeChanged();
     }
 }

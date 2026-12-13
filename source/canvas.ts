@@ -1,6 +1,10 @@
 import { Element } from "./element";
 import { takeOut } from "./element_list";
-import { _createRenderer, type Renderer } from "./renderer/renderer";
+import {
+    _createRenderer,
+    type FrameRenderer,
+    type Renderer,
+} from "./renderer/renderer";
 import * as Utilities from "@drk4/utilities";
 
 /**
@@ -42,11 +46,10 @@ export interface CanvasArgs {
  */
 export class Canvas {
     _canvas: HTMLCanvasElement;
-    protected _renderer: Renderer;
+    protected _renderer: FrameRenderer;
 
     protected _width: number;
     protected _height: number;
-    protected _ambient_light: string | null = null;
 
     protected _children: Element[];
 
@@ -72,9 +75,7 @@ export class Canvas {
         this.eventsEnabled = true;
         this.updateOnLoop = true;
 
-        if (typeof args.ambientLight !== "undefined") {
-            this.ambientLight = args.ambientLight;
-        }
+        this.ambientLight = args.ambientLight ?? null;
     }
 
     /**
@@ -83,14 +84,7 @@ export class Canvas {
      * black is pitch dark but for the lights, and white leaves the colors as they are. Where nothing is drawn is dark
      * too, so the canvas isn't transparent: draw what isn't lit (a menu, the score) on another canvas, on top of it.
      */
-    get ambientLight() {
-        return this._ambient_light;
-    }
-
-    set ambientLight(color: string | null) {
-        this._ambient_light = color;
-        this._renderer.setAmbientLight(color);
-    }
+    ambientLight: string | null;
 
     /**
      * Add elements to this canvas (drawn on top of the current elements).
@@ -102,7 +96,7 @@ export class Canvas {
      *
      * Throws if an element was destroyed (with `destroy()`).
      *
-     * @param args Either an `Element`, or `...Element` or an `Element[]`
+     * @param children Either an `Element`, or `...Element` or an `Element[]`
      */
     addChild(children: Element | readonly Element[]): void;
     addChild(...elements: Element[]): void;
@@ -129,7 +123,7 @@ export class Canvas {
      *     removeChild( element1, element2 );
      *     removeChild( [ element1, element2 ] );
      *
-     * @param args Either an `Element` or `...Element` or an `Element[]`
+     * @param children Either an `Element` or `...Element` or an `Element[]`
      * @return If any of the elements was in this canvas (and was detached).
      */
     removeChild(children: Element | readonly Element[]): boolean;
@@ -282,7 +276,7 @@ export class Canvas {
         const renderer = this._renderer;
         const length = this._children.length;
 
-        renderer.beginFrame();
+        renderer.beginFrame(this.ambientLight);
 
         for (let a = 0; a < length; a++) {
             const element = this._children[a];
@@ -385,7 +379,7 @@ export class Canvas {
     /**
      * @return What draws on this canvas (it's given to the elements' `drawElement()`).
      */
-    getRenderer() {
+    getRenderer(): Renderer {
         return this._renderer;
     }
 

@@ -67,7 +67,8 @@ export interface TextArgs extends ElementArgs {
  * Examples -- `2048`, `clone`, `collision_detection`, `game_loop_callbacks`, `preload`, `snake`
  */
 export class Text extends Element {
-    textAlign: CanvasTextAlign;
+    protected _text_align: CanvasTextAlign;
+    protected _resolved_align?: CanvasTextAlign;
     fill: boolean; // fill or stroke text
     color: string;
 
@@ -122,7 +123,7 @@ export class Text extends Element {
         this._font_family = args.fontFamily;
         this._font = args.fontSize + "px " + args.fontFamily;
         this._text_baseline = args.textBaseline;
-        this.textAlign = args.textAlign;
+        this._text_align = args.textAlign;
         this.text = args.text;
 
         this.color = args.color;
@@ -170,6 +171,25 @@ export class Text extends Element {
             lineHeight: this._font_size,
         });
         renderer.restore();
+    }
+
+    get textAlign() {
+        return this._text_align;
+    }
+
+    set textAlign(value: CanvasTextAlign) {
+        this._text_align = value;
+        this._shapeChanged();
+    }
+
+    // The page direction can change outside the game loop.
+    protected override _currentVertices() {
+        const align = resolveTextAlign(this.textAlign);
+        if (this._resolved_align !== align) {
+            this._resolved_align = align;
+            this._vertices_check = -1;
+        }
+        return super._currentVertices();
     }
 
     /**
@@ -234,6 +254,7 @@ export class Text extends Element {
         this._height = this._box_bottom - this._box_top;
         this._half_width = this._width / 2;
         this._half_height = this._height / 2;
+        this._shapeChanged();
     }
 
     /**

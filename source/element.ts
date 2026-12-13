@@ -75,8 +75,8 @@ export abstract class Element extends EventDispatcher {
     opacity: number; // value between 0 and 1 (it's drawn as `0` below it, and `1` above it)
     visible: boolean; // whether the element is drawn or not
 
-    scaleX: number;
-    scaleY: number;
+    protected _scale_x = 1;
+    protected _scale_y = 1;
 
     grid_data: any; // can be used by a grid class that needs to save extra information in the element
     collision_data: any; // can be used by a collision detection algorithm
@@ -142,9 +142,6 @@ export abstract class Element extends EventDispatcher {
         this.visible = true;
         this.opacity = 1;
 
-        this.scaleX = 1;
-        this.scaleY = 1;
-
         this._vertices = null;
         this._vertices_check = -1;
         this._rotation = 0;
@@ -193,10 +190,9 @@ export abstract class Element extends EventDispatcher {
     }
 
     /**
-     * The polygon of this element on the canvas (its corners, or 16 points around a circle), as the collision
-     * detection sees it. It's only calculated when it's needed (by the collision detection when it compares this
-     * element with another, the mouse events, `getVertices()`), at most once per update, from where the element is
-     * after the logic. So here it can be out of date (or `null`): use `getVertices()` instead.
+     * The last polygon used for collision and mouse events. The engine calculates it on demand
+     * and caches it until the next update or a change to the shape or its transform. This value
+     * can be stale or null. Call `getVertices()` for the current shape.
      */
     get vertices() {
         return this._vertices;
@@ -301,7 +297,7 @@ export abstract class Element extends EventDispatcher {
      * Logic code here (runs every update/tick).
      * Set the `_has_logic` property to `true` for this to get called.
      *
-     * @param deltaTime Time elapsed since the last update.
+     * @param _deltaTime Time elapsed since the last update.
      */
     logic(_deltaTime: number) {
         // optional
@@ -369,22 +365,53 @@ export abstract class Element extends EventDispatcher {
      * Calculate the vertices from the current position/scale/rotation of this element, and of the containers it's in.
      */
     _refreshVertices() {
-        const containers: Container[] = [];
-        let parent = this._container;
+        this.updateVertices(this._parentTransform());
+    }
 
-        while (parent !== null) {
-            containers.push(parent);
-            parent = parent._container;
+    protected _parentTransform(): Readonly<Transform.Matrix> {
+        const parent = this._container;
+        if (parent === null) {
+            return Transform.IDENTITY;
+        }
+        const outer = parent._parentTransform();
+        if (
+            parent.x === 0 &&
+            parent.y === 0 &&
+            parent.rotation === 0 &&
+            parent.scaleX === 1 &&
+            parent.scaleY === 1
+        ) {
+            return outer;
         }
 
-        // from the outermost container in, like `Container.updateVertices()` passes its transform to its children
-        let transform: Readonly<Transform.Matrix> = Transform.IDENTITY;
+        return parent._transformIn(outer);
+    }
 
-        for (let a = containers.length - 1; a >= 0; a--) {
-            transform = containers[a]._transformIn(transform);
+    /** Center of the box in canvas coordinates for the spatial grid. */
+    _collisionCenter(): { x: number; y: number } {
+        const x = this._boxOffsetX();
+        const y = this._boxOffsetY();
+        if (x === 0 && y === 0) {
+            return this._originOnCanvas();
         }
 
-        this.updateVertices(transform);
+        return Transform.apply(
+            this._transformIn(this._parentTransform()),
+            x,
+            y,
+        );
+    }
+
+    // A centered child shares its container's origin even when the container rotates.
+    protected _originOnCanvas(): { x: number; y: number } {
+        if (this._container && this.x === 0 && this.y === 0) {
+            return this._container._originOnCanvas();
+        }
+
+        const parent = this._parentTransform();
+        return parent === Transform.IDENTITY
+            ? this
+            : Transform.apply(parent, this.x, this.y);
     }
 
     mouseClickEvents(x: number, y: number, event: MouseEvent) {
@@ -444,6 +471,7 @@ export abstract class Element extends EventDispatcher {
         this._half_width = width / 2;
         this._height = height;
         this._half_height = height / 2;
+        this._shapeChanged();
     }
 
     /**
@@ -490,6 +518,22 @@ export abstract class Element extends EventDispatcher {
         };
     }
 
+    get scaleX() {
+        return this._scale_x;
+    }
+    set scaleX(value: number) {
+        this._scale_x = value;
+        this._positionChanged();
+    }
+
+    get scaleY() {
+        return this._scale_y;
+    }
+    set scaleY(value: number) {
+        this._scale_y = value;
+        this._positionChanged();
+    }
+
     /**
      * @returns Rotation in radians.
      */
@@ -502,6 +546,7 @@ export abstract class Element extends EventDispatcher {
      */
     set rotation(angle: number) {
         this._rotation = angle;
+        this._positionChanged();
     }
 
     /**
@@ -510,7 +555,7 @@ export abstract class Element extends EventDispatcher {
      * @param radians Rotation in radians.
      */
     rotate(radians: number) {
-        this._rotation = radians;
+        this.rotation = radians;
     }
 
     /**
@@ -519,7 +564,7 @@ export abstract class Element extends EventDispatcher {
      * @param degrees Rotation in degrees.
      */
     rotateDegrees(degrees: number) {
-        this._rotation = (Math.PI / 180) * degrees;
+        this.rotation = (Math.PI / 180) * degrees;
     }
 
     /**
@@ -582,6 +627,7 @@ export abstract class Element extends EventDispatcher {
     _attach() {
         if (!this._attached) {
             this._attached = true;
+            this._vertices_check = -1;
 
             CollisionDetection.addElement(this);
         }
@@ -717,7 +763,24 @@ export abstract class Element extends EventDispatcher {
      * Let the collision detection know the position changed (some algorithms keep track of the positions).
      */
     protected _positionChanged() {
+        this._invalidateTransform();
+        this._shapeChanged();
+    }
+
+    /** A parent's transform also moves its descendants on the canvas. */
+    _invalidateTransform() {
+        this._vertices_check = -1;
+    }
+
+    /** A shape change can move the center of a compound collider as well. */
+    protected _shapeChanged() {
+        this._vertices_check = -1;
         CollisionDetection.updateElement(this);
+        for (let parent = this._container; parent; parent = parent._container) {
+            if (parent.category !== 0) {
+                CollisionDetection.updateElement(parent);
+            }
+        }
     }
 
     /**
@@ -767,6 +830,7 @@ export abstract class Element extends EventDispatcher {
     set width(width: number) {
         this._width = width;
         this._half_width = width / 2;
+        this._shapeChanged();
     }
 
     get height() {
@@ -776,6 +840,7 @@ export abstract class Element extends EventDispatcher {
     set height(height: number) {
         this._height = height;
         this._half_height = height / 2;
+        this._shapeChanged();
     }
 
     get halfWidth() {

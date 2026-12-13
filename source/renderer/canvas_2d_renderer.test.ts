@@ -361,8 +361,7 @@ describe("Canvas2DRenderer lights", function () {
     });
 
     test("a lit frame starts the light map with the ambient light (over darkness), adds the lights in the coordinate system, and multiplies what was drawn by it", function () {
-        renderer.setAmbientLight("#203040");
-        renderer.beginFrame();
+        renderer.beginFrame("#203040");
         renderer.fillRect(0, 0, 10, 10, "red");
         renderer.drawLight(5, 6, 10, "#ffa500", 1, 2);
         renderer.endFrame();
@@ -401,8 +400,7 @@ describe("Canvas2DRenderer lights", function () {
     });
 
     test("a light fades from its color (times its intensity and the opacity) at its center, to nothing at its edge", function () {
-        renderer.setAmbientLight("black");
-        renderer.beginFrame();
+        renderer.beginFrame("black");
         renderer.multiplyOpacity(0.5);
         renderer.drawLight(0, 0, 10, "rgb(255, 128, 0)", 4, 1);
         renderer.drawLight(0, 0, 10, "rgb(255, 128, 0)", 1, 0);
@@ -427,8 +425,7 @@ describe("Canvas2DRenderer lights", function () {
     });
 
     test("a light without a radius or any light isn't drawn", function () {
-        renderer.setAmbientLight("black");
-        renderer.beginFrame();
+        renderer.beginFrame("black");
         renderer.drawLight(0, 0, 0, "#ffffff", 1, 2);
         renderer.drawLight(0, 0, 10, "#ffffff", 0, 2);
         renderer.drawLight(0, 0, 10, "rgba(255, 255, 255, 0)", 1, 2);
@@ -446,8 +443,7 @@ describe("Canvas2DRenderer lights", function () {
         renderer.endFrame();
         expect(renderer.lightCount).toBe(0);
 
-        renderer.setAmbientLight("black");
-        renderer.beginFrame();
+        renderer.beginFrame("black");
         renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
         renderer.drawLight(5, 5, 10, "#ffffff", 1, 2);
         renderer.drawLight(0, 0, 0, "#ffffff", 1, 2);
@@ -461,18 +457,16 @@ describe("Canvas2DRenderer lights", function () {
         expect(renderer.lightCount).toBe(0);
     });
 
-    test("an ambient light set during a frame lights the next one, and taking it away stops it", function () {
+    test("switching the ambient light on and off changes only the selected frame", function () {
         renderer.beginFrame();
-        renderer.setAmbientLight("black");
         renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
         renderer.endFrame();
 
         expect(gradients).toHaveLength(0);
         expect(log.some(([call]) => call === "drawImage")).toBe(false);
 
-        renderer.beginFrame();
+        renderer.beginFrame("black");
         renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
-        renderer.setAmbientLight(null);
         renderer.endFrame();
 
         expect(gradients).toHaveLength(1);
@@ -487,12 +481,11 @@ describe("Canvas2DRenderer lights", function () {
     });
 
     test("the light map follows the canvas' size", function () {
-        renderer.setAmbientLight("black");
-        renderer.beginFrame();
+        renderer.beginFrame("black");
         renderer.endFrame();
 
         main.width = 300;
-        renderer.beginFrame();
+        renderer.beginFrame("black");
         renderer.endFrame();
 
         expect(lightCanvas()?.width).toBe(300);
@@ -501,9 +494,7 @@ describe("Canvas2DRenderer lights", function () {
 
     test("throws without a 2d context for the light map", function () {
         vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null);
-        renderer.setAmbientLight("black");
-
-        expect(() => renderer.beginFrame()).toThrow(
+        expect(() => renderer.beginFrame("black")).toThrow(
             "Unable to create the 2D context of the lights.",
         );
     });

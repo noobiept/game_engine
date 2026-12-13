@@ -61,6 +61,12 @@ jobs:
             - name: Test
               run: pnpm test
 
+            - name: Install Chromium
+              run: pnpm exec playwright install --with-deps --only-shell chromium
+
+            - name: Test Canvas 2D and WebGPU in Chromium
+              run: pnpm run test:browser
+
             # runs `prepack` (typecheck and build), then uploads to the stage queue,
             # where a maintainer has to approve it (with 2FA) on npmjs.com before it is released
             # `--provenance` makes the job fail instead of silently publishing without it

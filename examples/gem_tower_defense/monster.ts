@@ -99,27 +99,22 @@ export class Monster extends Game.Circle {
     }
 
     override logic(deltaTime: number) {
-        if (this._slow_time > 0) {
-            this._slow_time -= deltaTime;
-
-            if (this._slow_time <= 0) {
-                this._slow = 0;
-            }
+        // Only the part of the step before expiry is slowed.
+        const slowed = Math.min(deltaTime, this._slow_time);
+        this.movement.movementSpeed = this.speed;
+        this.movement.logic(deltaTime - slowed * this._slow);
+        this._slow_time -= slowed;
+        if (this._slow_time <= 0) {
+            this._slow = 0;
         }
-
-        this.movement.movementSpeed = this.speed * (1 - this._slow);
-        this.movement.logic(deltaTime);
 
         if (this._poison_time > 0) {
             const time = Math.min(deltaTime, this._poison_time);
-
-            this._poison_time -= deltaTime;
-
+            this.damage(this._poison * time);
+            this._poison_time -= time;
             if (this._poison_time <= 0) {
                 this._poison = 0;
             }
-
-            this.damage(this._poison * time);
         }
     }
 

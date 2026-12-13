@@ -72,16 +72,6 @@ export interface Renderer {
     readonly lightCount: number;
 
     /**
-     * Start a new frame: clear the canvas. Called by the canvas, before it draws its elements.
-     */
-    beginFrame(): void;
-
-    /**
-     * Finish the frame. Called by the canvas, after it draws its elements.
-     */
-    endFrame(): void;
-
-    /**
      * Keep the current coordinate system and opacity, to bring them back with `restore()`.
      */
     save(): void;
@@ -145,6 +135,9 @@ export interface Renderer {
 
     /**
      * Draw a part of an image (the source rectangle) in the destination rectangle, scaled to fit it.
+     * A source rectangle that extends past the image clips the corresponding part of the destination.
+     * WebGPU snapshots a source canvas on its first draw each frame and again on resize. Finish painting
+     * it before drawing from it. Images larger than the device texture limit are skipped with a warning.
      */
     drawImage(
         image: RendererImage,
@@ -176,7 +169,7 @@ export interface Renderer {
      * the box on a separate canvas first. The context is restored after it, so `draw` can change its settings.
      *
      * A function is called in each frame. With WebGPU, what it draws is copied to the GPU each time, so for a drawing
-     * that doesn't change in each frame, give a `Drawing2D`: WebGPU keeps it until its `redraw()` is called.
+     * that doesn't change in each frame, give a `Drawing2D`: WebGPU reuses it at the same scale, box and opacity until `redraw()`.
      */
     draw2D(
         x: number,
@@ -204,7 +197,7 @@ export interface Renderer {
 
     /**
      * Light the canvas with a round light, centered on the given position in the current coordinate system (its scale
-     * makes it an ellipse). It only lights a canvas that has an ambient light (see `setAmbientLight()`), and does
+     * makes it an ellipse). It only lights a canvas that has an ambient light (see `Canvas.ambientLight`), and does
      * nothing otherwise. The lights of a frame add up, on top of the ambient light, and what's drawn in the frame (before
      * or after them) is multiplied by them.
      *
@@ -222,13 +215,12 @@ export interface Renderer {
         intensity: number,
         falloff: number,
     ): void;
+}
 
-    /**
-     * Light the canvas: what's drawn on it is multiplied by this color (the light that reaches everything), and by the
-     * lights drawn with `drawLight()`. Where nothing is drawn is dark too, so the canvas is no longer transparent.
-     * `null` (the default) doesn't light it.
-     */
-    setAmbientLight(color: string | null): void;
+/** The canvas controls the frame and supplies its ambient light once per frame. */
+export interface FrameRenderer extends Renderer {
+    beginFrame(ambientLight: string | null): void;
+    endFrame(): void;
 }
 
 /**
@@ -257,7 +249,15 @@ export async function _setUp(option: RendererOption): Promise<RendererBackend> {
         );
     }
 
-    const gpu = await WebGPUBackend.get();
+    let gpu;
+    try {
+        gpu = await WebGPUBackend.get();
+    } catch (error) {
+        if (option === "auto") {
+            return CANVAS_2D;
+        }
+        throw error;
+    }
 
     if (gpu !== null) {
         return { type: "webgpu", gpu };
@@ -274,7 +274,9 @@ export async function _setUp(option: RendererOption): Promise<RendererBackend> {
  * Make the new canvases' renderers with this.
  */
 export function _use(backend: RendererBackend) {
+    const previous = BACKEND;
     BACKEND = backend;
+    return previous;
 }
 
 /**
@@ -287,7 +289,7 @@ export function _reset() {
 /**
  * Create the renderer that draws on the given canvas.
  */
-export function _createRenderer(canvas: HTMLCanvasElement): Renderer {
+export function _createRenderer(canvas: HTMLCanvasElement): FrameRenderer {
     if (BACKEND.type === "webgpu") {
         return new WebGPURenderer(canvas, BACKEND.gpu);
     }

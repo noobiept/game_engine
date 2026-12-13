@@ -39,7 +39,7 @@ interface PartitionData {
 
 /**
  * Useful when there's lots of elements in the game.
- * Need to make sure no element is bigger than the size of a partition.
+ * Each collider's bounds on the canvas, after transforms, must fit within the size of one partition.
  *
  * The canvas is divided in a grid of `partitions` x `partitions` cells, and each element is placed in the cell of its center position,
  * so an element only needs to be compared with the elements in the same and neighbor cells.
@@ -60,11 +60,12 @@ interface PartitionData {
  *             canvasHeight: height,
  *             partitions: 10
  *         });
- *     Game.init({ container: document.body, width, height, collision });
+ *     await Game.init({ container: document.body, width, height, collision });
  *
  * Examples -- `collision_spatial_partition`, `bullet_hell`
  */
 export class SpatialPartition implements CollisionDetectionAlgorithm {
+    protected _direction = typeof document === "undefined" ? "" : document.dir;
     _grid_size: number;
     _partition_width: number;
     _partition_height: number;
@@ -152,6 +153,16 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
     }
 
     checkCollision() {
+        // The page can change the alignment of "start" and "end" labels without
+        // changing an element property. This also moves compound colliders.
+        const direction = typeof document === "undefined" ? "" : document.dir;
+        if (direction !== this._direction) {
+            this._direction = direction;
+            for (const element of this._elements) {
+                this.update(element);
+            }
+        }
+
         // the grids can't change while we're going through them (the elements that change are updated after)
         this._checking = true;
 
@@ -358,8 +369,9 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
             // the cell of its center position. An element whose center is just outside the canvas (in the ring of
             // cells around the grid) can still overlap elements inside, so it's put in the closest cell of the grid
             const size = this._grid_size;
-            const x = Math.floor(element.x / this._partition_width);
-            const y = Math.floor(element.y / this._partition_height);
+            const center = element._collisionCenter();
+            const x = Math.floor(center.x / this._partition_width);
+            const y = Math.floor(center.y / this._partition_height);
 
             // written this way so `NaN` is rejected as well
             if (x >= -1 && x <= size && y >= -1 && y <= size) {

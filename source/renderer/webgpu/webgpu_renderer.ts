@@ -2,7 +2,7 @@ import { drawTextLines } from "../canvas_2d_renderer";
 import { resolveTextAlign } from "../text_align";
 import type { Drawing2D } from "../drawing_2d";
 import type { GPUDrawing, GPUDrawingTarget } from "../gpu_drawing";
-import type { Renderer, RendererImage, TextStyle } from "../renderer";
+import type { FrameRenderer, RendererImage, TextStyle } from "../renderer";
 import { Atlas, type AtlasRegion } from "./atlas";
 import { type Color, packColor, parseColor, WHITE } from "./color";
 import { QuadBatch, type Transform } from "./quad_batch";
@@ -122,7 +122,7 @@ function clip(
  * A lit canvas (with an ambient light) is drawn on a texture first. The lights are drawn on a light map, which starts
  * with the ambient light and adds them up, and the last pass multiplies the drawing by it, on the canvas.
  */
-export class WebGPURenderer implements Renderer {
+export class WebGPURenderer implements FrameRenderer {
     readonly type = "webgpu";
     lightCount = 0;
 
@@ -132,6 +132,7 @@ export class WebGPURenderer implements Renderer {
     protected _generation = -1; // the backend's device that this renderer is set up with
     protected _drawing = false; // if the current frame is drawn (not while the device is being replaced)
 
+    protected _retired: GPUTexture[] = []; // images replaced before their draws were submitted
     protected _batch = new QuadBatch<GPUImage>();
     protected _vertices: GPUBuffer | null = null;
     protected _samples: GPUTexture | null = null; // what's drawn, with several samples per pixel (then averaged on the canvas)
@@ -147,7 +148,6 @@ export class WebGPURenderer implements Renderer {
     protected _gpu_targets = new Map<GPUDrawing, GPUTarget>(); // the textures of the `GPUDrawing`s (kept a while after they're drawn)
     protected _gpu_pending: GPUTarget[] = []; // the ones drawn in this frame, to render before it's drawn
 
-    protected _ambient: Color | null = null;
     protected _frame_ambient: Color | null = null; // the ambient light of the current frame (when it started)
     protected _lights: number[] = []; // the vertices of the lights of this frame
     protected _light_vertices: GPUBuffer | null = null;
@@ -210,7 +210,7 @@ export class WebGPURenderer implements Renderer {
         this._generation = this._gpu.generation;
     }
 
-    beginFrame() {
+    beginFrame(ambientLight: string | null = null) {
         const device = this._gpu.device;
 
         this._drawing =
@@ -225,12 +225,14 @@ export class WebGPURenderer implements Renderer {
         this._gpu.nextFrame();
         this._frame++;
         this._batch.clear();
+        this._releaseRetired(); // if the last frame was abandoned
         this._freeTransient(); // if the last frame wasn't finished
         this._scratch_used = 0;
         this._transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
         this._opacity = 1;
         this._saved.length = 0;
-        this._frame_ambient = this._ambient;
+        this._frame_ambient =
+            ambientLight === null ? null : parseColor(ambientLight);
         this._lights.length = 0;
         this._gpu_pending.length = 0;
     }
@@ -328,6 +330,9 @@ export class WebGPURenderer implements Renderer {
             pass.setIndexBuffer(gpu.indices(batch.quadCount), "uint32");
 
             for (const draw of batch.draws) {
+                if (drawings.skipped?.has(draw.texture)) {
+                    continue;
+                }
                 pass.setBindGroup(1, draw.texture.bindGroup);
                 pass.drawIndexed(draw.quadCount * 6, 1, draw.firstQuad * 6);
             }
@@ -340,10 +345,11 @@ export class WebGPURenderer implements Renderer {
         }
 
         device.queue.submit([encoder.finish()]);
+        this._releaseRetired();
         this._release();
 
         // once the frame is drawn
-        if (drawings.failed) {
+        if (drawings.skipped) {
             throw drawings.error;
         }
     }
@@ -354,10 +360,10 @@ export class WebGPURenderer implements Renderer {
      * submitted, and its texture keeps what it had), and one whose commands aren't valid only loses them (the GPU
      * rejects a whole submit).
      *
-     * @return The first error that was thrown.
+     * @return The targets to omit from this frame and the first error that was thrown.
      */
     protected _renderDrawings(device: GPUDevice) {
-        let failed = false;
+        let skipped: Set<GPUImage> | undefined;
         let error: unknown = undefined;
 
         for (const target of this._gpu_pending) {
@@ -376,14 +382,15 @@ export class WebGPURenderer implements Renderer {
                 device.queue.submit([encoder.finish()]);
                 target.version = drawing.version;
             } catch (thrown) {
-                if (!failed) {
-                    failed = true;
+                if (!skipped) {
+                    skipped = new Set();
                     error = thrown;
                 }
+                skipped.add(target.image);
             }
         }
 
-        return { failed, error };
+        return { skipped, error };
     }
 
     drawLight(
@@ -424,10 +431,6 @@ export class WebGPURenderer implements Renderer {
                 exponent,
             );
         }
-    }
-
-    setAmbientLight(color: string | null) {
-        this._ambient = color === null ? null : parseColor(color);
     }
 
     /**
@@ -713,23 +716,61 @@ export class WebGPURenderer implements Renderer {
             return;
         }
 
-        const texture = this._gpu.image(image);
+        if (
+            sourceWidth === 0 ||
+            sourceHeight === 0 ||
+            width === 0 ||
+            height === 0
+        ) {
+            return;
+        }
+
+        const texture = this._gpu.image(image, this._retired);
 
         if (texture === null) {
             return;
         }
 
+        // Like Canvas 2D, negative extents extend to the left or up without flipping.
+        if (sourceWidth < 0) {
+            sourceX += sourceWidth;
+            sourceWidth = -sourceWidth;
+        }
+        if (sourceHeight < 0) {
+            sourceY += sourceHeight;
+            sourceHeight = -sourceHeight;
+        }
+        if (width < 0) {
+            x += width;
+            width = -width;
+        }
+        if (height < 0) {
+            y += height;
+            height = -height;
+        }
+
+        // Clip in source pixels before calculating UVs. Otherwise the sampler repeats
+        // the outermost texels across the part of the quad outside the source.
+        const left = Math.max(0, sourceX);
+        const top = Math.max(0, sourceY);
+        const right = Math.min(texture.width, sourceX + sourceWidth);
+        const bottom = Math.min(texture.height, sourceY + sourceHeight);
+        if (!(left < right && top < bottom)) {
+            return;
+        }
+        const scaleX = width / sourceWidth;
+        const scaleY = height / sourceHeight;
         this._batch.add(
             texture,
             this._transform,
-            x,
-            y,
-            width,
-            height,
-            sourceX / texture.width,
-            sourceY / texture.height,
-            (sourceX + sourceWidth) / texture.width,
-            (sourceY + sourceHeight) / texture.height,
+            x + (left - sourceX) * scaleX,
+            y + (top - sourceY) * scaleY,
+            (right - left) * scaleX,
+            (bottom - top) * scaleY,
+            left / texture.width,
+            top / texture.height,
+            right / texture.width,
+            bottom / texture.height,
             packColor(WHITE, this._opacity),
         );
     }
@@ -823,7 +864,7 @@ export class WebGPURenderer implements Renderer {
             return;
         }
 
-        // drawn at the coordinate system's scale, and turned like an image: kept while it's drawn at the same one
+        // Keep the raster at this scale and opacity. Rotation is applied when drawing the quad.
         const t = this._transform;
         const scaleX = round(Math.hypot(t.a, t.b));
         const scaleY = round(Math.hypot(t.c, t.d));
@@ -836,6 +877,7 @@ export class WebGPURenderer implements Renderer {
             "drawing",
             drawingId(draw),
             draw.version,
+            this._opacity,
             scaleX,
             scaleY,
             x,
@@ -856,7 +898,10 @@ export class WebGPURenderer implements Renderer {
                 0,
                 0,
                 scaleY,
-                (ctx) => draw.draw(ctx),
+                (ctx) => {
+                    ctx.globalAlpha = this._opacity;
+                    draw.draw(ctx);
+                },
             );
 
             raster = {
@@ -1118,7 +1163,7 @@ export class WebGPURenderer implements Renderer {
             raster.v0,
             raster.u1,
             raster.v1,
-            packColor(WHITE, this._opacity),
+            packColor(WHITE, raster.onCanvas ? this._opacity : 1),
         );
     }
 
@@ -1186,6 +1231,8 @@ export class WebGPURenderer implements Renderer {
                     t.f - top + originY,
                 );
                 clip(ctx, x, y, width, height);
+                // Opacity applies to each paint, including where two paints overlap.
+                ctx.globalAlpha = this._opacity;
                 draw(ctx);
             },
         );
@@ -1201,7 +1248,7 @@ export class WebGPURenderer implements Renderer {
             painted.v0,
             painted.u1,
             painted.v1,
-            packColor(WHITE, this._opacity),
+            packColor(WHITE, 1),
         );
     }
 
@@ -1256,16 +1303,18 @@ export class WebGPURenderer implements Renderer {
                 this._transient.push(region);
             }
         } else {
-            // a transparent column and row past them (sizing the canvas clears it, and resets the context)
+            // Leave a transparent column and row when the device limit allows it.
+            const width = Math.min(maxSize, pixelsWidth + 1);
+            const height = Math.min(maxSize, pixelsHeight + 1);
             image = keep
-                ? this._takeImage(pixelsWidth + 1, pixelsHeight + 1, maxSize)
-                : this._scratchImage(pixelsWidth + 1, pixelsHeight + 1);
+                ? this._takeImage(width, height, maxSize)
+                : this._scratchImage(width, height);
 
             const ctx = this._gpu.scratch();
             const canvas = ctx.canvas;
 
-            canvas.width = pixelsWidth + 1;
-            canvas.height = pixelsHeight + 1;
+            canvas.width = width;
+            canvas.height = height;
             paint(ctx, 0, 0);
             this._gpu.upload(canvas, image, canvas.width, canvas.height);
         }
@@ -1338,6 +1387,13 @@ export class WebGPURenderer implements Renderer {
         }
 
         return this._gpu.createImage(roundedWidth, roundedHeight);
+    }
+
+    protected _releaseRetired() {
+        for (const texture of this._retired) {
+            texture.destroy();
+        }
+        this._retired.length = 0;
     }
 
     /**

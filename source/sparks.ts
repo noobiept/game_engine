@@ -13,7 +13,8 @@ export interface SparksArgs extends ElementArgs {
     duration?: number; // how long they last, at most, in seconds (`0.7` by default): each one from half of it to all of it
     light?: number; // the radius of each spark's light, in pixels (`16` by default, `0` for none)
     intensity?: number; // how bright their lights are (`1.2` by default)
-    random?: () => number; // the random numbers, from 0 to 1 (`Math.random` by default): the utilities' `seededRandom()` gives the same sparks from the same seed
+    /** A generator from `seededRandom()` or a function like `Math.random` (the default). */
+    random?: Utilities.SeededRandom | (() => number);
 }
 
 /**
@@ -54,7 +55,10 @@ export class Sparks extends Element {
     constructor(args: SparksArgs) {
         super(args);
 
-        const random = args.random ?? Math.random;
+        const random =
+            typeof args.random === "function"
+                ? args.random
+                : (args.random?.next ?? Math.random);
         const distance = args.distance ?? 40;
         const duration = args.duration ?? 0.7;
 

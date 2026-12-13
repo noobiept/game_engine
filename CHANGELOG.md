@@ -36,15 +36,16 @@ they draw, and `Game.init()` has to be awaited: see the
 - **Breaking**: `Canvas.getCanvasContext()` is replaced by `getRenderer()`.
 - **Breaking**: `Game.init()` returns a promise, and sets up the game once it
   resolves (never right away), so wait for it before adding elements. It
-  rejects an unknown `renderer`, keeping the previous game, and when it's
-  called again before it's ready (the last call sets up the game).
+  keeps the previous game if the renderer or canvas context can't be set up.
+  If calls overlap, the last call sets up the game and earlier calls reject.
 - **Breaking**: the collision detection compares the elements where the logic
   moved them (where they're drawn), instead of where they were at the start of
   the update. An element that the logic moves into another one, or adds on
   top of it, collides in that update (it waited for the next one).
 - **Breaking**: the vertices of an element (its shape for the collision
-  detection and the mouse events) are only calculated when they're needed, at
-  most once per update, so `element.vertices` can be out of date (or `null`):
+  detection and the mouse events) are calculated on demand and cached until
+  the next update or a change in geometry. The stored `element.vertices` can
+  be out of date or `null`.
   `getVertices()` calculates them first. The game loop no longer calls
   `Canvas.updateVertices()`.
 - **Breaking**: `updateVertices()` takes the transform of the element's
@@ -86,9 +87,11 @@ they draw, and `Game.init()` has to be awaited: see the
   context, and copies them to the GPU together (to an atlas of textures, once
   in each frame), where the texts are kept while they're drawn the same way.
   When the GPU device is lost, it asks for a new one, and goes on drawing with
-  it.
+  it. If recovery fails, the next WebGPU request retries. With `"auto"`,
+  setup falls back to a fresh 2d canvas even when context creation fails.
 - `Drawing2D`, a drawing with the 2d context for `Renderer.draw2D()` (instead
-  of a function), which WebGPU keeps on the GPU until its `redraw()` is called.
+  of a function). WebGPU reuses the drawing until the box, scale or opacity
+  changes or `redraw()` is called. Both renderers apply opacity to each paint.
   The `custom_element` example draws its stars with it, and changes a star's
   colors when it's clicked.
 - `Renderer.type` (`"2d"` or `"webgpu"`): which renderer draws a canvas.
@@ -109,10 +112,10 @@ they draw, and `Game.init()` has to be awaited: see the
   the light that reaches everything on a canvas (`null` by default: its lights
   aren't drawn, and nothing changes). Once a canvas has one, what's drawn is
   multiplied by it, and by the lights where they reach, and the canvas isn't
-  transparent anymore. Both renderers draw the lights on a light map
-  (`Renderer.drawLight()` and `setAmbientLight()`): WebGPU on the GPU, which
-  keeps up with thousands of them, and the 2d context with a radial gradient
-  for each one. The `dungeon` example has a rogue that carries a torch,
+  transparent anymore. The canvas starts each frame with its ambient light.
+  Custom elements add lights to the light map with `Renderer.drawLight()`.
+  WebGPU can draw thousands of lights on the GPU. The 2d context draws
+  a radial gradient for each light. The `dungeon` example has a rogue that carries a torch,
   flickering torches on the walls, controls for the lights, and wisps (lights
   that wander), up to 5,000 of them.
 - `Game.Flash`, a light that fades out over its `duration` (spreading out with
@@ -168,6 +171,9 @@ they draw, and `Game.init()` has to be awaited: see the
   measures it again. A container's size covers its children's boxes.
 - `"start"` and `"end"` follow the page's direction (`document.dir`) in both
   renderers: WebGPU drew `"start"` on the left on a right-to-left page.
+- `SpatialPartition` uses the center of a collider on the canvas, including
+  parent transforms and text alignment. Hit testing also follows changes
+  made while the loop is paused.
 - A `Text` can be created before `Game.init()` (it measured itself with the
   game's canvas).
 

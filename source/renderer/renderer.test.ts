@@ -102,3 +102,77 @@ describe("choosing the renderer", function () {
         expect(Renderer._createRenderer(makeCanvas()).type).toBe("2d");
     });
 });
+
+test.each(["auto", "webgpu"] as const)(
+    "a new %s request after device loss respects availability",
+    async (option) => {
+        const { _setUp } = await load();
+        const fake = createFakeDevice();
+        // First startup succeeds. Both the automatic replacement and the next request fail.
+        removeGPU = stubNavigatorGPU([fake.device, null, null]);
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        expect((await _setUp("webgpu")).type).toBe("webgpu");
+        fake.lose();
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+        if (option === "auto") {
+            expect((await _setUp(option)).type).toBe("2d");
+        } else {
+            await expect(_setUp(option)).rejects.toThrow(/WebGPU/);
+        }
+    },
+);
+
+test("concurrent requests share a retry after a failed replacement", async () => {
+    const { _setUp } = await load();
+    const first = createFakeDevice();
+    const replacement = createFakeDevice();
+    removeGPU = stubNavigatorGPU([first.device, null, replacement.device]);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const original = await _setUp("webgpu");
+    first.lose();
+    await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    const [a, b] = await Promise.all([_setUp("auto"), _setUp("webgpu")]);
+    expect(a).toEqual(original);
+    expect(b).toEqual(original);
+    expect(navigator.gpu.requestAdapter).toHaveBeenCalledTimes(3);
+});
+
+test("a failed canvas context preserves the running game and auto retries on a fresh canvas", async () => {
+    vi.resetModules();
+    const Game = await import("../index");
+    removeGPU = stubNavigatorGPU([createFakeDevice().device]);
+    const failed = new Set<HTMLCanvasElement>();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+        function (this: HTMLCanvasElement, type: string) {
+            if (type === "webgpu") {
+                failed.add(this);
+                return null;
+            }
+            return {} as CanvasRenderingContext2D;
+        },
+    );
+    const options = { container: document.body, width: 40, height: 40 };
+    try {
+        await Game.init(options);
+        const canvas = Game.getCanvas();
+        const child = new Game.Circle({ radius: 3, color: "red" });
+        canvas.addChild(child);
+        await expect(
+            Game.init({ ...options, renderer: "webgpu" }),
+        ).rejects.toThrow(/WebGPU canvas context/);
+        expect(Game.getCanvas()).toBe(canvas);
+        expect(canvas.getHtmlCanvasElement().isConnected).toBe(true);
+        expect(canvas.getAllChildren()).toContain(child);
+        expect(Game.isGameLoopRunning()).toBe(true);
+        expect(new Game.Canvas(options).getRenderer().type).toBe("2d");
+        await Game.init({ ...options, renderer: "auto" });
+        expect(failed.size).toBe(2);
+        expect(failed.has(Game.getCanvas().getHtmlCanvasElement())).toBe(false);
+        expect(Game.getCanvas().getRenderer().type).toBe("2d");
+        expect(canvas.getHtmlCanvasElement().isConnected).toBe(false);
+    } finally {
+        Game._reset();
+    }
+});

@@ -110,6 +110,8 @@ export class WebGPUBackend {
     compositeLayout!: GPUBindGroupLayout; // what's drawn, and the light map
     white!: GPUImage; // a 1 pixel white texture, for what's drawn with a color only
 
+    protected _replacement: Promise<WebGPUBackend | null> | null = null;
+    protected _oversized = new WeakSet<object>();
     protected _sampler!: GPUSampler;
     protected _images = new WeakMap<object, CachedImage>();
     protected _failed = new WeakSet<object>(); // the images that can't be uploaded (from another site)
@@ -123,23 +125,29 @@ export class WebGPUBackend {
      *
      * @return `null` when the browser doesn't have WebGPU, or doesn't give a device.
      */
-    static get() {
+    static async get(): Promise<WebGPUBackend | null> {
         if (BACKEND === null) {
-            BACKEND = requestDevice().then((device) => {
-                if (device === null) {
-                    BACKEND = null; // try again next time
+            BACKEND = requestDevice()
+                .then((device) => {
+                    if (device === null) {
+                        BACKEND = null; // try again next time
 
-                    return null;
-                }
+                        return null;
+                    }
 
-                return new WebGPUBackend(
-                    device,
-                    navigator.gpu.getPreferredCanvasFormat(),
-                );
-            });
+                    return new WebGPUBackend(
+                        device,
+                        navigator.gpu.getPreferredCanvasFormat(),
+                    );
+                })
+                .catch((error) => {
+                    BACKEND = null;
+                    throw error;
+                });
         }
 
-        return BACKEND;
+        const gpu = await BACKEND;
+        return gpu !== null && gpu.device === null ? gpu._replaceDevice() : gpu;
     }
 
     constructor(device: GPUDevice, format: GPUTextureFormat) {
@@ -340,16 +348,32 @@ export class WebGPUBackend {
             `The GPU device was lost (${info.message || info.reason}), asking for a new one.`,
         );
 
-        const newDevice = await requestDevice();
-
-        if (newDevice === null) {
+        if ((await this._replaceDevice()) === null) {
             console.error(
-                "Couldn't get a new GPU device, so the WebGPU canvases stay blank.",
+                "Couldn't replace the lost GPU device. The next Game.init() can try again.",
             );
-            return;
         }
+    }
 
-        this._setUp(newDevice);
+    // A new game waits for an ongoing replacement. After a failure the next request
+    // can try again, sharing the new device with any previously created canvases.
+    protected _replaceDevice() {
+        return (this._replacement ??= requestDevice()
+            .then((device) => {
+                if (device === null) {
+                    return null;
+                }
+                this._setUp(device);
+                return this;
+            })
+            .catch((error) => {
+                this.device = null;
+                console.warn("WebGPU setup failed.", error);
+                return null;
+            })
+            .finally(() => {
+                this._replacement = null;
+            }));
     }
 
     /**
@@ -417,7 +441,7 @@ export class WebGPUBackend {
      *
      * @return `null` while it isn't loaded, or when it can't be uploaded (an image from another site, without CORS).
      */
-    image(image: RendererImage): GPUImage | null {
+    image(image: RendererImage, retired: GPUTexture[]): GPUImage | null {
         if (this.device === null || this._failed.has(image)) {
             return null;
         }
@@ -425,6 +449,19 @@ export class WebGPUBackend {
         const size = imageSize(image);
 
         if (size === null) {
+            return null;
+        }
+
+        // A validation error here would invalidate the entire render pass, including
+        // unrelated quads. A canvas can shrink again, so only suppress repeat warnings.
+        const limit = this.device.limits.maxTextureDimension2D;
+        if (size.width > limit || size.height > limit) {
+            if (!this._oversized.has(image)) {
+                this._oversized.add(image);
+                console.warn(
+                    `WebGPU skipped a ${size.width}×${size.height} image. The texture limit is ${limit} pixels per side.`,
+                );
+            }
             return null;
         }
 
@@ -448,9 +485,13 @@ export class WebGPUBackend {
         if (
             cached === undefined ||
             cached.width !== size.width ||
-            cached.height !== size.height
+            cached.height !== size.height ||
+            cached.source !== source
         ) {
-            cached?.texture.destroy();
+            // Earlier quads can still reference this texture until the frame is submitted.
+            if (cached !== undefined) {
+                retired.push(cached.texture);
+            }
             cached = {
                 ...this.createImage(size.width, size.height),
                 source,
