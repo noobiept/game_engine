@@ -66,6 +66,12 @@ export interface Renderer {
     readonly type: RendererType;
 
     /**
+     * How many lights the last frame drew: the `drawLight()` calls that lit it (none on a canvas without an ambient
+     * light, nor the lights without a radius or any light). To see how many lights a game has on the screen.
+     */
+    readonly lightCount: number;
+
+    /**
      * Start a new frame: clear the canvas. Called by the canvas, before it draws its elements.
      */
     beginFrame(): void;

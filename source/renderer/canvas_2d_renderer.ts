@@ -63,11 +63,13 @@ export function drawTextLines(
  */
 export class Canvas2DRenderer implements Renderer {
     readonly type = "2d";
+    lightCount = 0;
     protected _canvas: HTMLCanvasElement;
     protected _ctx: CanvasRenderingContext2D;
     protected _ambient: string | null = null;
     protected _light_map: CanvasRenderingContext2D | null = null; // made when the canvas is lit
     protected _lit = false; // the current frame is lit (the canvas had an ambient light when it started)
+    protected _frame_lights = 0; // the lights drawn in the current frame
 
     constructor(canvas: HTMLCanvasElement) {
         const ctx = canvas.getContext("2d");
@@ -84,6 +86,7 @@ export class Canvas2DRenderer implements Renderer {
         const width = this._canvas.width;
         const height = this._canvas.height;
 
+        this._frame_lights = 0;
         this._ctx.clearRect(0, 0, width, height);
         this._lit = this._ambient !== null;
 
@@ -105,6 +108,8 @@ export class Canvas2DRenderer implements Renderer {
 
     endFrame() {
         const lights = this._light_map;
+
+        this.lightCount = this._frame_lights;
 
         if (!this._lit || lights === null) {
             return;
@@ -169,6 +174,7 @@ export class Canvas2DRenderer implements Renderer {
         lights.arc(x, y, radius, 0, 2 * Math.PI);
         lights.fillStyle = gradient;
         lights.fill();
+        this._frame_lights++;
     }
 
     setAmbientLight(color: string | null) {

@@ -493,9 +493,41 @@ player.addChild(torch); // a container: the torch follows it
 
 A light's settings are plain properties: change them while the game runs, or animate them with a tween (a torch that flickers, or runs out). Its `opacity` dims it, and a scale stretches it into an ellipse. It has no shape: it doesn't collide, nor gets the mouse events. The lights add up (and a color can't get brighter than white).
 
+For the lights that come and go, two elements fade out and destroy themselves (they're updated with the game, so they pause with it):
+
+```ts
+// a hit: a light that fades out over 0.3 seconds, spreading to 1.5 times its radius
+Game.addElement(
+    new Game.Flash({
+        x,
+        y,
+        radius: 40,
+        color: "orange",
+        intensity: 2,
+        duration: 0.3,
+        spread: 1.5,
+    }),
+);
+
+// a burst of 20 sparks that fly out and fade, each one with a small light
+Game.addElement(
+    new Game.Sparks({
+        x,
+        y,
+        count: 20,
+        color: "#fff3d6",
+        lightColor: "orange",
+    }),
+);
+```
+
+A `Sparks` element draws all of its sparks itself (they aren't elements), so a burst is cheap. Each spark flies in a random direction, from a third of its `distance` to all of it, and lasts from half of its `duration` to all of it. Its `random` option takes the utilities' `seededRandom()`, for the same sparks from the same seed.
+
+To see how many lights a game draws, the renderer has the count of the last frame: `Game.getCanvas().getRenderer().lightCount`.
+
 Where nothing is drawn is dark too, so a lit canvas isn't transparent: draw what shouldn't be lit (the score, a menu) on another canvas on top of it, or in the page.
 
-Both renderers draw the lights the same way, on a light map the size of the canvas that the frame is multiplied by. WebGPU draws 5,000 lights in about 7 ms a frame. The 2d context draws each light as a radial gradient: it keeps up with about 1,000 of them, and takes about 90 ms a frame with 5,000. The `dungeon` example has a rogue with a torch (moved with the arrows, or WASD), flickering torches on the walls, and controls for the lights, and wisps (small lights that wander) to see how many lights each renderer keeps up with.
+Both renderers draw the lights the same way, on a light map the size of the canvas that the frame is multiplied by. WebGPU draws 5,000 lights in about 7 ms a frame. The 2d context draws each light as a radial gradient: it keeps up with about 1,000 of them, and takes about 90 ms a frame with 5,000. The `dungeon` example has a rogue with a torch (moved with the arrows, or WASD), flickering torches on the walls, and controls for the lights, and wisps (small lights that wander) to see how many lights each renderer keeps up with. The `gem_tower_defense` example is a tower defense at night, where the monsters are only seen where the gems light them, and every bolt, hit and spark is a light that comes and goes.
 
 ## Custom elements
 

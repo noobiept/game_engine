@@ -182,9 +182,7 @@ async function start() {
 
         if (now - lastShown >= 500) {
             fpsValue.setValue(Math.round((frames * 1000) / (now - lastShown)));
-            lightsValue.setValue(
-                torches.length + wisps.getAllChildren().length,
-            );
+            lightsValue.setValue(canvas.getRenderer().lightCount); // the lights drawn
             frames = 0;
             lastShown = now;
         }

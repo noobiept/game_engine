@@ -124,6 +124,7 @@ function clip(
  */
 export class WebGPURenderer implements Renderer {
     readonly type = "webgpu";
+    lightCount = 0;
 
     protected _canvas: HTMLCanvasElement;
     protected _gpu: WebGPUBackend;
@@ -237,6 +238,10 @@ export class WebGPURenderer implements Renderer {
     endFrame() {
         const gpu = this._gpu;
         const device = gpu.device;
+
+        // each light is 6 vertices
+        this.lightCount =
+            this._lights.length / (LIGHT_CORNERS.length * LIGHT_VERTEX_FLOATS);
 
         // the device can be lost while the frame is drawn
         if (

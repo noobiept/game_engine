@@ -1040,6 +1040,29 @@ describe("WebGPURenderer lights", function () {
         expect(fake.pass.draw.mock.calls).toEqual([[3]]);
     });
 
+    test("lightCount is how many lights the last frame drew (not the ones without a radius or any light, nor on a canvas without an ambient light)", function () {
+        expect(renderer.lightCount).toBe(0);
+
+        renderer.beginFrame();
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2); // not lit
+        renderer.endFrame();
+        expect(renderer.lightCount).toBe(0);
+
+        renderer.setAmbientLight("#000000");
+        renderer.beginFrame();
+        renderer.drawLight(0, 0, 10, "#ffffff", 1, 2);
+        renderer.drawLight(5, 5, 10, "#ffffff", 1, 2);
+        renderer.drawLight(0, 0, 0, "#ffffff", 1, 2);
+        renderer.drawLight(0, 0, 10, "#ffffff", 0, 2);
+        expect(renderer.lightCount).toBe(0); // the last frame's, until this one ends
+        renderer.endFrame();
+        expect(renderer.lightCount).toBe(2);
+
+        renderer.beginFrame();
+        renderer.endFrame();
+        expect(renderer.lightCount).toBe(0);
+    });
+
     test("an ambient light set during a frame lights the next one, and taking it away stops it", function () {
         renderer.beginFrame();
         renderer.setAmbientLight("#000000");

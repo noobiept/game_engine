@@ -62,6 +62,15 @@ describe("@drk4/game-engine/testing", function () {
         expect(renderer.callsTo("fillRect")).toEqual([]);
     });
 
+    test("RecordingRenderer's lightCount is how many times drawLight() was called", function () {
+        const renderer = new RecordingRenderer();
+
+        expect(renderer.lightCount).toBe(0);
+        renderer.drawLight(0, 0, 10, "white", 1, 2);
+        renderer.drawLight(5, 5, 10, "white", 1, 2);
+        expect(renderer.lightCount).toBe(2);
+    });
+
     test("stubCanvasContext() gives the canvas a 2d context (and puts the original back)", function () {
         const original = HTMLCanvasElement.prototype.getContext;
         const undo = stubCanvasContext();

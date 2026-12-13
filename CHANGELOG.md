@@ -109,6 +109,23 @@ awaited: see the [migration guide](MIGRATION.md).
   for each one. The `dungeon` example has a rogue that carries a torch,
   flickering torches on the walls, controls for the lights, and wisps (lights
   that wander), up to 5,000 of them.
+- `Game.Flash`, a light that fades out over its `duration` (spreading out with
+  a `spread` above 1, with an `ease`), and `Game.Sparks`, a burst of sparks
+  that fly out from its position and fade, each one with a small light (its
+  `count`, `color`, `lightColor`, `size`, `distance`, `duration`, `light` and
+  `intensity`, and a `random` generator for the same sparks from the same
+  seed). Both destroy themselves once they fade, and pause with the game. One
+  `Sparks` element draws all of its sparks, so a burst is cheap.
+- `Renderer.lightCount`: how many lights the last frame drew. The `dungeon`
+  example shows it.
+- The `gem_tower_defense` example: a tower defense at night, where the
+  monsters are only seen where the gems light them. Gems of the same color and
+  grade combine into the next grade (it hits harder, reaches further and
+  shines brighter), and each color has its effect (red hits the monsters
+  around its target, blue slows them, green poisons them, and yellow jumps
+  from one to the next). Every bolt, hit, spark and chain is a light that
+  comes and goes (`Flash` and `Sparks`), so a busy wave has hundreds of them:
+  change the sparks per hit to compare the renderers.
 - The examples page has a switch for the renderer (the 2D canvas, WebGPU or
   auto), and shows which one draws the example, or why it didn't start. The
   `bullet_hell` example fires up to 50,000 bullets, and shows the time the

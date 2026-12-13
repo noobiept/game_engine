@@ -134,7 +134,11 @@ export function resetGame() {
 /**
  * The methods of a renderer.
  */
-export type RendererMethod = Exclude<keyof Renderer, "type">;
+export type RendererMethod = {
+    [Key in keyof Renderer]: Renderer[Key] extends (...args: any[]) => any
+        ? Key
+        : never;
+}[keyof Renderer];
 
 /**
  * A call that a `RecordingRenderer` recorded: the method's name and its arguments.
@@ -157,7 +161,8 @@ export type RecordedCall = {
  *     expect( renderer.calls ).toContainEqual({ method: 'translate', args: [ 100, 50 ] });
  *
  * `draw2D()` doesn't call its function (or its `Drawing2D`'s): get it from the recorded arguments to call it with a
- * context. `drawGPU()` doesn't render its `GPUDrawing`, nor call its `fallback()`.
+ * context. `drawGPU()` doesn't render its `GPUDrawing`, nor call its `fallback()`. Its `lightCount` is how many times
+ * `drawLight()` was called (since it was created).
  */
 export class RecordingRenderer implements Renderer {
     /**
@@ -169,6 +174,10 @@ export class RecordingRenderer implements Renderer {
      * @param type The renderer it says it is (for an element that draws differently with each one).
      */
     constructor(readonly type: RendererType = "2d") {}
+
+    get lightCount() {
+        return this.callsTo("drawLight").length;
+    }
 
     /**
      * @return The arguments of each call to the given method, in order.
