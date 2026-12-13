@@ -8,7 +8,7 @@
 
 > **removeAllCallbacks**(): `void`
 
-Defined in: [source/game.ts:622](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L622)
+Defined in: [source/game.ts:691](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L691)
 
 Remove all the callbacks from the game loop (including the ones of the `Timeout` and `Stopwatch` objects).
 

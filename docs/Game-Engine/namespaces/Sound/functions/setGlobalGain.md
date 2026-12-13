@@ -8,7 +8,7 @@
 
 > **setGlobalGain**(`gain`): `boolean`
 
-Defined in: [source/sound.ts:263](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L263)
+Defined in: [source/sound.ts:263](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L263)
 
 Sets the global gain/volume of all the sounds played.
 

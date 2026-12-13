@@ -6,7 +6,7 @@
 
 # Interface: KeyboardOptions
 
-Defined in: [source/keyboard.ts:6](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L6)
+Defined in: [source/keyboard.ts:6](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L6)
 
 ## Properties
 
@@ -14,4 +14,4 @@ Defined in: [source/keyboard.ts:6](https://github.com/noobiept/game_engine/blob/
 
 > `optional` **preventDefault?**: `boolean`
 
-Defined in: [source/keyboard.ts:7](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L7)
+Defined in: [source/keyboard.ts:7](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L7)

@@ -6,7 +6,7 @@
 
 # Interface: ScrollingBitmapArgs
 
-Defined in: [source/scrolling\_bitmap.ts:15](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/scrolling_bitmap.ts#L15)
+Defined in: [source/scrolling\_bitmap.ts:16](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/scrolling_bitmap.ts#L16)
 
 ## Extends
 
@@ -18,7 +18,7 @@ Defined in: [source/scrolling\_bitmap.ts:15](https://github.com/noobiept/game_en
 
 > `readonly` `optional` **\_eventDispatcherArgsBrand?**: `undefined`
 
-Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L4)
+Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/event_dispatcher.ts#L4)
 
 #### Inherited from
 
@@ -30,7 +30,7 @@ Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_eng
 
 > `optional` **category?**: `number`
 
-Defined in: [source/element.ts:18](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L18)
+Defined in: [source/element.ts:19](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L19)
 
 #### Inherited from
 
@@ -42,7 +42,7 @@ Defined in: [source/element.ts:18](https://github.com/noobiept/game_engine/blob/
 
 > `optional` **collidesWith?**: `number`
 
-Defined in: [source/element.ts:22](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L22)
+Defined in: [source/element.ts:23](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L23)
 
 #### Inherited from
 
@@ -54,7 +54,7 @@ Defined in: [source/element.ts:22](https://github.com/noobiept/game_engine/blob/
 
 > **direction**: [`Direction`](../Game-Engine/namespaces/ScrollingBitmapArgs/enumerations/Direction.md)
 
-Defined in: [source/scrolling\_bitmap.ts:16](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/scrolling_bitmap.ts#L16)
+Defined in: [source/scrolling\_bitmap.ts:17](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/scrolling_bitmap.ts#L17)
 
 ---
 
@@ -62,7 +62,7 @@ Defined in: [source/scrolling\_bitmap.ts:16](https://github.com/noobiept/game_en
 
 > **image**: `HTMLImageElement`
 
-Defined in: [source/bitmap.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/bitmap.ts#L4)
+Defined in: [source/bitmap.ts:5](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/bitmap.ts#L5)
 
 #### Inherited from
 
@@ -74,7 +74,7 @@ Defined in: [source/bitmap.ts:4](https://github.com/noobiept/game_engine/blob/00
 
 > `optional` **interval?**: `number`
 
-Defined in: [source/scrolling\_bitmap.ts:18](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/scrolling_bitmap.ts#L18)
+Defined in: [source/scrolling\_bitmap.ts:19](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/scrolling_bitmap.ts#L19)
 
 ---
 
@@ -82,7 +82,7 @@ Defined in: [source/scrolling\_bitmap.ts:18](https://github.com/noobiept/game_en
 
 > **step**: `number`
 
-Defined in: [source/scrolling\_bitmap.ts:17](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/scrolling_bitmap.ts#L17)
+Defined in: [source/scrolling\_bitmap.ts:18](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/scrolling_bitmap.ts#L18)
 
 ---
 
@@ -90,7 +90,7 @@ Defined in: [source/scrolling\_bitmap.ts:17](https://github.com/noobiept/game_en
 
 > `optional` **x?**: `number`
 
-Defined in: [source/element.ts:13](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L13)
+Defined in: [source/element.ts:14](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L14)
 
 #### Inherited from
 
@@ -102,7 +102,7 @@ Defined in: [source/element.ts:13](https://github.com/noobiept/game_engine/blob/
 
 > `optional` **y?**: `number`
 
-Defined in: [source/element.ts:14](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L14)
+Defined in: [source/element.ts:15](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L15)
 
 #### Inherited from
 

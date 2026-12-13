@@ -8,7 +8,7 @@
 
 > **activateMouseMoveEvents**(`interval`): `void`
 
-Defined in: [source/game.ts:298](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L298)
+Defined in: [source/game.ts:329](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L329)
 
 Activate the mouse move events: `mouseout` and `mouseover`.
 Calling it again while active only changes the interval.

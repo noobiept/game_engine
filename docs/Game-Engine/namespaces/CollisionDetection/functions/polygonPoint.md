@@ -8,7 +8,7 @@
 
 > **polygonPoint**(`vertices`, `point`): `boolean`
 
-Defined in: [source/collision-detection/collision\_detection.ts:147](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_detection.ts#L147)
+Defined in: [source/collision-detection/collision\_detection.ts:152](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_detection.ts#L152)
 
 Check if a point is colliding with a element.
 

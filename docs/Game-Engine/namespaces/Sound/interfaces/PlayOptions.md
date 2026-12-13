@@ -6,7 +6,7 @@
 
 # Interface: PlayOptions
 
-Defined in: [source/sound.ts:220](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L220)
+Defined in: [source/sound.ts:220](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L220)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [source/sound.ts:220](https://github.com/noobiept/game_engine/blob/0
 
 > `optional` **loop?**: `boolean`
 
-Defined in: [source/sound.ts:221](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L221)
+Defined in: [source/sound.ts:221](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L221)
 
 ---
 
@@ -22,4 +22,4 @@ Defined in: [source/sound.ts:221](https://github.com/noobiept/game_engine/blob/0
 
 > `optional` **volume?**: `number`
 
-Defined in: [source/sound.ts:222](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L222)
+Defined in: [source/sound.ts:222](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L222)

@@ -8,7 +8,7 @@
 
 > `const` **Ease**: `object`
 
-Defined in: [source/tween.ts:449](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/tween.ts#L449)
+Defined in: [source/tween.ts:449](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/tween.ts#L449)
 
 Ease functions, which describe how the value of the properties progresses during the animation: the `Easing`
 functions of `@drk4/utilities` (see https://easings.net/ for how each one moves). The `In` ones start slow, the

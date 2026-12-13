@@ -6,7 +6,7 @@
 
 # Interface: MultipleOptionsArgs
 
-Defined in: [source/html.ts:536](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L536)
+Defined in: [source/html.ts:536](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L536)
 
 ## Extends
 
@@ -18,7 +18,7 @@ Defined in: [source/html.ts:536](https://github.com/noobiept/game_engine/blob/00
 
 > `optional` **callback?**: (`button`, `position`, `htmlElement`) => `any`
 
-Defined in: [source/html.ts:538](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L538)
+Defined in: [source/html.ts:538](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L538)
 
 #### Parameters
 
@@ -44,7 +44,7 @@ Defined in: [source/html.ts:538](https://github.com/noobiept/game_engine/blob/00
 
 > `optional` **cssClass?**: `string` \| `string`[]
 
-Defined in: [source/html.ts:36](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L36)
+Defined in: [source/html.ts:36](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L36)
 
 #### Inherited from
 
@@ -56,7 +56,7 @@ Defined in: [source/html.ts:36](https://github.com/noobiept/game_engine/blob/002
 
 > `optional` **cssId?**: `string`
 
-Defined in: [source/html.ts:35](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L35)
+Defined in: [source/html.ts:35](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L35)
 
 #### Inherited from
 
@@ -68,7 +68,7 @@ Defined in: [source/html.ts:35](https://github.com/noobiept/game_engine/blob/002
 
 > **options**: `string`[]
 
-Defined in: [source/html.ts:537](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L537)
+Defined in: [source/html.ts:537](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L537)
 
 ---
 
@@ -76,7 +76,7 @@ Defined in: [source/html.ts:537](https://github.com/noobiept/game_engine/blob/00
 
 > `optional` **preText?**: `string`
 
-Defined in: [source/html.ts:37](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L37)
+Defined in: [source/html.ts:37](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L37)
 
 #### Inherited from
 

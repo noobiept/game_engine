@@ -6,7 +6,7 @@
 
 # Class: Text
 
-Defined in: [source/text.ts:28](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L28)
+Defined in: [source/text.ts:69](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L69)
 
 Basic Usage:
 
@@ -16,6 +16,15 @@ Basic Usage:
             text: 'Hi'
         });
     Game.addElement( text );
+
+It's drawn from its position, like the canvas' 2d context draws a text: to the right of it by default
+(`textAlign: "start"`, or `"left"`), around it (`"center"`), or to its left (`"right"`, or `"end"`). `"start"` and
+`"end"` follow the page's direction (on a right-to-left page, `"start"` is the right side). Below it by default
+(`textBaseline: "top"`), around it (`"middle"`), or above it (`"bottom"`). Each line is below the one before it.
+
+Its box (for the collisions and the mouse events, and its `left`, `top`, `right` and `bottom`) is where it's drawn:
+as wide as its longest line, and as tall as its font (whatever the letters) for each line. It scales and turns around
+its position, as it's drawn.
 
 Examples -- `2048`, `clone`, `collision_detection`, `game_loop_callbacks`, `preload`, `snake`
 
@@ -29,7 +38,7 @@ Examples -- `2048`, `clone`, `collision_detection`, `game_loop_callbacks`, `prel
 
 > **new Text**(`args`): `Text`
 
-Defined in: [source/text.ts:42](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L42)
+Defined in: [source/text.ts:85](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L85)
 
 #### Parameters
 
@@ -51,7 +60,7 @@ Defined in: [source/text.ts:42](https://github.com/noobiept/game_engine/blob/002
 
 > **\_attached**: `boolean`
 
-Defined in: [source/element.ts:98](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L98)
+Defined in: [source/element.ts:98](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L98)
 
 #### Inherited from
 
@@ -59,11 +68,51 @@ Defined in: [source/element.ts:98](https://github.com/noobiept/game_engine/blob/
 
 ---
 
+### \_box\_bottom
+
+> `protected` **\_box\_bottom**: `number` = `0`
+
+Defined in: [source/text.ts:83](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L83)
+
+---
+
+### \_box\_top
+
+> `protected` **\_box\_top**: `number` = `0`
+
+Defined in: [source/text.ts:82](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L82)
+
+---
+
+### \_category
+
+> `protected` **\_category**: `number`
+
+Defined in: [source/element.ts:92](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L92)
+
+#### Inherited from
+
+[`Element`](Element.md).[`_category`](Element.md#_category)
+
+---
+
+### \_collides\_with
+
+> `protected` **\_collides\_with**: `number`
+
+Defined in: [source/element.ts:93](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L93)
+
+#### Inherited from
+
+[`Element`](Element.md).[`_collides_with`](Element.md#_collides_with)
+
+---
+
 ### \_container
 
 > **\_container**: [`Container`](Container.md) \| `null`
 
-Defined in: [source/element.ts:96](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L96)
+Defined in: [source/element.ts:96](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L96)
 
 #### Inherited from
 
@@ -75,7 +124,7 @@ Defined in: [source/element.ts:96](https://github.com/noobiept/game_engine/blob/
 
 > **\_destroyed**: `boolean`
 
-Defined in: [source/element.ts:100](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L100)
+Defined in: [source/element.ts:100](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L100)
 
 #### Inherited from
 
@@ -87,7 +136,7 @@ Defined in: [source/element.ts:100](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_font**: `string` = `"20px monospace"`
 
-Defined in: [source/text.ts:37](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L37)
+Defined in: [source/text.ts:77](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L77)
 
 ---
 
@@ -95,7 +144,7 @@ Defined in: [source/text.ts:37](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_font\_family**: `string` = `"monospace"`
 
-Defined in: [source/text.ts:35](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L35)
+Defined in: [source/text.ts:75](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L75)
 
 ---
 
@@ -103,7 +152,7 @@ Defined in: [source/text.ts:35](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_font\_size**: `number` = `20`
 
-Defined in: [source/text.ts:36](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L36)
+Defined in: [source/text.ts:76](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L76)
 
 ---
 
@@ -111,7 +160,7 @@ Defined in: [source/text.ts:36](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_half\_height**: `number`
 
-Defined in: [source/element.ts:93](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L93)
+Defined in: [source/element.ts:89](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L89)
 
 #### Inherited from
 
@@ -123,7 +172,7 @@ Defined in: [source/element.ts:93](https://github.com/noobiept/game_engine/blob/
 
 > `protected` **\_half\_width**: `number`
 
-Defined in: [source/element.ts:92](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L92)
+Defined in: [source/element.ts:88](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L88)
 
 #### Inherited from
 
@@ -135,7 +184,7 @@ Defined in: [source/element.ts:92](https://github.com/noobiept/game_engine/blob/
 
 > **\_has\_logic**: `boolean`
 
-Defined in: [source/element.ts:99](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L99)
+Defined in: [source/element.ts:99](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L99)
 
 #### Inherited from
 
@@ -147,7 +196,7 @@ Defined in: [source/element.ts:99](https://github.com/noobiept/game_engine/blob/
 
 > `protected` **\_has\_previous**: `boolean`
 
-Defined in: [source/element.ts:103](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L103)
+Defined in: [source/element.ts:103](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L103)
 
 #### Inherited from
 
@@ -159,7 +208,7 @@ Defined in: [source/element.ts:103](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_height**: `number`
 
-Defined in: [source/element.ts:91](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L91)
+Defined in: [source/element.ts:87](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L87)
 
 #### Inherited from
 
@@ -171,7 +220,7 @@ Defined in: [source/element.ts:91](https://github.com/noobiept/game_engine/blob/
 
 > `protected` **\_lines**: `string`[]
 
-Defined in: [source/text.ts:40](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L40)
+Defined in: [source/text.ts:80](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L80)
 
 ---
 
@@ -179,7 +228,7 @@ Defined in: [source/text.ts:40](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_listeners**: `Map`\<`string`, `ListenerEntry`[]\>
 
-Defined in: [source/event\_dispatcher.ts:34](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L34)
+Defined in: [source/event\_dispatcher.ts:34](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/event_dispatcher.ts#L34)
 
 #### Inherited from
 
@@ -191,7 +240,7 @@ Defined in: [source/event\_dispatcher.ts:34](https://github.com/noobiept/game_en
 
 > **\_parent\_canvas**: [`Canvas`](Canvas.md) \| `null`
 
-Defined in: [source/element.ts:97](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L97)
+Defined in: [source/element.ts:97](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L97)
 
 #### Inherited from
 
@@ -203,7 +252,7 @@ Defined in: [source/element.ts:97](https://github.com/noobiept/game_engine/blob/
 
 > `protected` **\_previous\_opacity**: `number`
 
-Defined in: [source/element.ts:109](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L109)
+Defined in: [source/element.ts:109](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L109)
 
 #### Inherited from
 
@@ -215,7 +264,7 @@ Defined in: [source/element.ts:109](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_previous\_rotation**: `number`
 
-Defined in: [source/element.ts:106](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L106)
+Defined in: [source/element.ts:106](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L106)
 
 #### Inherited from
 
@@ -227,7 +276,7 @@ Defined in: [source/element.ts:106](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_previous\_scale\_x**: `number`
 
-Defined in: [source/element.ts:107](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L107)
+Defined in: [source/element.ts:107](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L107)
 
 #### Inherited from
 
@@ -239,7 +288,7 @@ Defined in: [source/element.ts:107](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_previous\_scale\_y**: `number`
 
-Defined in: [source/element.ts:108](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L108)
+Defined in: [source/element.ts:108](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L108)
 
 #### Inherited from
 
@@ -251,7 +300,7 @@ Defined in: [source/element.ts:108](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_previous\_x**: `number`
 
-Defined in: [source/element.ts:104](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L104)
+Defined in: [source/element.ts:104](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L104)
 
 #### Inherited from
 
@@ -263,7 +312,7 @@ Defined in: [source/element.ts:104](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_previous\_y**: `number`
 
-Defined in: [source/element.ts:105](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L105)
+Defined in: [source/element.ts:105](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L105)
 
 #### Inherited from
 
@@ -275,7 +324,7 @@ Defined in: [source/element.ts:105](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_rotation**: `number`
 
-Defined in: [source/element.ts:95](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L95)
+Defined in: [source/element.ts:91](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L91)
 
 #### Inherited from
 
@@ -287,7 +336,15 @@ Defined in: [source/element.ts:95](https://github.com/noobiept/game_engine/blob/
 
 > `protected` **\_text**: `string` = `""`
 
-Defined in: [source/text.ts:34](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L34)
+Defined in: [source/text.ts:74](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L74)
+
+---
+
+### \_text\_baseline
+
+> `protected` **\_text\_baseline**: `CanvasTextBaseline` = `"top"`
+
+Defined in: [source/text.ts:81](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L81)
 
 ---
 
@@ -295,7 +352,7 @@ Defined in: [source/text.ts:34](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_timeout**: `number` \| `undefined`
 
-Defined in: [source/text.ts:38](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L38)
+Defined in: [source/text.ts:78](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L78)
 
 ---
 
@@ -303,7 +360,31 @@ Defined in: [source/text.ts:38](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_timeout\_handle**: `Timeout` \| `null` = `null`
 
-Defined in: [source/text.ts:39](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L39)
+Defined in: [source/text.ts:79](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L79)
+
+---
+
+### \_vertices
+
+> `protected` **\_vertices**: [`Vertices`](../Game-Engine/namespaces/CollisionDetection/type-aliases/Vertices.md) \| `null`
+
+Defined in: [source/element.ts:94](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L94)
+
+#### Inherited from
+
+[`Element`](Element.md).[`_vertices`](Element.md#_vertices)
+
+---
+
+### \_vertices\_check
+
+> `protected` **\_vertices\_check**: `number`
+
+Defined in: [source/element.ts:95](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L95)
+
+#### Inherited from
+
+[`Element`](Element.md).[`_vertices_check`](Element.md#_vertices_check)
 
 ---
 
@@ -311,7 +392,7 @@ Defined in: [source/text.ts:39](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_width**: `number`
 
-Defined in: [source/element.ts:90](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L90)
+Defined in: [source/element.ts:86](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L86)
 
 #### Inherited from
 
@@ -323,7 +404,7 @@ Defined in: [source/element.ts:90](https://github.com/noobiept/game_engine/blob/
 
 > `protected` **\_x**: `number`
 
-Defined in: [source/element.ts:88](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L88)
+Defined in: [source/element.ts:84](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L84)
 
 #### Inherited from
 
@@ -335,7 +416,7 @@ Defined in: [source/element.ts:88](https://github.com/noobiept/game_engine/blob/
 
 > `protected` **\_y**: `number`
 
-Defined in: [source/element.ts:89](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L89)
+Defined in: [source/element.ts:85](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L85)
 
 #### Inherited from
 
@@ -343,35 +424,11 @@ Defined in: [source/element.ts:89](https://github.com/noobiept/game_engine/blob/
 
 ---
 
-### category
-
-> **category**: `number`
-
-Defined in: [source/element.ts:82](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L82)
-
-#### Inherited from
-
-[`Element`](Element.md).[`category`](Element.md#category)
-
----
-
-### collidesWith
-
-> **collidesWith**: `number`
-
-Defined in: [source/element.ts:83](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L83)
-
-#### Inherited from
-
-[`Element`](Element.md).[`collidesWith`](Element.md#collideswith)
-
----
-
 ### collision\_data
 
 > **collision\_data**: `any`
 
-Defined in: [source/element.ts:86](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L86)
+Defined in: [source/element.ts:82](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L82)
 
 #### Inherited from
 
@@ -383,7 +440,7 @@ Defined in: [source/element.ts:86](https://github.com/noobiept/game_engine/blob/
 
 > **color**: `string`
 
-Defined in: [source/text.ts:32](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L32)
+Defined in: [source/text.ts:72](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L72)
 
 ---
 
@@ -391,7 +448,7 @@ Defined in: [source/text.ts:32](https://github.com/noobiept/game_engine/blob/002
 
 > **fill**: `boolean`
 
-Defined in: [source/text.ts:31](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L31)
+Defined in: [source/text.ts:71](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L71)
 
 ---
 
@@ -399,7 +456,7 @@ Defined in: [source/text.ts:31](https://github.com/noobiept/game_engine/blob/002
 
 > **grid\_data**: `any`
 
-Defined in: [source/element.ts:85](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L85)
+Defined in: [source/element.ts:81](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L81)
 
 #### Inherited from
 
@@ -411,7 +468,7 @@ Defined in: [source/element.ts:85](https://github.com/noobiept/game_engine/blob/
 
 > **opacity**: `number`
 
-Defined in: [source/element.ts:76](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L76)
+Defined in: [source/element.ts:75](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L75)
 
 #### Inherited from
 
@@ -423,7 +480,7 @@ Defined in: [source/element.ts:76](https://github.com/noobiept/game_engine/blob/
 
 > **scaleX**: `number`
 
-Defined in: [source/element.ts:79](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L79)
+Defined in: [source/element.ts:78](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L78)
 
 #### Inherited from
 
@@ -435,7 +492,7 @@ Defined in: [source/element.ts:79](https://github.com/noobiept/game_engine/blob/
 
 > **scaleY**: `number`
 
-Defined in: [source/element.ts:80](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L80)
+Defined in: [source/element.ts:79](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L79)
 
 #### Inherited from
 
@@ -447,27 +504,7 @@ Defined in: [source/element.ts:80](https://github.com/noobiept/game_engine/blob/
 
 > **textAlign**: `CanvasTextAlign`
 
-Defined in: [source/text.ts:29](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L29)
-
----
-
-### textBaseline
-
-> **textBaseline**: `CanvasTextBaseline`
-
-Defined in: [source/text.ts:30](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L30)
-
----
-
-### vertices
-
-> **vertices**: [`Vertices`](../Game-Engine/namespaces/CollisionDetection/type-aliases/Vertices.md) \| `null`
-
-Defined in: [source/element.ts:74](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L74)
-
-#### Inherited from
-
-[`Element`](Element.md).[`vertices`](Element.md#vertices)
+Defined in: [source/text.ts:70](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L70)
 
 ---
 
@@ -475,7 +512,7 @@ Defined in: [source/element.ts:74](https://github.com/noobiept/game_engine/blob/
 
 > **visible**: `boolean`
 
-Defined in: [source/element.ts:77](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L77)
+Defined in: [source/element.ts:76](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L76)
 
 #### Inherited from
 
@@ -489,7 +526,7 @@ Defined in: [source/element.ts:77](https://github.com/noobiept/game_engine/blob/
 
 > **get** **bottom**(): `number`
 
-Defined in: [source/element.ts:744](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L744)
+Defined in: [source/element.ts:828](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L828)
 
 The `y` of the bottom edge (`y + halfHeight`). See `left`.
 
@@ -501,7 +538,7 @@ The `y` of the bottom edge (`y + halfHeight`). See `left`.
 
 > **set** **bottom**(`bottom`): `void`
 
-Defined in: [source/element.ts:748](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L748)
+Defined in: [source/element.ts:832](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L832)
 
 ##### Parameters
 
@@ -519,13 +556,87 @@ Defined in: [source/element.ts:748](https://github.com/noobiept/game_engine/blob
 
 ---
 
+### category
+
+#### Get Signature
+
+> **get** **category**(): `number`
+
+Defined in: [source/element.ts:174](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L174)
+
+The bits of this element's category, for the collision detection (`1`, `2`, `4`, ... or several of them, like
+`1 | 4`). It collides with the elements whose `collidesWith` has one of them. With `0` (the default), it isn't in
+the collision detection.
+
+##### Returns
+
+`number`
+
+#### Set Signature
+
+> **set** **category**(`category`): `void`
+
+Defined in: [source/element.ts:178](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L178)
+
+##### Parameters
+
+###### category
+
+`number`
+
+##### Returns
+
+`void`
+
+#### Inherited from
+
+[`Element`](Element.md).[`category`](Element.md#category)
+
+---
+
+### collidesWith
+
+#### Get Signature
+
+> **get** **collidesWith**(): `number`
+
+Defined in: [source/element.ts:186](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L186)
+
+The categories this element collides with (it gets the `collision` event): `2`, or several of them, like `2 | 4`.
+
+##### Returns
+
+`number`
+
+#### Set Signature
+
+> **set** **collidesWith**(`collidesWith`): `void`
+
+Defined in: [source/element.ts:190](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L190)
+
+##### Parameters
+
+###### collidesWith
+
+`number`
+
+##### Returns
+
+`void`
+
+#### Inherited from
+
+[`Element`](Element.md).[`collidesWith`](Element.md#collideswith)
+
+---
+
 ### fontFamily
 
 #### Get Signature
 
 > **get** **fontFamily**(): `string`
 
-Defined in: [source/text.ts:190](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L190)
+Defined in: [source/text.ts:273](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L273)
 
 ##### Returns
 
@@ -537,7 +648,7 @@ Current font family.
 
 > **set** **fontFamily**(`font`): `void`
 
-Defined in: [source/text.ts:182](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L182)
+Defined in: [source/text.ts:264](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L264)
 
 ##### Parameters
 
@@ -559,7 +670,7 @@ Set a new font family.
 
 > **get** **fontSize**(): `number`
 
-Defined in: [source/text.ts:205](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L205)
+Defined in: [source/text.ts:289](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L289)
 
 ##### Returns
 
@@ -571,7 +682,7 @@ Current font size.
 
 > **set** **fontSize**(`size`): `void`
 
-Defined in: [source/text.ts:197](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L197)
+Defined in: [source/text.ts:280](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L280)
 
 ##### Parameters
 
@@ -593,7 +704,7 @@ New font size.
 
 > **get** **halfHeight**(): `number`
 
-Defined in: [source/element.ts:702](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L702)
+Defined in: [source/element.ts:785](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L785)
 
 ##### Returns
 
@@ -611,7 +722,7 @@ Defined in: [source/element.ts:702](https://github.com/noobiept/game_engine/blob
 
 > **get** **halfWidth**(): `number`
 
-Defined in: [source/element.ts:698](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L698)
+Defined in: [source/element.ts:781](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L781)
 
 ##### Returns
 
@@ -629,7 +740,7 @@ Defined in: [source/element.ts:698](https://github.com/noobiept/game_engine/blob
 
 > **get** **height**(): `number`
 
-Defined in: [source/element.ts:689](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L689)
+Defined in: [source/element.ts:772](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L772)
 
 ##### Returns
 
@@ -639,7 +750,7 @@ Defined in: [source/element.ts:689](https://github.com/noobiept/game_engine/blob
 
 > **set** **height**(`height`): `void`
 
-Defined in: [source/element.ts:693](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L693)
+Defined in: [source/element.ts:776](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L776)
 
 ##### Parameters
 
@@ -663,11 +774,12 @@ Defined in: [source/element.ts:693](https://github.com/noobiept/game_engine/blob
 
 > **get** **left**(): `number`
 
-Defined in: [source/element.ts:711](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L711)
+Defined in: [source/element.ts:795](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L795)
 
-The position model is center-origin (`x`/`y` is the center). `left` is the `x` of the left edge
-(`x - halfWidth`), and setting it moves the element so its left edge is there. With `top`, `right` and
-`bottom`, it's convenient for top-left based games. They don't consider the rotation or scale.
+The position model is center-origin (`x`/`y` is the center), except for a `Text`, which is drawn from its
+position according to its alignment. `left` is the `x` of the left edge of its box (`x - halfWidth`), and setting
+it moves the element so its left edge is there. With `top`, `right` and `bottom`, it's convenient for top-left
+based games. They don't consider the rotation or scale.
 
 ##### Returns
 
@@ -677,7 +789,7 @@ The position model is center-origin (`x`/`y` is the center). `left` is the `x` o
 
 > **set** **left**(`left`): `void`
 
-Defined in: [source/element.ts:715](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L715)
+Defined in: [source/element.ts:799](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L799)
 
 ##### Parameters
 
@@ -701,7 +813,7 @@ Defined in: [source/element.ts:715](https://github.com/noobiept/game_engine/blob
 
 > **get** **right**(): `number`
 
-Defined in: [source/element.ts:733](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L733)
+Defined in: [source/element.ts:817](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L817)
 
 The `x` of the right edge (`x + halfWidth`). See `left`.
 
@@ -713,7 +825,7 @@ The `x` of the right edge (`x + halfWidth`). See `left`.
 
 > **set** **right**(`right`): `void`
 
-Defined in: [source/element.ts:737](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L737)
+Defined in: [source/element.ts:821](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L821)
 
 ##### Parameters
 
@@ -737,7 +849,7 @@ Defined in: [source/element.ts:737](https://github.com/noobiept/game_engine/blob
 
 > **get** **rotation**(): `number`
 
-Defined in: [source/element.ts:451](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L451)
+Defined in: [source/element.ts:496](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L496)
 
 ##### Returns
 
@@ -749,7 +861,7 @@ Rotation in radians.
 
 > **set** **rotation**(`angle`): `void`
 
-Defined in: [source/element.ts:458](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L458)
+Defined in: [source/element.ts:503](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L503)
 
 ##### Parameters
 
@@ -775,7 +887,7 @@ Rotation in radians.
 
 > **get** **text**(): `string`
 
-Defined in: [source/text.ts:175](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L175)
+Defined in: [source/text.ts:242](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L242)
 
 ##### Returns
 
@@ -787,7 +899,7 @@ The current text.
 
 > **set** **text**(`value`): `void`
 
-Defined in: [source/text.ts:145](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L145)
+Defined in: [source/text.ts:197](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L197)
 
 ##### Parameters
 
@@ -803,13 +915,47 @@ Change the text to this.
 
 ---
 
+### textBaseline
+
+#### Get Signature
+
+> **get** **textBaseline**(): `CanvasTextBaseline`
+
+Defined in: [source/text.ts:257](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L257)
+
+##### Returns
+
+`CanvasTextBaseline`
+
+Where the text is drawn from its position, vertically.
+
+#### Set Signature
+
+> **set** **textBaseline**(`baseline`): `void`
+
+Defined in: [source/text.ts:249](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L249)
+
+##### Parameters
+
+###### baseline
+
+`CanvasTextBaseline`
+
+Where the text is drawn from its position, vertically (it's measured again).
+
+##### Returns
+
+`void`
+
+---
+
 ### top
 
 #### Get Signature
 
 > **get** **top**(): `number`
 
-Defined in: [source/element.ts:722](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L722)
+Defined in: [source/element.ts:806](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L806)
 
 The `y` of the top edge (`y - halfHeight`). See `left`.
 
@@ -821,7 +967,7 @@ The `y` of the top edge (`y - halfHeight`). See `left`.
 
 > **set** **top**(`top`): `void`
 
-Defined in: [source/element.ts:726](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L726)
+Defined in: [source/element.ts:810](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L810)
 
 ##### Parameters
 
@@ -839,13 +985,52 @@ Defined in: [source/element.ts:726](https://github.com/noobiept/game_engine/blob
 
 ---
 
+### vertices
+
+#### Get Signature
+
+> **get** **vertices**(): [`Vertices`](../Game-Engine/namespaces/CollisionDetection/type-aliases/Vertices.md) \| `null`
+
+Defined in: [source/element.ts:201](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L201)
+
+The polygon of this element on the canvas (its corners, or 16 points around a circle), as the collision
+detection sees it. It's only calculated when it's needed (by the collision detection when it compares this
+element with another, the mouse events, `getVertices()`), at most once per update, from where the element is
+after the logic. So here it can be out of date (or `null`): use `getVertices()` instead.
+
+##### Returns
+
+[`Vertices`](../Game-Engine/namespaces/CollisionDetection/type-aliases/Vertices.md) \| `null`
+
+#### Set Signature
+
+> **set** **vertices**(`vertices`): `void`
+
+Defined in: [source/element.ts:205](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L205)
+
+##### Parameters
+
+###### vertices
+
+[`Vertices`](../Game-Engine/namespaces/CollisionDetection/type-aliases/Vertices.md) \| `null`
+
+##### Returns
+
+`void`
+
+#### Inherited from
+
+[`Element`](Element.md).[`vertices`](Element.md#vertices)
+
+---
+
 ### width
 
 #### Get Signature
 
 > **get** **width**(): `number`
 
-Defined in: [source/element.ts:680](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L680)
+Defined in: [source/element.ts:763](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L763)
 
 ##### Returns
 
@@ -855,7 +1040,7 @@ Defined in: [source/element.ts:680](https://github.com/noobiept/game_engine/blob
 
 > **set** **width**(`width`): `void`
 
-Defined in: [source/element.ts:684](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L684)
+Defined in: [source/element.ts:767](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L767)
 
 ##### Parameters
 
@@ -879,7 +1064,7 @@ Defined in: [source/element.ts:684](https://github.com/noobiept/game_engine/blob
 
 > **get** **x**(): `number`
 
-Defined in: [source/element.ts:666](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L666)
+Defined in: [source/element.ts:749](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L749)
 
 ##### Returns
 
@@ -889,7 +1074,7 @@ Defined in: [source/element.ts:666](https://github.com/noobiept/game_engine/blob
 
 > **set** **x**(`x`): `void`
 
-Defined in: [source/element.ts:660](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L660)
+Defined in: [source/element.ts:743](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L743)
 
 ##### Parameters
 
@@ -913,7 +1098,7 @@ Defined in: [source/element.ts:660](https://github.com/noobiept/game_engine/blob
 
 > **get** **y**(): `number`
 
-Defined in: [source/element.ts:676](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L676)
+Defined in: [source/element.ts:759](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L759)
 
 ##### Returns
 
@@ -923,7 +1108,7 @@ Defined in: [source/element.ts:676](https://github.com/noobiept/game_engine/blob
 
 > **set** **y**(`y`): `void`
 
-Defined in: [source/element.ts:670](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L670)
+Defined in: [source/element.ts:753](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L753)
 
 ##### Parameters
 
@@ -943,21 +1128,21 @@ Defined in: [source/element.ts:670](https://github.com/noobiept/game_engine/blob
 
 ### \_applyTransform()
 
-> `protected` **\_applyTransform**(`ctx`): `void`
+> `protected` **\_applyTransform**(`renderer`): `void`
 
-Defined in: [source/element.ts:191](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L191)
+Defined in: [source/element.ts:244](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L244)
 
-Apply this element's opacity, position, scale and rotation to the canvas context (used when drawing it).
+Apply this element's opacity, position, scale and rotation to the renderer (used when drawing it).
 With a fixed update rate (see `Game.setFixedTimestep()`), they're between the ones of the last two steps, so the
 element moves smoothly on displays that refresh faster than the steps.
 
 #### Parameters
 
-##### ctx
+##### renderer
 
-`CanvasRenderingContext2D`
+[`Renderer`](../interfaces/Renderer.md)
 
-Canvas context.
+What draws on the canvas.
 
 #### Returns
 
@@ -973,7 +1158,7 @@ Canvas context.
 
 > **\_attach**(): `void`
 
-Defined in: [source/element.ts:537](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L537)
+Defined in: [source/element.ts:582](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L582)
 
 Called when the element becomes part of a canvas (directly or through containers).
 
@@ -987,11 +1172,48 @@ Called when the element becomes part of a canvas (directly or through containers
 
 ---
 
+### \_boxOffsetX()
+
+> `protected` **\_boxOffsetX**(): `number`
+
+Defined in: [source/text.ts:179](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L179)
+
+The box is to the right of the position, around it or to its left, from the alignment (and the page's
+direction, which can change, so it's checked each time).
+
+#### Returns
+
+`number`
+
+#### Overrides
+
+[`Element`](Element.md).[`_boxOffsetX`](Element.md#_boxoffsetx)
+
+---
+
+### \_boxOffsetY()
+
+> `protected` **\_boxOffsetY**(): `number`
+
+Defined in: [source/text.ts:190](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L190)
+
+How far the center of the element's box is from its position, vertically. See `_boxOffsetX()`.
+
+#### Returns
+
+`number`
+
+#### Overrides
+
+[`Element`](Element.md).[`_boxOffsetY`](Element.md#_boxoffsety)
+
+---
+
 ### \_checkCanBeAdded()
 
 > **\_checkCanBeAdded**(): `void`
 
-Defined in: [source/element.ts:560](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L560)
+Defined in: [source/element.ts:608](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L608)
 
 Throws if this element can't be added to the given parent (a container or canvas).
 
@@ -1009,7 +1231,7 @@ Throws if this element can't be added to the given parent (a container or canvas
 
 > `protected` **\_copyPropertiesTo**(`element`): `void`
 
-Defined in: [source/element.ts:571](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L571)
+Defined in: [source/element.ts:619](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L619)
 
 Copy the properties that every element has (opacity, visibility, scale, rotation and collision settings) to a clone.
 
@@ -1029,11 +1251,29 @@ Copy the properties that every element has (opacity, visibility, scale, rotation
 
 ---
 
+### \_currentVertices()
+
+> `protected` **\_currentVertices**(): [`Vertices`](../Game-Engine/namespaces/CollisionDetection/type-aliases/Vertices.md) \| `null`
+
+Defined in: [source/element.ts:213](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L213)
+
+The vertices, calculated first when they're out of date (the logic may have moved the element since).
+
+#### Returns
+
+[`Vertices`](../Game-Engine/namespaces/CollisionDetection/type-aliases/Vertices.md) \| `null`
+
+#### Inherited from
+
+[`Element`](Element.md).[`_currentVertices`](Element.md#_currentvertices)
+
+---
+
 ### \_destroyNow()
 
 > **\_destroyNow**(): `void`
 
-Defined in: [source/text.ts:102](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L102)
+Defined in: [source/text.ts:147](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L147)
 
 Also cancels the `timeout` (if the text is destroyed before it).
 
@@ -1051,7 +1291,7 @@ Also cancels the `timeout` (if the text is destroyed before it).
 
 > **\_detach**(): `void`
 
-Defined in: [source/element.ts:548](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L548)
+Defined in: [source/element.ts:593](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L593)
 
 Called when the element stops being part of a canvas.
 
@@ -1069,7 +1309,7 @@ Called when the element stops being part of a canvas.
 
 > **\_detachFromParent**(): `boolean`
 
-Defined in: [source/element.ts:522](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L522)
+Defined in: [source/element.ts:567](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L567)
 
 Take this element out of its container or canvas, if it's in one.
 
@@ -1085,11 +1325,26 @@ If it was in a container/canvas.
 
 ---
 
+### \_measure()
+
+> `protected` **\_measure**(): `void`
+
+Defined in: [source/text.ts:207](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L207)
+
+Update the width and height, from the lines, the font and the baseline: as wide as the longest line, and from
+the top of the font on the first line to its bottom on the last one.
+
+#### Returns
+
+`void`
+
+---
+
 ### \_positionChanged()
 
 > `protected` **\_positionChanged**(): `void`
 
-Defined in: [source/element.ts:636](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L636)
+Defined in: [source/element.ts:719](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L719)
 
 Let the collision detection know the position changed (some algorithms keep track of the positions).
 
@@ -1107,10 +1362,9 @@ Let the collision detection know the position changed (some algorithms keep trac
 
 > **\_refreshVertices**(): `void`
 
-Defined in: [source/element.ts:316](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L316)
+Defined in: [source/element.ts:371](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L371)
 
-Calculate the vertices from the current position/scale/rotation of this element, and of the containers it's in
-(the collision detection calculates them once per update, before the logic can move the elements).
+Calculate the vertices from the current position/scale/rotation of this element, and of the containers it's in.
 
 #### Returns
 
@@ -1126,7 +1380,7 @@ Calculate the vertices from the current position/scale/rotation of this element,
 
 > **\_savePrevious**(): `void`
 
-Defined in: [source/element.ts:224](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L224)
+Defined in: [source/element.ts:280](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L280)
 
 Save the current state, at the start of a step (with a fixed update rate, see `Game.setFixedTimestep()`).
 
@@ -1140,11 +1394,36 @@ Save the current state, at the start of a step (with a fixed update rate, see `G
 
 ---
 
+### \_transformIn()
+
+> `protected` **\_transformIn**(`parent`): [`Matrix`](../Game-Engine/namespaces/Transform/interfaces/Matrix.md)
+
+Defined in: [source/element.ts:675](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L675)
+
+This element's transform on the canvas, as it's drawn (moved to its position, turned, and scaled along its own
+sides), in its parent's.
+
+#### Parameters
+
+##### parent
+
+`Readonly`\<[`Matrix`](../Game-Engine/namespaces/Transform/interfaces/Matrix.md)\>
+
+#### Returns
+
+[`Matrix`](../Game-Engine/namespaces/Transform/interfaces/Matrix.md)
+
+#### Inherited from
+
+[`Element`](Element.md).[`_transformIn`](Element.md#_transformin)
+
+---
+
 ### addEventListener()
 
 > **addEventListener**(`type`, `listener`): `boolean`
 
-Defined in: [source/event\_dispatcher.ts:48](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L48)
+Defined in: [source/event\_dispatcher.ts:48](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/event_dispatcher.ts#L48)
 
 'listener' will receive a 'data' argument when its called.
 What 'data' is, depends on the event type.
@@ -1179,7 +1458,7 @@ If it was successfully added (`false` when it isn't a function, or was already a
 
 > **addToPosition**(`x`, `y`): `void`
 
-Defined in: [source/element.ts:653](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L653)
+Defined in: [source/element.ts:736](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L736)
 
 Adds to the current position.
 
@@ -1207,7 +1486,7 @@ Adds to the current position.
 
 > **checkCollision**(`other`): `boolean`
 
-Defined in: [source/element.ts:279](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L279)
+Defined in: [source/element.ts:335](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L335)
 
 Check collision between two elements.
 
@@ -1231,7 +1510,7 @@ Check collision between two elements.
 
 > **clone**(): `Text`
 
-Defined in: [source/text.ts:212](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L212)
+Defined in: [source/text.ts:296](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L296)
 
 #### Returns
 
@@ -1249,7 +1528,7 @@ New cloned text object.
 
 > **destroy**(): `void`
 
-Defined in: [source/element.ts:489](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L489)
+Defined in: [source/element.ts:534](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L534)
 
 Destroy this element. Right away, it's marked as destroyed (`isDestroyed()` returns `true`), it stops colliding,
 and its tweens are stopped (so a tween's `.call()` doesn't run for it anymore). At the end of the current frame
@@ -1273,7 +1552,7 @@ A destroyed element can't be added again. To take an element out of the game and
 
 > **dispatchEvent**(`type`, `data?`): `void`
 
-Defined in: [source/event\_dispatcher.ts:125](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L125)
+Defined in: [source/event\_dispatcher.ts:125](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/event_dispatcher.ts#L125)
 
 Dispatches an event, which will trigger the listeners of that event.
 
@@ -1305,7 +1584,7 @@ Data to be sent to every listener.
 
 > **dispatchMouseClickEvent**(`event`): `void`
 
-Defined in: [source/element.ts:386](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L386)
+Defined in: [source/element.ts:431](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L431)
 
 #### Parameters
 
@@ -1329,7 +1608,7 @@ Either a mouse up, mouse down or click event.
 
 > **dispatchMouseMoveEvent**(): `void`
 
-Defined in: [source/element.ts:375](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L375)
+Defined in: [source/element.ts:420](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L420)
 
 #### Returns
 
@@ -1345,7 +1624,7 @@ Defined in: [source/element.ts:375](https://github.com/noobiept/game_engine/blob
 
 > **dispatchMouseOutEvent**(): `void`
 
-Defined in: [source/element.ts:367](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L367)
+Defined in: [source/element.ts:412](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L412)
 
 #### Returns
 
@@ -1361,7 +1640,7 @@ Defined in: [source/element.ts:367](https://github.com/noobiept/game_engine/blob
 
 > **dispatchMouseOverEvent**(): `void`
 
-Defined in: [source/element.ts:359](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L359)
+Defined in: [source/element.ts:404](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L404)
 
 #### Returns
 
@@ -1375,19 +1654,19 @@ Defined in: [source/element.ts:359](https://github.com/noobiept/game_engine/blob
 
 ### draw()
 
-> **draw**(`ctx`): `void`
+> **draw**(`renderer`): `void`
 
-Defined in: [source/element.ts:180](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L180)
+Defined in: [source/element.ts:233](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L233)
 
 Draws this element, and all of its _children.
 
 #### Parameters
 
-##### ctx
+##### renderer
 
-`CanvasRenderingContext2D`
+[`Renderer`](../interfaces/Renderer.md)
 
-Canvas context.
+What draws on the canvas.
 
 #### Returns
 
@@ -1401,19 +1680,19 @@ Canvas context.
 
 ### drawElement()
 
-> **drawElement**(`ctx`): `void`
+> **drawElement**(`renderer`): `void`
 
-Defined in: [source/text.ts:116](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/text.ts#L116)
+Defined in: [source/text.ts:161](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/text.ts#L161)
 
 Draw this element.
 
 #### Parameters
 
-##### ctx
+##### renderer
 
-`CanvasRenderingContext2D`
+[`Renderer`](../interfaces/Renderer.md)
 
-The canvas rendering context.
+What draws on the canvas.
 
 #### Returns
 
@@ -1429,7 +1708,7 @@ The canvas rendering context.
 
 > **getBoundingBox**(): `object`
 
-Defined in: [source/element.ts:757](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L757)
+Defined in: [source/element.ts:841](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L841)
 
 The element's axis-aligned bounding box in top-left form (does not consider rotation or scale).
 Unlike `toAxisAligned()` (which is rotation-aware and returns min/max), this is the simple
@@ -1465,9 +1744,10 @@ top-left box that top-left/grid based ports usually want.
 
 > **getVertices**(): [`Vertices`](../Game-Engine/namespaces/CollisionDetection/type-aliases/Vertices.md)[] \| `null`
 
-Defined in: [source/element.ts:625](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L625)
+Defined in: [source/element.ts:706](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L706)
 
-Get the element vertices points. Assumes its a rectangle.
+Get the vertices of this element (a list with its polygon, or the ones of a container's children), calculated
+first when they're out of date. `null` when it isn't in a canvas.
 
 #### Returns
 
@@ -1483,7 +1763,7 @@ Get the element vertices points. Assumes its a rectangle.
 
 > **hasListeners**(`type`): `boolean`
 
-Defined in: [source/event\_dispatcher.ts:146](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L146)
+Defined in: [source/event\_dispatcher.ts:146](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/event_dispatcher.ts#L146)
 
 Check if there are listeners to a particular event type.
 
@@ -1511,7 +1791,7 @@ If there are listeners or not.
 
 > **intersect**(`refX`, `refY`): [`Element`](Element.md)[]
 
-Defined in: [source/element.ts:257](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L257)
+Defined in: [source/element.ts:313](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L313)
 
 Check if the element is within the given x/y position.
 
@@ -1539,7 +1819,7 @@ Check if the element is within the given x/y position.
 
 > **isDestroyed**(): `boolean`
 
-Defined in: [source/element.ts:513](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L513)
+Defined in: [source/element.ts:558](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L558)
 
 Tells if this element was destroyed (with `destroy()`).
 A detached element (with `removeChild()`) isn't destroyed.
@@ -1558,7 +1838,7 @@ A detached element (with `removeChild()`) isn't destroyed.
 
 > **logic**(`_deltaTime`): `void`
 
-Defined in: [source/element.ts:250](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L250)
+Defined in: [source/element.ts:306](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L306)
 
 Logic code here (runs every update/tick).
 Set the `_has_logic` property to `true` for this to get called.
@@ -1583,7 +1863,7 @@ Set the `_has_logic` property to `true` for this to get called.
 
 > **mouseClickEvents**(`x`, `y`, `event`): `boolean`
 
-Defined in: [source/element.ts:345](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L345)
+Defined in: [source/element.ts:390](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L390)
 
 #### Parameters
 
@@ -1613,7 +1893,7 @@ Defined in: [source/element.ts:345](https://github.com/noobiept/game_engine/blob
 
 > **overlaps**(`other`): `boolean`
 
-Defined in: [source/element.ts:301](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L301)
+Defined in: [source/element.ts:357](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L357)
 
 Tells if this element overlaps another one right now, for a game that checks it in its own logic (the player
 against the cars, after moving them). It uses the current position, scale and rotation of both elements and of
@@ -1645,7 +1925,7 @@ the `collision` event. A destroyed element doesn't overlap anything.
 
 > **removeAllEventListeners**(): `void`
 
-Defined in: [source/event\_dispatcher.ts:109](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L109)
+Defined in: [source/event\_dispatcher.ts:109](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/event_dispatcher.ts#L109)
 
 Remove all the event listeners.
 
@@ -1663,7 +1943,7 @@ Remove all the event listeners.
 
 > **removeEventListener**(`type`, `listener?`): `boolean`
 
-Defined in: [source/event\_dispatcher.ts:74](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L74)
+Defined in: [source/event\_dispatcher.ts:74](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/event_dispatcher.ts#L74)
 
 Removes a specific listener of an event type, or all the listeners for that type (if 'listener' is not provided).
 
@@ -1697,7 +1977,7 @@ If it was successfully removed.
 
 > **resetInterpolation**(): `void`
 
-Defined in: [source/element.ts:240](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L240)
+Defined in: [source/element.ts:296](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L296)
 
 With a fixed update rate (see `Game.setFixedTimestep()`), the elements are drawn between where they were in
 the last two steps, so they move smoothly. After moving an element to a new place at once (a respawn, or
@@ -1718,7 +1998,7 @@ Elements are reset when they're added to a container/canvas.
 
 > **rotate**(`radians`): `void`
 
-Defined in: [source/element.ts:467](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L467)
+Defined in: [source/element.ts:512](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L512)
 
 Rotate the element to a given angle, in radians.
 
@@ -1744,7 +2024,7 @@ Rotation in radians.
 
 > **rotateDegrees**(`degrees`): `void`
 
-Defined in: [source/element.ts:476](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L476)
+Defined in: [source/element.ts:521](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L521)
 
 Rotate the element to a given angle, in degrees.
 
@@ -1770,7 +2050,7 @@ Rotation in degrees.
 
 > **setDimensions**(`width`, `height`): `void`
 
-Defined in: [source/element.ts:397](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L397)
+Defined in: [source/element.ts:442](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L442)
 
 Set the width and height at the same time.
 
@@ -1798,7 +2078,7 @@ Set the width and height at the same time.
 
 > **setPosition**(`x`, `y`): `void`
 
-Defined in: [source/element.ts:643](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L643)
+Defined in: [source/element.ts:726](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L726)
 
 Move the unit to the given x/y position.
 
@@ -1826,7 +2106,7 @@ Move the unit to the given x/y position.
 
 > **toAxisAligned**(): \{ `maxX`: `number`; `maxY`: `number`; `minX`: `number`; `minY`: `number`; \} \| `null`
 
-Defined in: [source/element.ts:407](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L407)
+Defined in: [source/element.ts:452](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L452)
 
 Calculates an axis-aligned rectangle from the rotated shape.
 
@@ -1842,34 +2122,20 @@ Calculates an axis-aligned rectangle from the rotated shape.
 
 ### updateVertices()
 
-> **updateVertices**(`x`, `y`, `scaleX`, `scaleY`, `rotation`): `void`
+> **updateVertices**(`parent?`): `void`
 
-Defined in: [source/element.ts:590](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L590)
+Defined in: [source/element.ts:640](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L640)
 
-Get the global vertices points of this element.
-The arguments are the compound values from the parent containers.
+Calculate the vertices of this element on the canvas: the corners of its box, where they're drawn.
 
 #### Parameters
 
-##### x
+##### parent?
 
-`number`
+`Readonly`\<[`Matrix`](../Game-Engine/namespaces/Transform/interfaces/Matrix.md)\> = `Transform.IDENTITY`
 
-##### y
-
-`number`
-
-##### scaleX
-
-`number`
-
-##### scaleY
-
-`number`
-
-##### rotation
-
-`number`
+The transform of its container, from the canvas (`Transform.IDENTITY`, the default, for an
+element on the canvas). A custom shape puts its points through `Transform.compose()` and `apply()`.
 
 #### Returns
 

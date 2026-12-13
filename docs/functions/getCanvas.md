@@ -8,7 +8,7 @@
 
 > **getCanvas**(`id?`): [`Canvas`](../classes/Canvas.md)
 
-Defined in: [source/game.ts:437](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L437)
+Defined in: [source/game.ts:476](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L476)
 
 Get a canvas object (Game.Canvas). When called without an argument it returns the first one.
 

@@ -8,7 +8,7 @@
 
 > **setFixedTimestep**(`seconds`): `void`
 
-Defined in: [source/game.ts:379](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L379)
+Defined in: [source/game.ts:410](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L410)
 
 Run the game logic at a fixed rate: the game loop callbacks, the tweens, the logic of the elements and the collision
 detection always get the same `deltaTime` (`seconds`), and run as many times as the time that passed calls for

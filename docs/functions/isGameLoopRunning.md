@@ -8,7 +8,7 @@
 
 > **isGameLoopRunning**(): `boolean`
 
-Defined in: [source/game.ts:213](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L213)
+Defined in: [source/game.ts:244](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L244)
 
 Tells if the game loop is currently running.
 

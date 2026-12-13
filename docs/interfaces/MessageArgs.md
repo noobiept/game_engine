@@ -6,7 +6,7 @@
 
 # Interface: MessageArgs
 
-Defined in: [source/message.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/message.ts#L4)
+Defined in: [source/message.ts:4](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/message.ts#L4)
 
 ## Extends
 
@@ -18,7 +18,7 @@ Defined in: [source/message.ts:4](https://github.com/noobiept/game_engine/blob/0
 
 > `optional` **background?**: `boolean`
 
-Defined in: [source/message.ts:9](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/message.ts#L9)
+Defined in: [source/message.ts:9](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/message.ts#L9)
 
 ---
 
@@ -26,7 +26,7 @@ Defined in: [source/message.ts:9](https://github.com/noobiept/game_engine/blob/0
 
 > **body**: `any`
 
-Defined in: [source/message.ts:5](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/message.ts#L5)
+Defined in: [source/message.ts:5](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/message.ts#L5)
 
 ---
 
@@ -34,7 +34,7 @@ Defined in: [source/message.ts:5](https://github.com/noobiept/game_engine/blob/0
 
 > `optional` **buttons?**: [`HtmlElement`](../Game-Engine/namespaces/Html/classes/HtmlElement.md) \| [`HtmlElement`](../Game-Engine/namespaces/Html/classes/HtmlElement.md)[]
 
-Defined in: [source/message.ts:7](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/message.ts#L7)
+Defined in: [source/message.ts:7](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/message.ts#L7)
 
 ---
 
@@ -42,7 +42,7 @@ Defined in: [source/message.ts:7](https://github.com/noobiept/game_engine/blob/0
 
 > `optional` **children?**: [`HtmlElement`](../Game-Engine/namespaces/Html/classes/HtmlElement.md) \| [`HtmlElement`](../Game-Engine/namespaces/Html/classes/HtmlElement.md)[]
 
-Defined in: [source/html.ts:181](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L181)
+Defined in: [source/html.ts:181](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L181)
 
 #### Inherited from
 
@@ -54,7 +54,7 @@ Defined in: [source/html.ts:181](https://github.com/noobiept/game_engine/blob/00
 
 > **container**: `HTMLElement`
 
-Defined in: [source/message.ts:6](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/message.ts#L6)
+Defined in: [source/message.ts:6](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/message.ts#L6)
 
 ---
 
@@ -62,7 +62,7 @@ Defined in: [source/message.ts:6](https://github.com/noobiept/game_engine/blob/0
 
 > `optional` **cssClass?**: `string` \| `string`[]
 
-Defined in: [source/html.ts:36](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L36)
+Defined in: [source/html.ts:36](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L36)
 
 #### Inherited from
 
@@ -74,7 +74,7 @@ Defined in: [source/html.ts:36](https://github.com/noobiept/game_engine/blob/002
 
 > `optional` **cssId?**: `string`
 
-Defined in: [source/html.ts:35](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L35)
+Defined in: [source/html.ts:35](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L35)
 
 #### Inherited from
 
@@ -86,7 +86,7 @@ Defined in: [source/html.ts:35](https://github.com/noobiept/game_engine/blob/002
 
 > `optional` **preText?**: `string`
 
-Defined in: [source/html.ts:37](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L37)
+Defined in: [source/html.ts:37](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L37)
 
 #### Inherited from
 
@@ -98,4 +98,4 @@ Defined in: [source/html.ts:37](https://github.com/noobiept/game_engine/blob/002
 
 > `optional` **timeout?**: `number`
 
-Defined in: [source/message.ts:8](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/message.ts#L8)
+Defined in: [source/message.ts:8](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/message.ts#L8)

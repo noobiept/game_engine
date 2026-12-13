@@ -8,7 +8,7 @@
 
 > **stopGameLoop**(): `void`
 
-Defined in: [source/game.ts:204](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L204)
+Defined in: [source/game.ts:235](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L235)
 
 Stops the game loop (that means there's no redrawn of the canvas, callbacks in the game loop being called, tween loop, etc).
 The loop stays stopped until `startGameLoop()` is called (it isn't restarted when the page becomes visible again).

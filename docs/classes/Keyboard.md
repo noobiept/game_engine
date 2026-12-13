@@ -6,7 +6,7 @@
 
 # Class: Keyboard\<Action\>
 
-Defined in: [source/keyboard.ts:73](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L73)
+Defined in: [source/keyboard.ts:73](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L73)
 
 Keyboard controls: name the game's actions and bind keys to them when the game starts, then the game code only asks
 about the actions (`isHeld( 'left' )`), not about the keys.
@@ -63,7 +63,7 @@ Basic Usage:
 
 > **new Keyboard**\<`Action`\>(`actions`, `options?`): `Keyboard`\<`Action`\>
 
-Defined in: [source/keyboard.ts:81](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L81)
+Defined in: [source/keyboard.ts:81](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L81)
 
 #### Parameters
 
@@ -89,7 +89,7 @@ The keys of each action (`KeyboardEvent.code` values).
 
 > `protected` **\_bindings**: `Map`\<`Action`, `string`[]\>
 
-Defined in: [source/keyboard.ts:74](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L74)
+Defined in: [source/keyboard.ts:74](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L74)
 
 ---
 
@@ -97,7 +97,7 @@ Defined in: [source/keyboard.ts:74](https://github.com/noobiept/game_engine/blob
 
 > `protected` **\_prevent\_default**: `boolean`
 
-Defined in: [source/keyboard.ts:75](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L75)
+Defined in: [source/keyboard.ts:75](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L75)
 
 ## Methods
 
@@ -105,7 +105,7 @@ Defined in: [source/keyboard.ts:75](https://github.com/noobiept/game_engine/blob
 
 > **\_preventsDefault**(`code`): `boolean`
 
-Defined in: [source/keyboard.ts:188](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L188)
+Defined in: [source/keyboard.ts:188](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L188)
 
 If the default browser action of a key should be prevented (when it's bound to an action of this object).
 
@@ -125,7 +125,7 @@ If the default browser action of a key should be prevented (when it's bound to a
 
 > `protected` **\_some**(`action`, `keys`): `boolean`
 
-Defined in: [source/keyboard.ts:179](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L179)
+Defined in: [source/keyboard.ts:179](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L179)
 
 #### Parameters
 
@@ -147,7 +147,7 @@ Defined in: [source/keyboard.ts:179](https://github.com/noobiept/game_engine/blo
 
 > **destroy**(): `void`
 
-Defined in: [source/keyboard.ts:175](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L175)
+Defined in: [source/keyboard.ts:175](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L175)
 
 Stop using this object: its keys aren't kept from their default browser action anymore.
 
@@ -161,7 +161,7 @@ Stop using this object: its keys aren't kept from their default browser action a
 
 > **getKeys**(`action`): `string`[]
 
-Defined in: [source/keyboard.ts:155](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L155)
+Defined in: [source/keyboard.ts:155](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L155)
 
 The keys of an action (to show them in the game's help, for example).
 
@@ -181,7 +181,7 @@ The keys of an action (to show them in the game's help, for example).
 
 > **getPresses**(): `Action`[]
 
-Defined in: [source/keyboard.ts:126](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L126)
+Defined in: [source/keyboard.ts:126](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L126)
 
 The actions pressed since the last update, in the order of the presses, once per press (a key pressed twice is
 there twice). For games where every press is an action (a move in a turn-based game), so the presses within one
@@ -201,7 +201,7 @@ update (a slow device, a stalled frame) aren't lost or reordered, which `wasPres
 
 > **hasKey**(`code`): `boolean`
 
-Defined in: [source/keyboard.ts:162](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L162)
+Defined in: [source/keyboard.ts:162](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L162)
 
 Tells if a key is bound to any of the actions.
 
@@ -221,7 +221,7 @@ Tells if a key is bound to any of the actions.
 
 > **isHeld**(`action`): `boolean`
 
-Defined in: [source/keyboard.ts:99](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L99)
+Defined in: [source/keyboard.ts:99](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L99)
 
 If any of the keys of the action is held down.
 
@@ -241,7 +241,7 @@ If any of the keys of the action is held down.
 
 > **setKeys**(`action`, `keys`): `void`
 
-Defined in: [source/keyboard.ts:145](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L145)
+Defined in: [source/keyboard.ts:145](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L145)
 
 Change the keys of an action.
 
@@ -267,7 +267,7 @@ One key, or several (`KeyboardEvent.code` values).
 
 > **wasPressed**(`action`): `boolean`
 
-Defined in: [source/keyboard.ts:106](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L106)
+Defined in: [source/keyboard.ts:106](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L106)
 
 If any of the keys of the action was pressed since the last update (it can be released already).
 
@@ -287,7 +287,7 @@ If any of the keys of the action was pressed since the last update (it can be re
 
 > **wasReleased**(`action`): `boolean`
 
-Defined in: [source/keyboard.ts:113](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/keyboard.ts#L113)
+Defined in: [source/keyboard.ts:113](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/keyboard.ts#L113)
 
 If any of the keys of the action was released since the last update.
 

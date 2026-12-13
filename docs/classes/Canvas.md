@@ -6,7 +6,7 @@
 
 # Class: Canvas
 
-Defined in: [source/canvas.ts:40](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L40)
+Defined in: [source/canvas.ts:43](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L43)
 
 When you call `Game.init()`, a canvas is already added, which you can use to add elements. If you need more than one canvas, then you can create a new canvas object and add to the game.
 
@@ -31,7 +31,7 @@ Examples -- `multiple_canvas`
 
 > **new Canvas**(`args`): `Canvas`
 
-Defined in: [source/canvas.ts:52](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L52)
+Defined in: [source/canvas.ts:56](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L56)
 
 #### Parameters
 
@@ -45,11 +45,19 @@ Defined in: [source/canvas.ts:52](https://github.com/noobiept/game_engine/blob/0
 
 ## Properties
 
+### \_ambient\_light
+
+> `protected` **\_ambient\_light**: `string` \| `null` = `null`
+
+Defined in: [source/canvas.ts:49](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L49)
+
+---
+
 ### \_canvas
 
 > **\_canvas**: `HTMLCanvasElement`
 
-Defined in: [source/canvas.ts:41](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L41)
+Defined in: [source/canvas.ts:44](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L44)
 
 ---
 
@@ -57,15 +65,7 @@ Defined in: [source/canvas.ts:41](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_children**: [`Element`](Element.md)[]
 
-Defined in: [source/canvas.ts:47](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L47)
-
----
-
-### \_ctx
-
-> `protected` **\_ctx**: `CanvasRenderingContext2D`
-
-Defined in: [source/canvas.ts:42](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L42)
+Defined in: [source/canvas.ts:51](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L51)
 
 ---
 
@@ -73,7 +73,15 @@ Defined in: [source/canvas.ts:42](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_height**: `number`
 
-Defined in: [source/canvas.ts:45](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L45)
+Defined in: [source/canvas.ts:48](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L48)
+
+---
+
+### \_renderer
+
+> `protected` **\_renderer**: [`Renderer`](../interfaces/Renderer.md)
+
+Defined in: [source/canvas.ts:45](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L45)
 
 ---
 
@@ -81,7 +89,7 @@ Defined in: [source/canvas.ts:45](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_width**: `number`
 
-Defined in: [source/canvas.ts:44](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L44)
+Defined in: [source/canvas.ts:47](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L47)
 
 ---
 
@@ -89,7 +97,7 @@ Defined in: [source/canvas.ts:44](https://github.com/noobiept/game_engine/blob/0
 
 > **eventsEnabled**: `boolean`
 
-Defined in: [source/canvas.ts:49](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L49)
+Defined in: [source/canvas.ts:53](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L53)
 
 ---
 
@@ -97,9 +105,44 @@ Defined in: [source/canvas.ts:49](https://github.com/noobiept/game_engine/blob/0
 
 > **updateOnLoop**: `boolean`
 
-Defined in: [source/canvas.ts:50](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L50)
+Defined in: [source/canvas.ts:54](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L54)
 
 ## Accessors
+
+### ambientLight
+
+#### Get Signature
+
+> **get** **ambientLight**(): `string` \| `null`
+
+Defined in: [source/canvas.ts:86](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L86)
+
+The light that reaches everything on this canvas, a CSS color: `null` (the default) doesn't light the canvas.
+Once it's set, what's drawn on the canvas is multiplied by it, and by the lights (`Game.Light`) where they reach:
+black is pitch dark but for the lights, and white leaves the colors as they are. Where nothing is drawn is dark
+too, so the canvas isn't transparent: draw what isn't lit (a menu, the score) on another canvas, on top of it.
+
+##### Returns
+
+`string` \| `null`
+
+#### Set Signature
+
+> **set** **ambientLight**(`color`): `void`
+
+Defined in: [source/canvas.ts:90](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L90)
+
+##### Parameters
+
+###### color
+
+`string` \| `null`
+
+##### Returns
+
+`void`
+
+---
 
 ### height
 
@@ -107,7 +150,7 @@ Defined in: [source/canvas.ts:50](https://github.com/noobiept/game_engine/blob/0
 
 > **get** **height**(): `number`
 
-Defined in: [source/canvas.ts:342](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L342)
+Defined in: [source/canvas.ts:374](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L374)
 
 The canvas height.
 
@@ -123,7 +166,7 @@ The canvas height.
 
 > **get** **width**(): `number`
 
-Defined in: [source/canvas.ts:335](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L335)
+Defined in: [source/canvas.ts:367](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L367)
 
 The canvas width.
 
@@ -133,11 +176,32 @@ The canvas width.
 
 ## Methods
 
+### \_removeChildren()
+
+> **\_removeChildren**(`elements`): `void`
+
+Defined in: [source/canvas.ts:161](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L161)
+
+Detach these elements together, going through the children once (the game does it with the elements destroyed
+in an update, at its end).
+
+#### Parameters
+
+##### elements
+
+`ReadonlySet`\<[`Element`](Element.md)\>
+
+#### Returns
+
+`void`
+
+---
+
 ### \_savePrevious()
 
 > **\_savePrevious**(): `void`
 
-Defined in: [source/canvas.ts:243](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L243)
+Defined in: [source/canvas.ts:272](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L272)
 
 Save the current state of the elements, at the start of a step (with a fixed update rate, see
 `Game.setFixedTimestep()`), to draw them between the last two steps.
@@ -154,7 +218,7 @@ Save the current state of the elements, at the start of a step (with a fixed upd
 
 > **addChild**(`children`): `void`
 
-Defined in: [source/canvas.ts:90](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L90)
+Defined in: [source/canvas.ts:107](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L107)
 
 Add elements to this canvas (drawn on top of the current elements).
 An element that is already in a container/canvas is taken out of it first (adding a current child moves it to the front).
@@ -179,7 +243,7 @@ Throws if an element was destroyed (with `destroy()`).
 
 > **addChild**(...`elements`): `void`
 
-Defined in: [source/canvas.ts:91](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L91)
+Defined in: [source/canvas.ts:108](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L108)
 
 Add elements to this canvas (drawn on top of the current elements).
 An element that is already in a container/canvas is taken out of it first (adding a current child moves it to the front).
@@ -206,7 +270,7 @@ Throws if an element was destroyed (with `destroy()`).
 
 > **bringToFront**(`element`): `void`
 
-Defined in: [source/canvas.ts:143](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L143)
+Defined in: [source/canvas.ts:171](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L171)
 
 Move an element to the front (drawn on top of the other elements).
 
@@ -226,7 +290,7 @@ Move an element to the front (drawn on top of the other elements).
 
 > **draw**(): `void`
 
-Defined in: [source/canvas.ts:252](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L252)
+Defined in: [source/canvas.ts:281](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L281)
 
 Draw all the elements added to the canvas.
 
@@ -240,7 +304,7 @@ Draw all the elements added to the canvas.
 
 > **getAllChildren**(): readonly [`Element`](Element.md)[]
 
-Defined in: [source/canvas.ts:365](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L365)
+Defined in: [source/canvas.ts:397](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L397)
 
 #### Returns
 
@@ -252,25 +316,11 @@ elements.
 
 ---
 
-### getCanvasContext()
-
-> **getCanvasContext**(): `CanvasRenderingContext2D`
-
-Defined in: [source/canvas.ts:356](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L356)
-
-#### Returns
-
-`CanvasRenderingContext2D`
-
-The 2d canvas rendering context object.
-
----
-
 ### getChildrenIn()
 
 > **getChildrenIn**(`x`, `y`): [`Element`](Element.md)[]
 
-Defined in: [source/canvas.ts:192](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L192)
+Defined in: [source/canvas.ts:220](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L220)
 
 Get all the child elements that are in a given x/y position.
 
@@ -294,7 +344,7 @@ Get all the child elements that are in a given x/y position.
 
 > **getHtmlCanvasElement**(): `HTMLCanvasElement`
 
-Defined in: [source/canvas.ts:349](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L349)
+Defined in: [source/canvas.ts:381](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L381)
 
 #### Returns
 
@@ -308,7 +358,7 @@ The canvas html element.
 
 > **getRandomPosition**(`random?`): `object`
 
-Defined in: [source/canvas.ts:310](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L310)
+Defined in: [source/canvas.ts:342](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L342)
 
 Get a random x/y position that is within the canvas.
 
@@ -375,11 +425,25 @@ The random x/y position.
 
 ---
 
+### getRenderer()
+
+> **getRenderer**(): [`Renderer`](../interfaces/Renderer.md)
+
+Defined in: [source/canvas.ts:388](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L388)
+
+#### Returns
+
+[`Renderer`](../interfaces/Renderer.md)
+
+What draws on this canvas (it's given to the elements' `drawElement()`).
+
+---
+
 ### isInCanvas()
 
 > **isInCanvas**(`x`, `y`): `boolean`
 
-Defined in: [source/canvas.ts:324](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L324)
+Defined in: [source/canvas.ts:356](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L356)
 
 #### Parameters
 
@@ -407,7 +471,7 @@ If this position is located inside the canvas or not.
 
 > **logic**(`deltaTime`): `void`
 
-Defined in: [source/canvas.ts:221](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L221)
+Defined in: [source/canvas.ts:250](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L250)
 
 Call the logic of the elements added to this canvas (normally on the game loop).
 
@@ -429,7 +493,7 @@ Time elapsed since the last update.
 
 > **mouseClickEvents**(`event`): `void`
 
-Defined in: [source/canvas.ts:271](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L271)
+Defined in: [source/canvas.ts:303](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L303)
 
 Receives a mouse event. Move it along to this canvas elements, to see if there's an element that has listeners to it.
 
@@ -453,7 +517,7 @@ The mouse event triggered.
 
 > **removeChild**(`children`): `boolean`
 
-Defined in: [source/canvas.ts:118](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L118)
+Defined in: [source/canvas.ts:135](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L135)
 
 Detach elements from this canvas, right away. They're no longer drawn, updated or considered in the collision
 detection, but they aren't destroyed, so they can be added again later. Elements that aren't directly in this
@@ -479,7 +543,7 @@ If any of the elements was in this canvas (and was detached).
 
 > **removeChild**(...`elements`): `boolean`
 
-Defined in: [source/canvas.ts:119](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L119)
+Defined in: [source/canvas.ts:136](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L136)
 
 Detach elements from this canvas, right away. They're no longer drawn, updated or considered in the collision
 detection, but they aren't destroyed, so they can be added again later. Elements that aren't directly in this
@@ -507,7 +571,7 @@ If any of the elements was in this canvas (and was detached).
 
 > **sendToBack**(`element`): `void`
 
-Defined in: [source/canvas.ts:157](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L157)
+Defined in: [source/canvas.ts:185](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L185)
 
 Move an element to the back (drawn behind the other elements).
 
@@ -527,7 +591,7 @@ Move an element to the back (drawn behind the other elements).
 
 > **setChildIndex**(`element`, `index`): `void`
 
-Defined in: [source/canvas.ts:171](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L171)
+Defined in: [source/canvas.ts:199](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L199)
 
 Move an element to a specific draw position (0 is the back, higher values are more to the front).
 
@@ -551,7 +615,7 @@ Move an element to a specific draw position (0 is the back, higher values are mo
 
 > **updateDimensions**(`width`, `height`): `void`
 
-Defined in: [source/canvas.ts:298](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L298)
+Defined in: [source/canvas.ts:330](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L330)
 
 Change the canvas dimensions (width/height).
 
@@ -579,9 +643,10 @@ The new Height.
 
 > **updateVertices**(): `void`
 
-Defined in: [source/canvas.ts:210](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L210)
+Defined in: [source/canvas.ts:239](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L239)
 
-Update the vertices of all the children elements. Useful for collision detection for example.
+Calculate the vertices of all the elements, from where they are now (they're calculated when they're needed, so
+this isn't required).
 
 #### Returns
 

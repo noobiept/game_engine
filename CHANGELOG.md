@@ -11,10 +11,16 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-13
+
 The elements draw through a renderer instead of the canvas' 2d context, and
 the game can draw with WebGPU (`Game.init({ renderer: "webgpu" })`, or
-`"auto"`). Custom elements change how they draw, and `Game.init()` has to be
-awaited: see the [migration guide](MIGRATION.md).
+`"auto"`), which keeps up with many more elements and lights. A game can light
+its canvases (`Game.Light`, `Game.Flash`, `Game.Sparks`), and render on the
+GPU itself (`Game.GPUDrawing`). The collision detection is faster with many
+elements, and compares them where they're drawn. Custom elements change how
+they draw, and `Game.init()` has to be awaited: see the
+[migration guide](MIGRATION.md).
 
 ### Changed
 
@@ -754,7 +760,8 @@ pass of breaking API-consistency cleanups.
 - A suspended `AudioContext` is now resumed automatically when a sound starts,
   so audio becomes audible after the first user interaction.
 
-[Unreleased]: https://github.com/noobiept/game_engine/compare/v4.5.0...HEAD
+[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.0.0...HEAD
+[5.0.0]: https://github.com/noobiept/game_engine/releases/tag/v5.0.0
 [4.5.0]: https://github.com/noobiept/game_engine/releases/tag/v4.5.0
 [4.4.0]: https://github.com/noobiept/game_engine/releases/tag/v4.4.0
 [4.3.0]: https://github.com/noobiept/game_engine/releases/tag/v4.3.0

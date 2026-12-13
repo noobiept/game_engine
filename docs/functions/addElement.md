@@ -8,7 +8,7 @@
 
 > **addElement**(`element`, `id?`): `void`
 
-Defined in: [source/game.ts:482](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L482)
+Defined in: [source/game.ts:521](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L521)
 
 Adds an element to a canvas. If 'id' is not given, then its added to the first canvas (the one most to the back).
 An element that is already in a container/canvas is taken out of it first.

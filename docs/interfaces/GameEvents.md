@@ -6,7 +6,7 @@
 
 # Interface: GameEvents
 
-Defined in: [source/game.ts:48](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L48)
+Defined in: [source/game.ts:55](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L55)
 
 The events of the game loop (see `Game.addEventListener()`). Their listeners don't get any data.
 
@@ -16,7 +16,7 @@ The events of the game loop (see `Game.addEventListener()`). Their listeners don
 
 > **pause**: `void`
 
-Defined in: [source/game.ts:49](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L49)
+Defined in: [source/game.ts:56](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L56)
 
 ---
 
@@ -24,4 +24,4 @@ Defined in: [source/game.ts:49](https://github.com/noobiept/game_engine/blob/002
 
 > **resume**: `void`
 
-Defined in: [source/game.ts:50](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L50)
+Defined in: [source/game.ts:57](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L57)

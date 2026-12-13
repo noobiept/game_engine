@@ -6,7 +6,7 @@
 
 # Class: SoundInstance
 
-Defined in: [source/sound.ts:305](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L305)
+Defined in: [source/sound.ts:305](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L305)
 
 Represents a single playing sound. Returned by `Game.Sound.play()`.
 
@@ -21,7 +21,7 @@ can be controlled independently from the other sounds.
 
 > **new SoundInstance**(`ctx`, `master`, `buffer`, `options?`): `SoundInstance`
 
-Defined in: [source/sound.ts:316](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L316)
+Defined in: [source/sound.ts:316](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L316)
 
 #### Parameters
 
@@ -51,7 +51,7 @@ Defined in: [source/sound.ts:316](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_buffer**: `AudioBuffer`
 
-Defined in: [source/sound.ts:307](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L307)
+Defined in: [source/sound.ts:307](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L307)
 
 ---
 
@@ -59,7 +59,7 @@ Defined in: [source/sound.ts:307](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_ctx**: `AudioContext`
 
-Defined in: [source/sound.ts:306](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L306)
+Defined in: [source/sound.ts:306](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L306)
 
 ---
 
@@ -67,7 +67,7 @@ Defined in: [source/sound.ts:306](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_gain**: `GainNode`
 
-Defined in: [source/sound.ts:308](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L308)
+Defined in: [source/sound.ts:308](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L308)
 
 ---
 
@@ -75,7 +75,7 @@ Defined in: [source/sound.ts:308](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_loop**: `boolean`
 
-Defined in: [source/sound.ts:311](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L311)
+Defined in: [source/sound.ts:311](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L311)
 
 ---
 
@@ -83,7 +83,7 @@ Defined in: [source/sound.ts:311](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_offset**: `number`
 
-Defined in: [source/sound.ts:313](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L313)
+Defined in: [source/sound.ts:313](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L313)
 
 ---
 
@@ -91,7 +91,7 @@ Defined in: [source/sound.ts:313](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_playing**: `boolean`
 
-Defined in: [source/sound.ts:312](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L312)
+Defined in: [source/sound.ts:312](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L312)
 
 ---
 
@@ -99,7 +99,7 @@ Defined in: [source/sound.ts:312](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_source**: `AudioBufferSourceNode` \| `null`
 
-Defined in: [source/sound.ts:309](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L309)
+Defined in: [source/sound.ts:309](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L309)
 
 ---
 
@@ -107,7 +107,7 @@ Defined in: [source/sound.ts:309](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_startedAt**: `number`
 
-Defined in: [source/sound.ts:314](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L314)
+Defined in: [source/sound.ts:314](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L314)
 
 ## Accessors
 
@@ -117,7 +117,7 @@ Defined in: [source/sound.ts:314](https://github.com/noobiept/game_engine/blob/0
 
 > **get** **loop**(): `boolean`
 
-Defined in: [source/sound.ts:423](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L423)
+Defined in: [source/sound.ts:423](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L423)
 
 ##### Returns
 
@@ -127,7 +127,7 @@ Defined in: [source/sound.ts:423](https://github.com/noobiept/game_engine/blob/0
 
 > **set** **loop**(`loop`): `void`
 
-Defined in: [source/sound.ts:415](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L415)
+Defined in: [source/sound.ts:415](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L415)
 
 ##### Parameters
 
@@ -147,7 +147,7 @@ Defined in: [source/sound.ts:415](https://github.com/noobiept/game_engine/blob/0
 
 > **get** **playing**(): `boolean`
 
-Defined in: [source/sound.ts:438](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L438)
+Defined in: [source/sound.ts:438](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L438)
 
 Whether the sound is currently playing (`false` while paused/stopped/finished).
 
@@ -163,7 +163,7 @@ Whether the sound is currently playing (`false` while paused/stopped/finished).
 
 > **get** **volume**(): `number`
 
-Defined in: [source/sound.ts:431](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L431)
+Defined in: [source/sound.ts:431](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L431)
 
 ##### Returns
 
@@ -173,7 +173,7 @@ Defined in: [source/sound.ts:431](https://github.com/noobiept/game_engine/blob/0
 
 > **set** **volume**(`volume`): `void`
 
-Defined in: [source/sound.ts:427](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L427)
+Defined in: [source/sound.ts:427](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L427)
 
 ##### Parameters
 
@@ -191,7 +191,7 @@ Defined in: [source/sound.ts:427](https://github.com/noobiept/game_engine/blob/0
 
 > `protected` **\_startSource**(`offset`): `void`
 
-Defined in: [source/sound.ts:341](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L341)
+Defined in: [source/sound.ts:341](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L341)
 
 Create and start a new source node at the given buffer offset.
 
@@ -211,7 +211,7 @@ Create and start a new source node at the given buffer offset.
 
 > `protected` **\_stopSource**(): `void`
 
-Defined in: [source/sound.ts:371](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L371)
+Defined in: [source/sound.ts:371](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L371)
 
 Stop the current source node without triggering the `onended` handling.
 
@@ -225,7 +225,7 @@ Stop the current source node without triggering the `onended` handling.
 
 > **pause**(): `void`
 
-Defined in: [source/sound.ts:383](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L383)
+Defined in: [source/sound.ts:383](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L383)
 
 Suspend the playback, remembering the current offset so it can be resumed later.
 
@@ -239,7 +239,7 @@ Suspend the playback, remembering the current offset so it can be resumed later.
 
 > **resume**(): `void`
 
-Defined in: [source/sound.ts:398](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L398)
+Defined in: [source/sound.ts:398](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L398)
 
 Resume the playback from where it was paused.
 
@@ -253,7 +253,7 @@ Resume the playback from where it was paused.
 
 > **stop**(): `void`
 
-Defined in: [source/sound.ts:409](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L409)
+Defined in: [source/sound.ts:409](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L409)
 
 Stop the playback and discard the saved offset.
 

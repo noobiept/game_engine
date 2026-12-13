@@ -6,7 +6,7 @@
 
 # Interface: PreloadEvents
 
-Defined in: [source/preload.ts:85](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L85)
+Defined in: [source/preload.ts:85](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/preload.ts#L85)
 
 The events of `Preload`, and the data their listeners get.
 
@@ -16,7 +16,7 @@ The events of `Preload`, and the data their listeners get.
 
 > **abort**: `object`
 
-Defined in: [source/preload.ts:88](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L88)
+Defined in: [source/preload.ts:88](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/preload.ts#L88)
 
 #### event
 
@@ -32,7 +32,7 @@ Defined in: [source/preload.ts:88](https://github.com/noobiept/game_engine/blob/
 
 > **complete**: [`PreloadCompleteData`](PreloadCompleteData.md)
 
-Defined in: [source/preload.ts:86](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L86)
+Defined in: [source/preload.ts:86](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/preload.ts#L86)
 
 ---
 
@@ -40,7 +40,7 @@ Defined in: [source/preload.ts:86](https://github.com/noobiept/game_engine/blob/
 
 > **error**: [`PreloadErrorData`](PreloadErrorData.md)
 
-Defined in: [source/preload.ts:87](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L87)
+Defined in: [source/preload.ts:87](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/preload.ts#L87)
 
 ---
 
@@ -48,7 +48,7 @@ Defined in: [source/preload.ts:87](https://github.com/noobiept/game_engine/blob/
 
 > **fileload**: `object`
 
-Defined in: [source/preload.ts:90](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L90)
+Defined in: [source/preload.ts:90](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/preload.ts#L90)
 
 #### data
 
@@ -64,4 +64,4 @@ Defined in: [source/preload.ts:90](https://github.com/noobiept/game_engine/blob/
 
 > **progress**: `number`
 
-Defined in: [source/preload.ts:89](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/preload.ts#L89)
+Defined in: [source/preload.ts:89](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/preload.ts#L89)

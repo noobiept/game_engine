@@ -8,7 +8,7 @@
 
 > **getGlobalGain**(): `number`
 
-Defined in: [source/sound.ts:277](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/sound.ts#L277)
+Defined in: [source/sound.ts:277](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/sound.ts#L277)
 
 Get the current global gain/volume value (between 0 and 1).
 Will return -1 if the sound is not available.

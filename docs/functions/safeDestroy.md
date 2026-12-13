@@ -8,7 +8,7 @@
 
 > **\_safeDestroy**(`element`): `void`
 
-Defined in: [source/game.ts:526](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L526)
+Defined in: [source/game.ts:565](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L565)
 
 It can be problematic to destroy elements during the logic functions, since the logic functions are called in a loop over all the elements.
 The elements passed to this function, will only be destroyed after (at the end of the current game loop update, or once the

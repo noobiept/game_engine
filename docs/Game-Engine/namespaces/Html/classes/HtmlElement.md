@@ -6,7 +6,7 @@
 
 # Class: HtmlElement
 
-Defined in: [source/html.ts:43](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L43)
+Defined in: [source/html.ts:43](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L43)
 
 Generic html element, serves as base for the rest of the classes.
 
@@ -24,7 +24,7 @@ Generic html element, serves as base for the rest of the classes.
 
 > **new HtmlElement**(`args?`): `HtmlElement`
 
-Defined in: [source/html.ts:49](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L49)
+Defined in: [source/html.ts:49](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L49)
 
 #### Parameters
 
@@ -42,7 +42,7 @@ Defined in: [source/html.ts:49](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_cleared**: `boolean`
 
-Defined in: [source/html.ts:47](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L47)
+Defined in: [source/html.ts:47](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L47)
 
 ---
 
@@ -50,7 +50,7 @@ Defined in: [source/html.ts:47](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_is\_active**: `boolean`
 
-Defined in: [source/html.ts:45](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L45)
+Defined in: [source/html.ts:45](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L45)
 
 ---
 
@@ -58,7 +58,7 @@ Defined in: [source/html.ts:45](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_pre\_text**: `HTMLElement` \| `null`
 
-Defined in: [source/html.ts:46](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L46)
+Defined in: [source/html.ts:46](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L46)
 
 ---
 
@@ -66,7 +66,7 @@ Defined in: [source/html.ts:46](https://github.com/noobiept/game_engine/blob/002
 
 > **container**: `HTMLElement`
 
-Defined in: [source/html.ts:44](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L44)
+Defined in: [source/html.ts:44](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L44)
 
 ## Methods
 
@@ -74,7 +74,7 @@ Defined in: [source/html.ts:44](https://github.com/noobiept/game_engine/blob/002
 
 > `protected` **\_labelWithPreText**(`control`): `void`
 
-Defined in: [source/html.ts:139](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L139)
+Defined in: [source/html.ts:139](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L139)
 
 Label a control with the pre text (when there's one), so screen readers name it after it.
 
@@ -94,7 +94,7 @@ Label a control with the pre text (when there's one), so screen readers name it 
 
 > `protected` **\_setDisabled**(`_disabled`): `void`
 
-Defined in: [source/html.ts:132](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L132)
+Defined in: [source/html.ts:132](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L132)
 
 Disable (or enable) the element's controls, when it's set inactive (or active).
 
@@ -114,7 +114,7 @@ Disable (or enable) the element's controls, when it's set inactive (or active).
 
 > **addEvents**(): `void`
 
-Defined in: [source/html.ts:148](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L148)
+Defined in: [source/html.ts:148](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L148)
 
 Activates the element's event handlers.
 
@@ -128,7 +128,7 @@ Activates the element's event handlers.
 
 > **clear**(): `void`
 
-Defined in: [source/html.ts:162](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L162)
+Defined in: [source/html.ts:162](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L162)
 
 Calls this to remove the element.
 
@@ -142,7 +142,7 @@ Calls this to remove the element.
 
 > **isActive**(): `boolean`
 
-Defined in: [source/html.ts:125](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L125)
+Defined in: [source/html.ts:125](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L125)
 
 Check if the element is active or not currently.
 
@@ -156,7 +156,7 @@ Check if the element is active or not currently.
 
 > **isCleared**(): `boolean`
 
-Defined in: [source/html.ts:175](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L175)
+Defined in: [source/html.ts:175](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L175)
 
 Tells if the element was cleared (with `clear()`).
 
@@ -170,7 +170,7 @@ Tells if the element was cleared (with `clear()`).
 
 > **removeEvents**(): `void`
 
-Defined in: [source/html.ts:155](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L155)
+Defined in: [source/html.ts:155](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L155)
 
 Deactivate the element's event handlers.
 
@@ -184,7 +184,7 @@ Deactivate the element's event handlers.
 
 > **setActive**(`yesNo`): `void`
 
-Defined in: [source/html.ts:102](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/html.ts#L102)
+Defined in: [source/html.ts:102](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/html.ts#L102)
 
 When the element is inactive, its events are disabled, so are its controls (buttons and inputs), and a
 `.Game-inactive` css class is applied.

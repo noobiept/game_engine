@@ -6,15 +6,23 @@
 
 # Interface: CanvasArgs
 
-Defined in: [source/canvas.ts:16](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L16)
+Defined in: [source/canvas.ts:18](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L18)
 
 ## Properties
+
+### ambientLight?
+
+> `optional` **ambientLight?**: `string` \| `null`
+
+Defined in: [source/canvas.ts:22](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L22)
+
+---
 
 ### height
 
 > **height**: `number`
 
-Defined in: [source/canvas.ts:18](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L18)
+Defined in: [source/canvas.ts:20](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L20)
 
 ---
 
@@ -22,7 +30,7 @@ Defined in: [source/canvas.ts:18](https://github.com/noobiept/game_engine/blob/0
 
 > `optional` **label?**: `string`
 
-Defined in: [source/canvas.ts:19](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L19)
+Defined in: [source/canvas.ts:21](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L21)
 
 ---
 
@@ -30,4 +38,4 @@ Defined in: [source/canvas.ts:19](https://github.com/noobiept/game_engine/blob/0
 
 > **width**: `number`
 
-Defined in: [source/canvas.ts:17](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/canvas.ts#L17)
+Defined in: [source/canvas.ts:19](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/canvas.ts#L19)

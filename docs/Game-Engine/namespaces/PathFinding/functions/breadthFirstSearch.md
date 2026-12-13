@@ -8,7 +8,7 @@
 
 > **breadthFirstSearch**(`map`, `destination`, `positionType`): (`Position` \| `null`)[][]
 
-Defined in: [source/path\_finding.ts:43](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/path_finding.ts#L43)
+Defined in: [source/path\_finding.ts:43](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/path_finding.ts#L43)
 
 Calculate the path that an element needs to take to reach the destination, from any valid position.
 

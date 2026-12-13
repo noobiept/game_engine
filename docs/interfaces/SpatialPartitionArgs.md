@@ -6,7 +6,7 @@
 
 # Interface: SpatialPartitionArgs
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:5](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L5)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:11](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L11)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:5](http
 
 > **canvasHeight**: `number`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:7](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L7)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:13](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L13)
 
 ---
 
@@ -22,7 +22,7 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:7](http
 
 > **canvasWidth**: `number`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:6](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L6)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:12](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L12)
 
 ---
 
@@ -30,4 +30,4 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:6](http
 
 > **partitions**: `number`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:8](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L8)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:14](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L14)

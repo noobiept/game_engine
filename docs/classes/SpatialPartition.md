@@ -6,7 +6,7 @@
 
 # Class: SpatialPartition
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:45](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L45)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:67](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L67)
 
 Useful when there's lots of elements in the game.
 Need to make sure no element is bigger than the size of a partition.
@@ -14,6 +14,11 @@ Need to make sure no element is bigger than the size of a partition.
 The canvas is divided in a grid of `partitions` x `partitions` cells, and each element is placed in the cell of its center position,
 so an element only needs to be compared with the elements in the same and neighbor cells.
 Elements whose center is outside the canvas (by more than a partition) aren't considered.
+
+Only the elements that can collide are compared (one of them collides with the other's category): the elements of
+the same `category` and `collidesWith` are in a grid of their own, and two of these groups are compared from the
+cells of the smaller one. So many bullets that hit a few ships are only compared with the ships near them, and not
+with each other.
 
 Basic Usage:
 
@@ -27,7 +32,7 @@ Basic Usage:
         });
     Game.init({ container: document.body, width, height, collision });
 
-Examples -- `collision_spatial_partition`
+Examples -- `collision_spatial_partition`, `bullet_hell`
 
 ## Implements
 
@@ -39,7 +44,7 @@ Examples -- `collision_spatial_partition`
 
 > **new SpatialPartition**(`args`): `SpatialPartition`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:57](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L57)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:79](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L79)
 
 Throws if `partitions` isn't a positive integer, or the canvas dimensions aren't positive numbers.
 
@@ -59,7 +64,7 @@ Throws if `partitions` isn't a positive integer, or the canvas dimensions aren't
 
 > `protected` **\_checking**: `boolean`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:51](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L51)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:73](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L73)
 
 ---
 
@@ -67,15 +72,7 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:51](htt
 
 > `protected` **\_elements**: `Set`\<[`Element`](Element.md)\>
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:50](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L50)
-
----
-
-### \_grid
-
-> **\_grid**: ([`Element`](Element.md) \| `null`)[][]
-
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:46](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L46)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:72](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L72)
 
 ---
 
@@ -83,7 +80,15 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:46](htt
 
 > **\_grid\_size**: `number`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:47](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L47)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:68](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L68)
+
+---
+
+### \_groups
+
+> `protected` **\_groups**: `Map`\<`string`, `Group`\>
+
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:71](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L71)
 
 ---
 
@@ -91,7 +96,7 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:47](htt
 
 > **\_partition\_height**: `number`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:49](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L49)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:70](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L70)
 
 ---
 
@@ -99,7 +104,7 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:49](htt
 
 > **\_partition\_width**: `number`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:48](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L48)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:69](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L69)
 
 ---
 
@@ -107,7 +112,7 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:48](htt
 
 > `protected` **\_pending**: `Set`\<[`Element`](Element.md)\>
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:52](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L52)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:74](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L74)
 
 ## Methods
 
@@ -115,7 +120,7 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:52](htt
 
 > `protected` **\_canCollide**(`element`): `any`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:288](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L288)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:325](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L325)
 
 If the element is still part of the collision detection (it may have been removed by a collision listener).
 
@@ -131,27 +136,52 @@ If the element is still part of the collision detection (it may have been remove
 
 ---
 
-### \_getCell()
+### \_checkGroup()
 
-> `protected` **\_getCell**(`element`): \{ `column`: `number`; `line`: `number`; \} \| `null`
+> `protected` **\_checkGroup**(`group`): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:335](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L335)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:242](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L242)
 
-The cell of the element's center position.
-An element whose center is just outside the canvas (in the ring of cells around the grid) can still overlap elements inside,
-so its put in the closest cell of the grid.
+Compare the elements of a group with each other: each one with the ones after it in its cell, and with the ones in
+half of the neighbor cells (the other half compares with it).
 
 #### Parameters
 
-##### element
+##### group
 
-[`Element`](Element.md)
+`Group`
 
 #### Returns
 
-\{ `column`: `number`; `line`: `number`; \} \| `null`
+`void`
 
-The cell, or `null` when it's too far outside the canvas (or isn't a valid position, like `NaN`).
+---
+
+### \_checkGroups()
+
+> `protected` **\_checkGroups**(`few`, `many`): `void`
+
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:284](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L284)
+
+Compare each element of a group with the elements of another group in its cell and in the neighbor cells.
+
+#### Parameters
+
+##### few
+
+`Group`
+
+The smaller group (the one gone through).
+
+##### many
+
+`Group`
+
+The other.
+
+#### Returns
+
+`void`
 
 ---
 
@@ -159,7 +189,7 @@ The cell, or `null` when it's too far outside the canvas (or isn't a valid posit
 
 > `protected` **\_getData**(`element`): `PartitionData` \| `null`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:275](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L275)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:312](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L312)
 
 The element's data, if it was created by this object.
 
@@ -175,13 +205,57 @@ The element's data, if it was created by this object.
 
 ---
 
+### \_getGroup()
+
+> `protected` **\_getGroup**(`category`, `collidesWith`): `Group`
+
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:398](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L398)
+
+The group of a category and collidesWith (a new one, when there's none yet).
+
+#### Parameters
+
+##### category
+
+`number`
+
+##### collidesWith
+
+`number`
+
+#### Returns
+
+`Group`
+
+---
+
+### \_leaveGroup()
+
+> `protected` **\_leaveGroup**(`data`): `void`
+
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:419](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L419)
+
+Take the element out of its group (the group is removed once it has no elements).
+
+#### Parameters
+
+##### data
+
+`PartitionData`
+
+#### Returns
+
+`void`
+
+---
+
 ### \_link()
 
 > `protected` **\_link**(`element`, `data`, `column`, `line`): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:354](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L354)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:438](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L438)
 
-Add the element to the start of a cell's linked list.
+Add the element to the start of a cell's linked list (in the grid of its group).
 
 #### Parameters
 
@@ -211,9 +285,10 @@ Add the element to the start of a cell's linked list.
 
 > `protected` **\_sync**(`element`, `data`): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:299](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L299)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:337](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L337)
 
-Put the element in the cell of its current position, or take it out of the grid (when it's no longer registered, or is outside the canvas).
+Put the element in its group and in the cell of its current position, or take it out of the grids (when it's no
+longer registered, its category is 0, or it's outside the canvas).
 
 #### Parameters
 
@@ -235,7 +310,7 @@ Put the element in the cell of its current position, or take it out of the grid 
 
 > `protected` **\_unlink**(`element`, `data`): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:377](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L377)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:463](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L463)
 
 Take the element out of its cell's linked list (if it's in one).
 
@@ -259,9 +334,9 @@ Take the element out of its cell's linked list (if it's in one).
 
 > **add**(`element`): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:94](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L94)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:107](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L107)
 
-Add an element to a partition in the grid, based on its current x/y position.
+Add an element to a partition in the grid of its group, based on its current x/y position.
 
 #### Parameters
 
@@ -283,7 +358,7 @@ Add an element to a partition in the grid, based on its current x/y position.
 
 > **checkCollision**(): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:140](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L140)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:154](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L154)
 
 #### Returns
 
@@ -299,7 +374,7 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:140](ht
 
 > **checkElement**(`element`, `other`): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:209](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L209)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:203](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L203)
 
 #### Parameters
 
@@ -325,7 +400,7 @@ First element of the partition linked list.
 
 > **clear**(): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:251](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L251)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:219](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L219)
 
 Remove all the elements (the object can still be used).
 
@@ -343,7 +418,7 @@ Remove all the elements (the object can still be used).
 
 > **remove**(`element`): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:128](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L128)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:142](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L142)
 
 #### Parameters
 
@@ -365,9 +440,9 @@ Defined in: [source/collision-detection/collision\_spatial\_partition.ts:128](ht
 
 > **update**(`element`): `void`
 
-Defined in: [source/collision-detection/collision\_spatial\_partition.ts:120](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_spatial_partition.ts#L120)
+Defined in: [source/collision-detection/collision\_spatial\_partition.ts:134](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_spatial_partition.ts#L134)
 
-Move the element to the partition of its current position.
+Move the element to the partition of its current position (and to the group of its category and collidesWith).
 
 #### Parameters
 

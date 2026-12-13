@@ -4,6 +4,14 @@ v5 draws through a renderer instead of the canvas' 2d context, so that the engin
 
 A game keeps drawing with the 2d context. To draw with WebGPU, see [Renderers](README.md#renderers) once it runs on v5.
 
+Update the engine (it still uses v9 of `@drk4/utilities`):
+
+```sh
+pnpm add @drk4/game-engine@^5.0.0
+```
+
+Right after a release, pnpm's `minimumReleaseAge` can keep the new version from being installed, and npm can list it a minute before its files can be downloaded: see [Install](#2-install) in the v3 to v4 guide.
+
 ## 1. Wait for `Game.init()`
 
 `Game.init()` returns a promise, and sets up the game once it resolves, never right away. Code that adds elements right after it without waiting throws, because there's no canvas yet:

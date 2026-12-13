@@ -8,7 +8,7 @@
 
 > **getMousePosition**(): `object`
 
-Defined in: [source/game.ts:929](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L929)
+Defined in: [source/game.ts:991](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L991)
 
 Return the current mouse position (in the client area, not the canvas).
 

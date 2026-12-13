@@ -6,7 +6,7 @@
 
 # Interface: GridArgs
 
-Defined in: [source/grid.ts:3](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/grid.ts#L3)
+Defined in: [source/grid.ts:3](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/grid.ts#L3)
 
 ## Extended by
 
@@ -18,7 +18,7 @@ Defined in: [source/grid.ts:3](https://github.com/noobiept/game_engine/blob/002a
 
 > **columns**: `number`
 
-Defined in: [source/grid.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/grid.ts#L4)
+Defined in: [source/grid.ts:4](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/grid.ts#L4)
 
 ---
 
@@ -26,4 +26,4 @@ Defined in: [source/grid.ts:4](https://github.com/noobiept/game_engine/blob/002a
 
 > **lines**: `number`
 
-Defined in: [source/grid.ts:5](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/grid.ts#L5)
+Defined in: [source/grid.ts:5](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/grid.ts#L5)

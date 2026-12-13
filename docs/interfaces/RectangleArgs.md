@@ -6,7 +6,7 @@
 
 # Interface: RectangleArgs
 
-Defined in: [source/rectangle.ts:3](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/rectangle.ts#L3)
+Defined in: [source/rectangle.ts:4](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/rectangle.ts#L4)
 
 ## Extends
 
@@ -18,7 +18,7 @@ Defined in: [source/rectangle.ts:3](https://github.com/noobiept/game_engine/blob
 
 > `readonly` `optional` **\_eventDispatcherArgsBrand?**: `undefined`
 
-Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/event_dispatcher.ts#L4)
+Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/event_dispatcher.ts#L4)
 
 #### Inherited from
 
@@ -30,7 +30,7 @@ Defined in: [source/event\_dispatcher.ts:4](https://github.com/noobiept/game_eng
 
 > `optional` **category?**: `number`
 
-Defined in: [source/element.ts:18](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L18)
+Defined in: [source/element.ts:19](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L19)
 
 #### Inherited from
 
@@ -42,7 +42,7 @@ Defined in: [source/element.ts:18](https://github.com/noobiept/game_engine/blob/
 
 > `optional` **collidesWith?**: `number`
 
-Defined in: [source/element.ts:22](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L22)
+Defined in: [source/element.ts:23](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L23)
 
 #### Inherited from
 
@@ -54,7 +54,7 @@ Defined in: [source/element.ts:22](https://github.com/noobiept/game_engine/blob/
 
 > **color**: `string`
 
-Defined in: [source/rectangle.ts:6](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/rectangle.ts#L6)
+Defined in: [source/rectangle.ts:7](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/rectangle.ts#L7)
 
 ---
 
@@ -62,7 +62,7 @@ Defined in: [source/rectangle.ts:6](https://github.com/noobiept/game_engine/blob
 
 > `optional` **fill?**: `boolean`
 
-Defined in: [source/rectangle.ts:7](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/rectangle.ts#L7)
+Defined in: [source/rectangle.ts:8](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/rectangle.ts#L8)
 
 ---
 
@@ -70,7 +70,7 @@ Defined in: [source/rectangle.ts:7](https://github.com/noobiept/game_engine/blob
 
 > **height**: `number`
 
-Defined in: [source/rectangle.ts:5](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/rectangle.ts#L5)
+Defined in: [source/rectangle.ts:6](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/rectangle.ts#L6)
 
 ---
 
@@ -78,7 +78,7 @@ Defined in: [source/rectangle.ts:5](https://github.com/noobiept/game_engine/blob
 
 > **width**: `number`
 
-Defined in: [source/rectangle.ts:4](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/rectangle.ts#L4)
+Defined in: [source/rectangle.ts:5](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/rectangle.ts#L5)
 
 ---
 
@@ -86,7 +86,7 @@ Defined in: [source/rectangle.ts:4](https://github.com/noobiept/game_engine/blob
 
 > `optional` **x?**: `number`
 
-Defined in: [source/element.ts:13](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L13)
+Defined in: [source/element.ts:14](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L14)
 
 #### Inherited from
 
@@ -98,7 +98,7 @@ Defined in: [source/element.ts:13](https://github.com/noobiept/game_engine/blob/
 
 > `optional` **y?**: `number`
 
-Defined in: [source/element.ts:14](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/element.ts#L14)
+Defined in: [source/element.ts:15](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/element.ts#L15)
 
 #### Inherited from
 

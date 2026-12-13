@@ -8,7 +8,7 @@
 
 > **step**(`deltaTime`): `void`
 
-Defined in: [source/game.ts:758](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L758)
+Defined in: [source/game.ts:827](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L827)
 
 Update the game once, by hand, while the game loop is stopped (`stopGameLoop()`): the game loop callbacks, the
 tweens, the logic of the elements, the collision detection, and the drawing, like one update of the loop. For tests

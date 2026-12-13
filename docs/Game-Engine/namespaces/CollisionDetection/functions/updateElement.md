@@ -8,10 +8,10 @@
 
 > **updateElement**(`element`): `void`
 
-Defined in: [source/collision-detection/collision\_detection.ts:58](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/collision-detection/collision_detection.ts#L58)
+Defined in: [source/collision-detection/collision\_detection.ts:58](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/collision-detection/collision_detection.ts#L58)
 
-When an element changes its position, need to update the collision detection data structure (in some algorithms).
-Elements that aren't part of the collision detection are ignored.
+When an element changes its position, category or collidesWith, need to update the collision detection data
+structure. Elements that aren't part of the collision detection are ignored.
 
 ## Parameters
 

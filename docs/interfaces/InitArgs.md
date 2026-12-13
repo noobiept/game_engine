@@ -6,7 +6,7 @@
 
 # Interface: InitArgs
 
-Defined in: [source/game.ts:83](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L83)
+Defined in: [source/game.ts:92](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L92)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [source/game.ts:83](https://github.com/noobiept/game_engine/blob/002
 
 > `optional` **collision?**: [`CollisionDetectionAlgorithm`](../Game-Engine/namespaces/CollisionDetection/interfaces/CollisionDetectionAlgorithm.md)
 
-Defined in: [source/game.ts:87](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L87)
+Defined in: [source/game.ts:96](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L96)
 
 ---
 
@@ -22,7 +22,7 @@ Defined in: [source/game.ts:87](https://github.com/noobiept/game_engine/blob/002
 
 > **container**: `HTMLElement`
 
-Defined in: [source/game.ts:84](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L84)
+Defined in: [source/game.ts:93](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L93)
 
 ---
 
@@ -30,7 +30,7 @@ Defined in: [source/game.ts:84](https://github.com/noobiept/game_engine/blob/002
 
 > **height**: `number`
 
-Defined in: [source/game.ts:86](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L86)
+Defined in: [source/game.ts:95](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L95)
 
 ---
 
@@ -38,7 +38,15 @@ Defined in: [source/game.ts:86](https://github.com/noobiept/game_engine/blob/002
 
 > `optional` **label?**: `string`
 
-Defined in: [source/game.ts:88](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L88)
+Defined in: [source/game.ts:97](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L97)
+
+---
+
+### renderer?
+
+> `optional` **renderer?**: [`RendererOption`](../type-aliases/RendererOption.md)
+
+Defined in: [source/game.ts:98](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L98)
 
 ---
 
@@ -46,4 +54,4 @@ Defined in: [source/game.ts:88](https://github.com/noobiept/game_engine/blob/002
 
 > **width**: `number`
 
-Defined in: [source/game.ts:85](https://github.com/noobiept/game_engine/blob/002ab7e9f1d7dcefcf4bc408221cf540f9dee537/source/game.ts#L85)
+Defined in: [source/game.ts:94](https://github.com/noobiept/game_engine/blob/39b9eb93739f601ca63cea4738305e74420024bb/source/game.ts#L94)
