@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import * as Game from "./game";
 import { Keyboard } from "./keyboard";
 import { Preload } from "./preload";
+import { GPUDrawing } from "./renderer/gpu_drawing";
 import { Rectangle } from "./rectangle";
 import { Tween } from "./tween";
 import {
@@ -35,11 +36,15 @@ describe("@drk4/game-engine/testing", function () {
     test("RecordingRenderer records each call with the arguments given, and lists those of one method", function () {
         const renderer = new RecordingRenderer();
         const draw = () => {};
+        const drawing = new (class extends GPUDrawing {
+            override render() {}
+        })();
 
         renderer.save();
         renderer.strokeRect(1, 2, 3, 4, "red");
         renderer.strokeRect(5, 6, 7, 8, "blue", 2);
         renderer.draw2D(0, 0, 10, 10, draw);
+        renderer.drawGPU(0, 0, 10, 10, drawing);
         renderer.restore();
 
         expect(renderer.calls).toEqual([
@@ -47,6 +52,7 @@ describe("@drk4/game-engine/testing", function () {
             { method: "strokeRect", args: [1, 2, 3, 4, "red"] },
             { method: "strokeRect", args: [5, 6, 7, 8, "blue", 2] },
             { method: "draw2D", args: [0, 0, 10, 10, draw] },
+            { method: "drawGPU", args: [0, 0, 10, 10, drawing] },
             { method: "restore", args: [] },
         ]);
         expect(renderer.callsTo("strokeRect")).toEqual([

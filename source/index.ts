@@ -11,6 +11,7 @@ export * from "./event_dispatcher";
 export * from "./element";
 export * from "./canvas";
 export { Drawing2D } from "./renderer/drawing_2d";
+export { GPUDrawing, type GPUDrawingTarget } from "./renderer/gpu_drawing";
 export type {
     Renderer,
     RendererImage,

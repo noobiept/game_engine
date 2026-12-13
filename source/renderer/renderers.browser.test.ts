@@ -105,6 +105,136 @@ class Drawn extends Game.Circle {
 }
 
 /**
+ * A `GPUDrawing` that renders its top half in one color and its bottom half in another, with a pipeline of its own,
+ * and draws the same with the 2d context. The colors are `[red, green, blue, alpha]`, from 0 to 255 (the alpha from 0
+ * to 1).
+ */
+class Halves extends Game.GPUDrawing {
+    protected _pipeline: GPURenderPipeline | null = null;
+
+    constructor(
+        readonly top: number[],
+        readonly bottom: number[],
+    ) {
+        super();
+    }
+
+    override setUp(device: GPUDevice) {
+        // premultiplied by its alpha
+        const wgsl = ([red, green, blue, alpha]: number[]) =>
+            `vec4f(${[red, green, blue]
+                .map((value) => ((value / 255) * alpha).toFixed(6))
+                .join(", ")}, ${alpha.toFixed(6)})`;
+        const module = device.createShaderModule({
+            code: `
+                struct Out {
+                    @builtin(position) position: vec4f,
+                    @location(0) y: f32,
+                };
+
+                @vertex
+                fn vertexMain(@builtin(vertex_index) index: u32) -> Out {
+                    let corners = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+
+                    return Out(vec4f(corners[index], 0, 1), corners[index].y);
+                }
+
+                @fragment
+                fn fragmentMain(in: Out) -> @location(0) vec4f {
+                    return select(${wgsl(this.bottom)}, ${wgsl(this.top)}, in.y > 0);
+                }
+            `,
+        });
+
+        this._pipeline = device.createRenderPipeline({
+            layout: "auto",
+            vertex: { module, entryPoint: "vertexMain" },
+            fragment: {
+                module,
+                entryPoint: "fragmentMain",
+                targets: [{ format: "rgba8unorm" }],
+            },
+        });
+    }
+
+    override render(
+        _device: GPUDevice,
+        encoder: GPUCommandEncoder,
+        target: Game.GPUDrawingTarget,
+    ) {
+        const pass = encoder.beginRenderPass({
+            colorAttachments: [
+                {
+                    view: target.view,
+                    clearValue: [0, 0, 0, 0],
+                    loadOp: "clear",
+                    storeOp: "store",
+                },
+            ],
+        });
+
+        if (this._pipeline !== null) {
+            pass.setPipeline(this._pipeline);
+            pass.draw(3);
+        }
+
+        pass.end();
+    }
+
+    override fallback(
+        renderer: Game.Renderer,
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+    ) {
+        const css = ([red, green, blue, alpha]: number[]) =>
+            `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+
+        renderer.fillRect(x, y, width, height / 2, css(this.top));
+        renderer.fillRect(
+            x,
+            y + height / 2,
+            width,
+            height / 2,
+            css(this.bottom),
+        );
+    }
+}
+
+/**
+ * An element drawn with `drawGPU()`, in a box around its position.
+ */
+class GPUDrawn extends Game.Circle {
+    protected _box_width: number;
+    protected _box_height: number;
+    protected _drawing: Game.GPUDrawing;
+
+    constructor(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        drawing: Game.GPUDrawing,
+    ) {
+        super({ x, y, radius: width / 2, color: "black" });
+        this._box_width = width;
+        this._box_height = height;
+        this._drawing = drawing;
+    }
+
+    override drawElement(renderer: Game.Renderer) {
+        const width = this._box_width;
+        const height = this._box_height;
+
+        renderer.save();
+        this._applyTransform(renderer);
+        renderer.drawGPU(-width / 2, -height / 2, width, height, this._drawing);
+        renderer.restore();
+    }
+}
+
+/**
  * A scene: it adds its elements, and can return a function that changes them after the first frame (to draw a second
  * one).
  */
@@ -549,6 +679,53 @@ describe("the 2d context and WebGPU draw the same", function () {
                 scaled,
             ]);
         }, EXACT);
+    });
+
+    test("drawGPU(): what a GPUDrawing renders (upright, turned, scaled and see-through, between other elements), and its fallback", async function () {
+        await expectSameWithBoth(function () {
+            const turned = new GPUDrawn(
+                140,
+                60,
+                40,
+                40,
+                new Halves([255, 215, 0, 1], [46, 139, 87, 0.5]),
+            );
+
+            turned.rotation = 0.5;
+            turned.scaleX = 1.5;
+            turned.opacity = 0.8;
+            Game.addElement([
+                new Game.Rectangle({
+                    x: 60,
+                    y: 60,
+                    width: 90,
+                    height: 20,
+                    color: "navy",
+                }),
+                new GPUDrawn(
+                    60,
+                    60,
+                    60,
+                    40,
+                    new Halves([220, 20, 60, 1], [65, 105, 225, 1]),
+                ),
+                turned,
+                new Game.Rectangle({
+                    x: 100,
+                    y: 110,
+                    width: 150,
+                    height: 40,
+                    color: "rgba(0, 0, 0, 0.5)",
+                }),
+                new GPUDrawn(
+                    100,
+                    110,
+                    40,
+                    20,
+                    new Halves([255, 255, 255, 1], [255, 0, 255, 1]),
+                ),
+            ]);
+        });
     });
 
     test("a text that changes, and a Drawing2D that's redrawn, are drawn again", async function () {

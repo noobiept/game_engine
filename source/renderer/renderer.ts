@@ -1,5 +1,6 @@
 import { Canvas2DRenderer } from "./canvas_2d_renderer";
 import type { Drawing2D } from "./drawing_2d";
+import type { GPUDrawing } from "./gpu_drawing";
 import { WebGPUBackend } from "./webgpu/webgpu_backend";
 import { WebGPURenderer } from "./webgpu/webgpu_renderer";
 
@@ -53,7 +54,8 @@ export interface TextStyle {
  *         }
  *     }
  *
- * For what the renderer doesn't draw (paths, gradients), see `draw2D()`.
+ * For what the renderer doesn't draw (paths, gradients), see `draw2D()`. For what the game renders on the GPU itself,
+ * see `drawGPU()`.
  *
  * Examples -- `custom_element`
  */
@@ -176,6 +178,22 @@ export interface Renderer {
         width: number,
         height: number,
         draw: ((ctx: CanvasRenderingContext2D) => void) | Drawing2D,
+    ): void;
+
+    /**
+     * Draw what the game renders on the GPU itself (with its own pipelines, like a 3D background) in the given box
+     * (from its top-left corner), in the current coordinate system and opacity.
+     *
+     * With WebGPU, the drawing renders on a texture of the size the box covers on the canvas, before the frame is
+     * drawn, and the texture is drawn in the box like an image. It's rendered once in each frame it's drawn in (if it's
+     * drawn twice, the second one shows the same texture). With the 2d context, its `fallback()` draws it instead.
+     */
+    drawGPU(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        drawing: GPUDrawing,
     ): void;
 
     /**

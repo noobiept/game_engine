@@ -548,6 +548,89 @@ class Star extends Game.Circle {
 }
 ```
 
+### Rendering on the GPU yourself
+
+The engine stays 2D, but a game can render something on the GPU itself, with its own pipelines: a 3D background (a starfield, a planet, terrain), or an effect with its own shaders. Extend `Game.GPUDrawing`, and draw it with `drawGPU()` in a box around the element:
+
+```ts
+class Planet extends Game.GPUDrawing {
+    protected _pipeline: GPURenderPipeline | null = null;
+
+    // create the pipelines and buffers: called before it's first rendered, and again if the device is replaced
+    override setUp(device: GPUDevice) {
+        this._pipeline = device.createRenderPipeline({
+            // ...
+            fragment: {
+                module,
+                entryPoint: "main",
+                targets: [{ format: "rgba8unorm" }],
+            },
+        });
+    }
+
+    // render on the target: a texture of the size the box covers on the canvas
+    override render(
+        device: GPUDevice,
+        encoder: GPUCommandEncoder,
+        target: Game.GPUDrawingTarget,
+    ) {
+        const pass = encoder.beginRenderPass({
+            colorAttachments: [
+                {
+                    view: target.view,
+                    clearValue: [0, 0, 0, 0],
+                    loadOp: "clear",
+                    storeOp: "store",
+                },
+            ],
+        });
+        // ...
+        pass.end();
+    }
+
+    // drawn instead with the 2d context (nothing by default)
+    override fallback(
+        renderer: Game.Renderer,
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+    ) {
+        renderer.fillCircle(
+            x + width / 2,
+            y + height / 2,
+            width / 2,
+            "steelblue",
+        );
+    }
+}
+
+class PlanetElement extends Game.Rectangle {
+    readonly planet = new Planet();
+
+    override drawElement(renderer: Game.Renderer) {
+        renderer.save();
+        this._applyTransform(renderer);
+        renderer.drawGPU(
+            -this._half_width,
+            -this._half_height,
+            this._width,
+            this._height,
+            this.planet,
+        );
+        renderer.restore();
+    }
+}
+```
+
+With WebGPU, the drawing renders on its texture before the frame is drawn, with render passes of its own (with a depth buffer, more samples per pixel, a camera: whatever it needs). Then the texture is drawn in the box like an image, in the order of the elements, and with their position, scale, rotation, opacity and lights. Its colors are premultiplied by their alpha, like the canvas' (what's transparent is `[0, 0, 0, 0]`). The engine adds no 3D math or model loading: that's the game's code, or a library's.
+
+- It's rendered in each frame it's drawn in. For one that doesn't change, set its `animated` to `false`: it's rendered once, and again when its `redraw()` is called (or it's drawn at another size).
+- When the device is lost and replaced, everything made with it is gone: `setUp()` is called again with the new one.
+- If `setUp()` or `render()` throws, the drawing is left out of the frame, which is still drawn, and the error is thrown after it.
+
+The 2d context can't draw what's rendered on the GPU, so it calls the drawing's `fallback()`, which draws it with the renderer. The `bullet_hell` example has a 3D starfield behind the bullets, with a planet that turns, and its fallback draws a part of the stars, and the planet as a circle.
+
 ## Accessibility and translation
 
 The HTML helpers (`Game.Html`) work from the keyboard and with screen readers:

@@ -1,4 +1,5 @@
 import type { Drawing2D } from "./drawing_2d";
+import type { GPUDrawing } from "./gpu_drawing";
 import type { Renderer, RendererImage, TextStyle } from "./renderer";
 import { parseColor } from "./webgpu/color";
 import { resolveTextAlign } from "./text_align";
@@ -316,6 +317,25 @@ export class Canvas2DRenderer implements Renderer {
             }
         } finally {
             ctx.restore();
+        }
+    }
+
+    /**
+     * The 2d context can't draw what's rendered on the GPU: the drawing's `fallback()` draws it instead.
+     */
+    drawGPU(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        drawing: GPUDrawing,
+    ) {
+        this._ctx.save();
+
+        try {
+            drawing.fallback(this, x, y, width, height);
+        } finally {
+            this._ctx.restore();
         }
     }
 }

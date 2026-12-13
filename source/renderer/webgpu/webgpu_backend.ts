@@ -1,3 +1,4 @@
+import type { GPUDrawing } from "../gpu_drawing";
 import type { RendererImage } from "../renderer";
 import { quadIndices, VERTEX_SIZE } from "./quad_batch";
 import { COMPOSITE_SHADER, LIGHT_SHADER, SHADER } from "./shader";
@@ -112,6 +113,7 @@ export class WebGPUBackend {
     protected _sampler!: GPUSampler;
     protected _images = new WeakMap<object, CachedImage>();
     protected _failed = new WeakSet<object>(); // the images that can't be uploaded (from another site)
+    protected _drawings = new WeakSet<GPUDrawing>(); // the `GPUDrawing`s set up with the current device
     protected _indices: GPUBuffer | null = null;
     protected _index_quads = 0; // how many quads the indices are for
     protected _scratch: CanvasRenderingContext2D | null = null;
@@ -155,6 +157,7 @@ export class WebGPUBackend {
         this.device = device;
         this.generation++;
         this._images = new WeakMap();
+        this._drawings = new WeakSet();
         this._indices = null;
         this._index_quads = 0;
 
@@ -475,6 +478,17 @@ export class WebGPUBackend {
         cached.frame = this.frame;
 
         return cached;
+    }
+
+    /**
+     * Set up a `GPUDrawing` with the current device, the first time it's rendered with it (it's set up again when
+     * `setUp()` throws).
+     */
+    setUpDrawing(drawing: GPUDrawing) {
+        if (!this._drawings.has(drawing)) {
+            drawing.setUp(this._device());
+            this._drawings.add(drawing);
+        }
     }
 
     /**

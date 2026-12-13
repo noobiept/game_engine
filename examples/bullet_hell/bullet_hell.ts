@@ -1,7 +1,10 @@
 import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
+import { Starfield } from "./starfield";
 
 // A stress test: 3 ships fire spirals of bullets, keeping up to 50,000 of them on the screen, and the player (which
 // follows the mouse) is hit by them. Switch the renderer on the examples page to compare how fast each one draws them.
+// Behind them, a 3D starfield that the game renders on the GPU itself (`Game.GPUDrawing`), which the 2d context draws
+// more simply (switch it off to compare the renderers with the bullets only).
 
 const WIDTH = 600;
 const HEIGHT = 600;
@@ -49,6 +52,7 @@ async function start() {
         height: HEIGHT,
         color: "#0b0f1e",
     });
+    const starfield = new Starfield(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT);
     const bullets = new Game.Container(); // the bullets of all the ships (to count them)
     const ships = [
         new Ship("ship_one", 150, 90, "#ff5d8f", 1, bullets),
@@ -66,6 +70,7 @@ async function start() {
 
     // drawn in this order (the ships on top of their bullets)
     Game.addElement(background);
+    Game.addElement(starfield);
     Game.addElement(bullets);
     Game.addElement(ships);
     Game.addElement(player);
@@ -98,6 +103,13 @@ async function start() {
             target = button.getValue();
         },
     });
+    const starfieldButton = new Game.Html.Boolean({
+        preText: "3D background",
+        value: true,
+        callback: function (button) {
+            starfield.visible = (button as Game.Html.Boolean).getValue();
+        },
+    });
     const rendererValue = new Game.Html.Value({
         preText: "Renderer:",
         value: canvas.getRenderer().type === "webgpu" ? "WebGPU" : "2D canvas",
@@ -108,7 +120,7 @@ async function start() {
     const drawValue = new Game.Html.Value({ preText: "Draw:", value: "-" });
     const hitsValue = new Game.Html.Value({ preText: "Hits:", value: 0 });
 
-    menu.addChild(range, rendererValue, countValue, fpsValue);
+    menu.addChild(range, starfieldButton, rendererValue, countValue, fpsValue);
     menu.addChild(logicValue, drawValue, hitsValue);
     Object.assign(menu.container.style, {
         display: "flex",

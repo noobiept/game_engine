@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Canvas2DRenderer } from "./canvas_2d_renderer";
 import { Drawing2D } from "./drawing_2d";
+import { GPUDrawing } from "./gpu_drawing";
+import type { Renderer } from "./renderer";
 import type { TextStyle } from "./renderer";
 
 // jsdom's canvas has no 2d context to read the colors with: the tests give them as #rrggbb or rgb()
@@ -226,6 +228,64 @@ describe("Canvas2DRenderer", function () {
         expect(draw).toHaveBeenCalledTimes(2);
         expect(log.filter((call) => call[0] === "clip")).toHaveLength(2);
 
+        expect(drawing.version).toBe(0);
+        drawing.redraw();
+        expect(drawing.version).toBe(1);
+    });
+
+    test("drawGPU() calls the drawing's fallback() with the box, and restores the context after (even when it throws)", function () {
+        const fallback = vi.fn(
+            (
+                drawn: Renderer,
+                _x: number,
+                _y: number,
+                _width: number,
+                _height: number,
+            ) => {
+                drawn.translate(5, 5);
+            },
+        );
+        const render = vi.fn();
+        const drawing = new (class extends GPUDrawing {
+            override render() {
+                render();
+            }
+
+            override fallback(
+                drawn: Renderer,
+                x: number,
+                y: number,
+                width: number,
+                height: number,
+            ) {
+                fallback(drawn, x, y, width, height);
+            }
+        })();
+
+        renderer.drawGPU(-5, -5, 10, 20, drawing);
+
+        expect(render).not.toHaveBeenCalled();
+        expect(fallback).toHaveBeenCalledWith(renderer, -5, -5, 10, 20);
+        expect(log).toEqual([["save"], ["translate", 5, 5], ["restore"]]);
+
+        log.length = 0;
+        fallback.mockImplementation(() => {
+            throw new Error("oops");
+        });
+
+        expect(() => renderer.drawGPU(0, 0, 1, 1, drawing)).toThrow("oops");
+        expect(log).toEqual([["save"], ["restore"]]);
+    });
+
+    test("drawGPU() draws nothing without a fallback(), and redraw() changes the drawing's version", function () {
+        const drawing = new (class extends GPUDrawing {
+            override render() {}
+        })();
+
+        renderer.drawGPU(0, 0, 10, 10, drawing);
+        expect(log).toEqual([["save"], ["restore"]]);
+
+        expect(drawing.animated).toBe(true);
         expect(drawing.version).toBe(0);
         drawing.redraw();
         expect(drawing.version).toBe(1);

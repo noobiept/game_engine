@@ -4,6 +4,7 @@ import { WebGPUBackend } from "./webgpu_backend";
 import { WebGPURenderer } from "./webgpu_renderer";
 import { VERTEX_SIZE } from "./quad_batch";
 import { Drawing2D } from "../drawing_2d";
+import { GPUDrawing, type GPUDrawingTarget } from "../gpu_drawing";
 import type { TextStyle } from "../renderer";
 import {
     createFakeDevice,
@@ -1087,5 +1088,338 @@ describe("WebGPURenderer lights", function () {
             ["bgra8unorm", 300, 100],
             ["rgba8unorm", 300, 100],
         ]);
+    });
+});
+
+/**
+ * A `GPUDrawing` that records the devices it's set up with and what it renders with, and throws its `failure` (in
+ * `setUp()` or `render()`) while it has one.
+ */
+class FakeDrawing extends GPUDrawing {
+    setUps: GPUDevice[] = [];
+    renders: {
+        device: GPUDevice;
+        encoder: { finish: ReturnType<typeof vi.fn> };
+        target: GPUDrawingTarget;
+    }[] = [];
+    failure: { in: "setUp" | "render"; error: Error } | null = null;
+
+    override setUp(device: GPUDevice) {
+        if (this.failure?.in === "setUp") {
+            throw this.failure.error;
+        }
+
+        this.setUps.push(device);
+    }
+
+    override render(
+        device: GPUDevice,
+        encoder: GPUCommandEncoder,
+        target: GPUDrawingTarget,
+    ) {
+        if (this.failure?.in === "render") {
+            throw this.failure.error;
+        }
+
+        this.renders.push({
+            device,
+            encoder: encoder as unknown as {
+                finish: ReturnType<typeof vi.fn>;
+            },
+            target,
+        });
+    }
+}
+
+describe("WebGPURenderer GPUDrawing", function () {
+    /**
+     * The command buffers of each submit.
+     */
+    function submits() {
+        return fake.device.queue.submit.mock.calls.map(
+            ([buffers]) => buffers as object[],
+        );
+    }
+
+    test("renders on a texture of the size its box covers on the canvas, submitted before the frame, which draws it like an image", function () {
+        const drawing = new FakeDrawing();
+
+        renderer.beginFrame();
+        renderer.translate(100, 50);
+        renderer.scale(2, 3);
+        renderer.multiplyOpacity(0.5);
+        renderer.drawGPU(-10, -10, 20, 20, drawing);
+        renderer.endFrame();
+
+        expect(drawing.setUps).toEqual([fake.device]);
+        expect(drawing.renders).toHaveLength(1);
+
+        const { device, encoder, target } = drawing.renders[0];
+
+        expect(device).toBe(fake.device);
+        expect(target).toMatchObject({
+            format: "rgba8unorm",
+            width: 40,
+            height: 60,
+        });
+        expect(target.texture).toMatchObject({ width: 40, height: 60 });
+        expect(target.view).toBeDefined();
+
+        // its own encoder and submit, before the frame's (the GPU rejects a whole submit when a command isn't valid)
+        const [own, frame] = submits();
+
+        expect(submits()).toHaveLength(2);
+        expect(own).toHaveLength(1);
+        expect(own[0]).toBe(encoder.finish.mock.results[0].value);
+        expect(frame).toHaveLength(1);
+
+        const [quad] = drawnQuads();
+
+        expect(bounds(quad)).toEqual([80, 20, 120, 80]);
+        expect([quad[0].u, quad[0].v, quad[2].u, quad[2].v]).toEqual([
+            0, 0, 1, 1,
+        ]);
+        expect(quad[0].alpha).toBe(128);
+    });
+
+    test("is turned like an image, rendered at the size of its own sides", function () {
+        const drawing = new FakeDrawing();
+
+        renderer.beginFrame();
+        renderer.rotate(Math.PI / 2);
+        renderer.scale(2, 3);
+        renderer.drawGPU(-10, -10, 20, 20, drawing);
+        renderer.endFrame();
+
+        const turned = drawnQuads()[0];
+
+        expect(drawing.renders[0].target).toMatchObject({
+            width: 40,
+            height: 60,
+        });
+        expect(turned[0].x).toBeCloseTo(30); // the top-left corner is at the top-right
+        expect(turned[0].y).toBeCloseTo(-20);
+    });
+
+    test("an animated one renders in each frame it's drawn in (once, when it's drawn twice), and is set up once", function () {
+        const drawing = new FakeDrawing();
+        const frame = () => {
+            renderer.beginFrame();
+            renderer.drawGPU(0, 0, 20, 10, drawing);
+            renderer.drawGPU(30, 0, 40, 20, drawing); // the same texture, stretched
+            renderer.endFrame();
+        };
+
+        frame();
+        expect(drawing.renders).toHaveLength(1);
+        expect(drawnQuads().map(bounds)).toEqual([
+            [0, 0, 20, 10],
+            [30, 0, 70, 20],
+        ]);
+        expect(fake.pass.drawIndexed).toHaveBeenLastCalledWith(12, 1, 0); // one texture, one draw call
+
+        frame();
+        expect(drawing.renders).toHaveLength(2);
+        expect(drawing.renders[1].target).toBe(drawing.renders[0].target);
+        expect(drawing.setUps).toHaveLength(1);
+
+        // not drawn, not rendered
+        fake.device.queue.submit.mockClear();
+        renderer.beginFrame();
+        renderer.endFrame();
+        expect(drawing.renders).toHaveLength(2);
+        expect(submits()).toHaveLength(1);
+    });
+
+    test("one that isn't animated renders once, and again after redraw() or at another size", function () {
+        const drawing = new FakeDrawing();
+        const frame = (width = 20) => {
+            renderer.beginFrame();
+            renderer.drawGPU(0, 0, width, 10, drawing);
+            renderer.endFrame();
+        };
+
+        drawing.animated = false;
+
+        frame();
+        fake.device.queue.submit.mockClear();
+        frame();
+        expect(drawing.renders).toHaveLength(1);
+        expect(drawnQuads()).toHaveLength(1); // still drawn
+        expect(submits()).toHaveLength(1); // nothing rendered
+
+        drawing.redraw();
+        frame();
+        expect(drawing.renders).toHaveLength(2);
+
+        frame(30);
+        expect(drawing.renders).toHaveLength(3);
+        expect(drawing.renders[2].target.width).toBe(30);
+    });
+
+    test("its texture follows its size (the last one is destroyed), up to the biggest texture, and one scaled down to nothing isn't drawn", function () {
+        const drawing = new FakeDrawing();
+
+        renderer.beginFrame();
+        renderer.drawGPU(0, 0, 20.2, 10, drawing);
+        renderer.endFrame();
+
+        const first = drawing.renders[0].target;
+
+        expect([first.width, first.height]).toEqual([21, 10]); // the pixels it covers, even in part
+
+        renderer.beginFrame();
+        renderer.drawGPU(0, 0, 10000, 10, drawing);
+        renderer.endFrame();
+
+        expect(drawing.renders[1].target.width).toBe(8192);
+        expect(
+            (first.texture as unknown as { destroy: ReturnType<typeof vi.fn> })
+                .destroy,
+        ).toHaveBeenCalledTimes(1);
+
+        renderer.beginFrame();
+        renderer.scale(0, 1);
+        renderer.drawGPU(0, 0, 10, 10, drawing);
+        renderer.drawGPU(0, 0, NaN, 10, drawing);
+        renderer.endFrame();
+        renderer.beginFrame();
+        renderer.drawGPU(0, 0, -10, 10, drawing);
+        renderer.endFrame();
+
+        expect(drawing.renders).toHaveLength(2);
+        expect(fake.pass.drawIndexed).toHaveBeenCalledTimes(2);
+    });
+
+    test("one that throws is left out (the frame is drawn), and the error is thrown after the frame", function () {
+        const broken = new FakeDrawing();
+        const working = new FakeDrawing();
+        const error = new Error("oops");
+
+        broken.failure = { in: "render", error };
+
+        renderer.beginFrame();
+        renderer.drawGPU(0, 0, 10, 10, broken);
+        renderer.drawGPU(0, 0, 10, 10, working);
+        expect(() => renderer.endFrame()).toThrow(error);
+
+        expect(working.renders).toHaveLength(1);
+        expect(submits()).toHaveLength(2); // the working one's, and the frame's
+        expect(drawnQuads()).toHaveLength(2);
+
+        // a setUp() that throws is called again the next time
+        const other = new FakeDrawing();
+
+        other.failure = { in: "setUp", error };
+        renderer.beginFrame();
+        renderer.drawGPU(0, 0, 10, 10, other);
+        expect(() => renderer.endFrame()).toThrow(error);
+
+        other.failure = null;
+        renderer.beginFrame();
+        renderer.drawGPU(0, 0, 10, 10, other);
+        renderer.endFrame();
+        expect(other.setUps).toEqual([fake.device]);
+        expect(other.renders).toHaveLength(1);
+    });
+
+    test("is set up once with the device, for all the canvases (each one has a texture of its own)", function () {
+        const drawing = new FakeDrawing();
+        const otherCanvas = document.createElement("canvas");
+        const otherContext = createFakeGPUContext(otherCanvas);
+
+        otherCanvas.getContext = (() => otherContext) as any;
+
+        const other = new WebGPURenderer(otherCanvas, gpu);
+
+        for (const each of [renderer, other]) {
+            each.beginFrame();
+            each.drawGPU(0, 0, 10, 10, drawing);
+            each.endFrame();
+        }
+
+        expect(drawing.setUps).toHaveLength(1);
+        expect(drawing.renders).toHaveLength(2);
+        expect(drawing.renders[0].target).not.toBe(drawing.renders[1].target);
+    });
+
+    test("its texture is destroyed when it isn't drawn for 60 frames", function () {
+        const drawing = new FakeDrawing();
+
+        renderer.beginFrame();
+        renderer.drawGPU(0, 0, 10, 10, drawing);
+        renderer.endFrame();
+
+        const texture = drawing.renders[0].target.texture as unknown as {
+            destroy: ReturnType<typeof vi.fn>;
+        };
+
+        for (let frame = 0; frame < 59; frame++) {
+            renderer.beginFrame();
+            renderer.endFrame();
+        }
+
+        expect(texture.destroy).not.toHaveBeenCalled();
+
+        renderer.beginFrame();
+        renderer.endFrame();
+        expect(texture.destroy).toHaveBeenCalledTimes(1);
+
+        // a new one when it's drawn again
+        renderer.beginFrame();
+        renderer.drawGPU(0, 0, 10, 10, drawing);
+        renderer.endFrame();
+        expect(drawing.renders[1].target).not.toBe(drawing.renders[0].target);
+    });
+
+    test("when the device is replaced, it's set up again with the new one, and renders on a new texture", async function () {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const replacement = createFakeDevice();
+        const removeGPU = stubNavigatorGPU([replacement.device]);
+        const drawing = new FakeDrawing();
+
+        drawing.animated = false;
+
+        try {
+            renderer.beginFrame();
+            renderer.drawGPU(0, 0, 10, 10, drawing);
+            renderer.endFrame();
+
+            fake.lose();
+            await vi.waitFor(() => expect(gpu.device).toBe(replacement.device));
+
+            renderer.beginFrame();
+            renderer.drawGPU(0, 0, 10, 10, drawing);
+            renderer.endFrame();
+
+            expect(drawing.setUps).toEqual([fake.device, replacement.device]);
+            expect(drawing.renders).toHaveLength(2);
+            expect(drawing.renders[1].device).toBe(replacement.device);
+            expect(drawing.renders[1].target).not.toBe(
+                drawing.renders[0].target,
+            );
+        } finally {
+            removeGPU();
+        }
+    });
+
+    test("nothing is rendered while the device is lost", async function () {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const removeGPU = stubNavigatorGPU([new Promise(() => {})]);
+        const drawing = new FakeDrawing();
+
+        try {
+            fake.lose();
+            await vi.waitFor(() => expect(gpu.device).toBe(null));
+
+            renderer.beginFrame();
+            renderer.drawGPU(0, 0, 10, 10, drawing);
+            renderer.endFrame();
+
+            expect(drawing.setUps).toHaveLength(0);
+            expect(drawing.renders).toHaveLength(0);
+        } finally {
+            removeGPU();
+        }
     });
 });

@@ -25,7 +25,8 @@ awaited: see the [migration guide](MIGRATION.md).
   of them), text and lights (`drawLight()`), and has `save()`, `restore()`, `translate()`, `scale()`,
   `rotate()` and `multiplyOpacity()` for the coordinate system and the
   opacity. For the rest (paths, gradients), `draw2D()` gives the 2d context,
-  to draw in a box (what's outside it is cut off).
+  to draw in a box (what's outside it is cut off), and `drawGPU()` draws what
+  the game renders on the GPU itself.
 - **Breaking**: `Canvas.getCanvasContext()` is replaced by `getRenderer()`.
 - **Breaking**: `Game.init()` returns a promise, and sets up the game once it
   resolves (never right away), so wait for it before adding elements. It
@@ -85,6 +86,18 @@ awaited: see the [migration guide](MIGRATION.md).
   The `custom_element` example draws its stars with it, and changes a star's
   colors when it's clicked.
 - `Renderer.type` (`"2d"` or `"webgpu"`): which renderer draws a canvas.
+- `GPUDrawing`, what a game renders on the GPU itself, with its own pipelines
+  (a 3D background, or an effect with its own shaders), drawn with
+  `Renderer.drawGPU()` in a box. With WebGPU, it renders on a texture of the
+  size the box covers on the canvas (`setUp()` creates what it renders with,
+  again when the device is replaced, and `render()` encodes its render passes
+  with the device, an encoder and the target, which are submitted before the
+  frame's), and the texture is drawn in the box like an image, with the element's
+  position, scale, rotation, opacity and lights. It's rendered in each frame
+  it's drawn in, or, when it isn't `animated`, until its `redraw()` is called.
+  The 2d context calls its `fallback()` instead. The `bullet_hell` example has
+  a 3D starfield behind the bullets, with a planet that turns (and a switch to
+  take it away).
 - Lights: `Game.Light`, a round light (a `radius`, `color`, `intensity` and
   `falloff`, plain properties to change or tween), and `Canvas.ambientLight`,
   the light that reaches everything on a canvas (`null` by default: its lights

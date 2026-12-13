@@ -1,6 +1,7 @@
 import { drawTextLines } from "../canvas_2d_renderer";
 import { resolveTextAlign } from "../text_align";
 import type { Drawing2D } from "../drawing_2d";
+import type { GPUDrawing, GPUDrawingTarget } from "../gpu_drawing";
 import type { Renderer, RendererImage, TextStyle } from "../renderer";
 import { Atlas, type AtlasRegion } from "./atlas";
 import { type Color, packColor, parseColor, WHITE } from "./color";
@@ -56,6 +57,17 @@ interface Raster extends Painted {
     frame: number; // the last frame it was drawn in
 }
 
+/**
+ * The texture a `GPUDrawing` renders on, in a canvas.
+ */
+interface GPUTarget {
+    drawing: GPUDrawing;
+    image: GPUImage;
+    target: GPUDrawingTarget;
+    version: number; // the drawing's version it rendered (-1 before it does)
+    frame: number; // the last frame it was drawn in
+}
+
 const DRAWING_IDS = new WeakMap<Drawing2D, number>();
 let NEXT_DRAWING_ID = 0;
 
@@ -105,6 +117,8 @@ function clip(
  * each page. The texts and the `Drawing2D`s are kept while they're drawn in each frame (and drawn again when they
  * change): a function of `draw2D()` is drawn in each frame.
  *
+ * A `GPUDrawing` renders on a texture of its own, with its own render passes, which are submitted before the frame's.
+ *
  * A lit canvas (with an ambient light) is drawn on a texture first. The lights are drawn on a light map, which starts
  * with the ambient light and adds them up, and the last pass multiplies the drawing by it, on the canvas.
  */
@@ -129,6 +143,8 @@ export class WebGPURenderer implements Renderer {
     protected _frame = 0;
     protected _kept = new Map<string, Raster>(); // the texts and the `Drawing2D`s of the last frame, by what they draw
     protected _free: { image: GPUImage; frame: number }[] = []; // the textures of their own to reuse for the next ones (since that frame)
+    protected _gpu_targets = new Map<GPUDrawing, GPUTarget>(); // the textures of the `GPUDrawing`s (kept a while after they're drawn)
+    protected _gpu_pending: GPUTarget[] = []; // the ones drawn in this frame, to render before it's drawn
 
     protected _ambient: Color | null = null;
     protected _frame_ambient: Color | null = null; // the ambient light of the current frame (when it started)
@@ -188,6 +204,8 @@ export class WebGPURenderer implements Renderer {
         this._transient = [];
         this._kept.clear();
         this._free = [];
+        this._gpu_targets.clear();
+        this._gpu_pending = [];
         this._generation = this._gpu.generation;
     }
 
@@ -213,6 +231,7 @@ export class WebGPURenderer implements Renderer {
         this._saved.length = 0;
         this._frame_ambient = this._ambient;
         this._lights.length = 0;
+        this._gpu_pending.length = 0;
     }
 
     endFrame() {
@@ -283,6 +302,7 @@ export class WebGPURenderer implements Renderer {
             ambient === null
                 ? target
                 : this._sceneTexture(device, target.width, target.height);
+        const drawings = this._renderDrawings(device);
         const encoder = device.createCommandEncoder();
         const pass = encoder.beginRenderPass({
             colorAttachments: [
@@ -316,6 +336,49 @@ export class WebGPURenderer implements Renderer {
 
         device.queue.submit([encoder.finish()]);
         this._release();
+
+        // once the frame is drawn
+        if (drawings.failed) {
+            throw drawings.error;
+        }
+    }
+
+    /**
+     * Render the `GPUDrawing`s of this frame on their textures (one that isn't `animated` only when it changed), before
+     * the frame. Each one has an encoder and a submit of its own: one that throws is left out (its commands aren't
+     * submitted, and its texture keeps what it had), and one whose commands aren't valid only loses them (the GPU
+     * rejects a whole submit).
+     *
+     * @return The first error that was thrown.
+     */
+    protected _renderDrawings(device: GPUDevice) {
+        let failed = false;
+        let error: unknown = undefined;
+
+        for (const target of this._gpu_pending) {
+            const drawing = target.drawing;
+
+            if (!drawing.animated && target.version === drawing.version) {
+                continue;
+            }
+
+            try {
+                this._gpu.setUpDrawing(drawing);
+
+                const encoder = device.createCommandEncoder();
+
+                drawing.render(device, encoder, target.target);
+                device.queue.submit([encoder.finish()]);
+                target.version = drawing.version;
+            } catch (thrown) {
+                if (!failed) {
+                    failed = true;
+                    error = thrown;
+                }
+            }
+        }
+
+        return { failed, error };
     }
 
     drawLight(
@@ -806,6 +869,83 @@ export class WebGPURenderer implements Renderer {
         this._drawRaster(raster, 0, 0);
     }
 
+    drawGPU(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        drawing: GPUDrawing,
+    ) {
+        const device = this._gpu.device;
+
+        if (!this._drawing || device === null) {
+            return;
+        }
+
+        // rendered at the size its box covers on the canvas, and turned like an image
+        const t = this._transform;
+        const maxSize = device.limits.maxTextureDimension2D;
+        const pixelsWidth = Math.min(
+            maxSize,
+            Math.ceil(round(width * Math.hypot(t.a, t.b))),
+        );
+        const pixelsHeight = Math.min(
+            maxSize,
+            Math.ceil(round(height * Math.hypot(t.c, t.d))),
+        );
+
+        // scaled down to nothing (or not a number)
+        if (!(pixelsWidth > 0 && pixelsHeight > 0)) {
+            return;
+        }
+
+        let target = this._gpu_targets.get(drawing);
+
+        // rendered once in a frame, at the size it's drawn at first
+        if (target === undefined || target.frame !== this._frame) {
+            if (
+                target === undefined ||
+                target.target.width !== pixelsWidth ||
+                target.target.height !== pixelsHeight
+            ) {
+                const image = this._gpu.createImage(pixelsWidth, pixelsHeight);
+
+                target?.image.texture.destroy();
+                target = {
+                    drawing,
+                    image,
+                    target: {
+                        texture: image.texture,
+                        view: image.texture.createView(),
+                        format: "rgba8unorm",
+                        width: pixelsWidth,
+                        height: pixelsHeight,
+                    },
+                    version: -1,
+                    frame: this._frame,
+                };
+                this._gpu_targets.set(drawing, target);
+            }
+
+            target.frame = this._frame;
+            this._gpu_pending.push(target);
+        }
+
+        this._batch.add(
+            target.image,
+            this._transform,
+            x,
+            y,
+            width,
+            height,
+            0,
+            0,
+            1,
+            1,
+            packColor(WHITE, this._opacity),
+        );
+    }
+
     protected _rectangle(
         x: number,
         y: number,
@@ -1208,7 +1348,8 @@ export class WebGPURenderer implements Renderer {
 
     /**
      * Free the atlas parts and textures of the texts and `Drawing2D`s that weren't drawn in this frame (and of the
-     * `draw2D()` functions), for the next ones, and destroy the free textures that weren't reused for a while.
+     * `draw2D()` functions), for the next ones, and destroy the free textures that weren't reused for a while (and the
+     * textures of the `GPUDrawing`s that weren't drawn for a while).
      */
     protected _release() {
         const frame = this._frame;
@@ -1224,6 +1365,13 @@ export class WebGPURenderer implements Renderer {
                 } else {
                     this._free.push({ image: raster.image, frame });
                 }
+            }
+        }
+
+        for (const [drawing, target] of this._gpu_targets) {
+            if (frame - target.frame >= FREE_FRAMES) {
+                target.image.texture.destroy();
+                this._gpu_targets.delete(drawing);
             }
         }
 

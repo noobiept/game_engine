@@ -157,7 +157,7 @@ export type RecordedCall = {
  *     expect( renderer.calls ).toContainEqual({ method: 'translate', args: [ 100, 50 ] });
  *
  * `draw2D()` doesn't call its function (or its `Drawing2D`'s): get it from the recorded arguments to call it with a
- * context.
+ * context. `drawGPU()` doesn't render its `GPUDrawing`, nor call its `fallback()`.
  */
 export class RecordingRenderer implements Renderer {
     /**
@@ -241,6 +241,10 @@ export class RecordingRenderer implements Renderer {
 
     draw2D(...args: Parameters<Renderer["draw2D"]>) {
         this.calls.push({ method: "draw2D", args });
+    }
+
+    drawGPU(...args: Parameters<Renderer["drawGPU"]>) {
+        this.calls.push({ method: "drawGPU", args });
     }
 
     drawLight(...args: Parameters<Renderer["drawLight"]>) {
