@@ -304,6 +304,38 @@ describe("Range", function () {
         expect(onChange).toHaveBeenCalledWith(range);
     });
 
+    test("previews the live value without committing it and respects the slider's event lifecycle", function () {
+        const onInput = vi.fn();
+        const onChange = vi.fn();
+        const range = new Range({
+            min: 0,
+            max: 2,
+            value: 1,
+            step: 0.25,
+            onInput,
+            onChange,
+        });
+        const { input, label } = parts(range);
+
+        input.value = "1.25";
+        input.dispatchEvent(new Event("input"));
+        expect(onInput).toHaveBeenCalledWith(range, 1.25);
+        expect(label.textContent).toBe("1.25");
+        expect(range.getValue()).toBe(1);
+        expect(onChange).not.toHaveBeenCalled();
+
+        input.dispatchEvent(new Event("change"));
+        expect(range.getValue()).toBe(1.25);
+        expect(onChange).toHaveBeenCalledWith(range);
+        range.setValue(2);
+        range.setActive(false);
+        input.dispatchEvent(new Event("input"));
+        range.setActive(true);
+        range.clear();
+        input.dispatchEvent(new Event("input"));
+        expect(onInput).toHaveBeenCalledTimes(1);
+    });
+
     test("the slider is named after the pre text, and disabled while inactive", function () {
         const range = new Range({
             min: 0,

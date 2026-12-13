@@ -48,7 +48,7 @@ export interface GPUDrawingTarget {
  *         }
  *     }
  *
- * Examples -- `bullet_hell`
+ * Examples -- `bullet_hell`, `ripple_garden`
  */
 export abstract class GPUDrawing {
     /**

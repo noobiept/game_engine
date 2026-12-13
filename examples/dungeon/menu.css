@@ -1,0 +1,90 @@
+#Dungeon-menu {
+    --accent: #ffbf78;
+}
+
+#Dungeon-menu .controls,
+#Dungeon-menu .Game-Boolean,
+#Dungeon-menu .Game-MultipleOptions {
+    display: grid;
+    align-items: center;
+    gap: 6px;
+}
+
+#Dungeon-menu .controls {
+    grid-template-columns: 120px 1fr 72px;
+    gap: 16px;
+}
+
+#Dungeon-menu .Game-Boolean {
+    grid-template-columns: 1fr 52px;
+}
+
+#Dungeon-menu .Game-MultipleOptions {
+    grid-template-columns: auto repeat(4, 1fr);
+}
+
+#Dungeon-menu .Game-MultipleOptions button::before {
+    content: "";
+    display: inline-block;
+    margin-right: 6px;
+    width: 8px;
+    height: 10px;
+    border-radius: 75% 5% 65% 65%;
+    transform: rotate(30deg);
+    background: var(--tint);
+}
+
+#Dungeon-menu .sliders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 26px;
+}
+
+#Dungeon-menu .Game-Range {
+    grid-template-columns: 70px minmax(0, 1fr) 4ch;
+    min-height: 24px;
+}
+
+#Dungeon-menu .Game-Range > :last-child {
+    text-align: right;
+}
+
+@media (max-width: 639px) {
+    #Dungeon-menu .controls {
+        grid-template-columns: 120px 72px;
+        justify-content: space-between;
+        row-gap: 8px;
+    }
+    #Dungeon-menu .Game-MultipleOptions {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 560px) {
+    #Dungeon-menu .sliders {
+        column-gap: 18px;
+    }
+    #Dungeon-menu .Game-Range {
+        grid-template-columns: auto 4ch;
+        row-gap: 0;
+    }
+    #Dungeon-menu input {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        height: 26px;
+    }
+    #Dungeon-menu .Game-MultipleOptions {
+        grid-template-columns: repeat(4, 1fr);
+    }
+    #Dungeon-menu .Game-MultipleOptions .Game-preText {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 380px) {
+    #Dungeon-menu .Game-MultipleOptions button::before {
+        display: block;
+        margin: 1px auto 4px;
+    }
+}

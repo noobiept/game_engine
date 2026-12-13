@@ -125,8 +125,16 @@ they draw, and `Game.init()` has to be awaited: see the
   `intensity`, and a `random` generator for the same sparks from the same
   seed). Both destroy themselves once they fade, and pause with the game. One
   `Sparks` element draws all of its sparks, so a burst is cheap.
-- `Renderer.lightCount`: how many lights the last frame drew. The `dungeon`
-  example shows it.
+- `Renderer.lightCount` reports how many lights the last frame drew. Dungeon,
+  Gem Tower Defense and Ripple Garden show it alongside the renderer and FPS
+  in menus that keep the controls in place as the numbers change.
+- `Game.Html.Range` accepts `onInput(slider, value)` to preview a value while
+  dragging. `getValue()` and `onChange` still use the committed value. Dungeon
+  uses the live preview for its lighting controls and has a Reset button.
+- In `ripple_garden`, tap or drag on the pond or turn on rain. Ripples open
+  the lilies and release sparks. A `Game.GPUDrawing` refracts the moon’s
+  reflection and the pond floor on WebGPU. The Canvas 2D fallback draws
+  the same waves, lights and flowers without refraction.
 - The `gem_tower_defense` example: a tower defense at night, where the
   monsters are only seen where the gems light them. Two gems of the same
   grade merge into a stronger gem on the second tile. It keeps each distinct

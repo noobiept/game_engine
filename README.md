@@ -535,6 +535,8 @@ Where nothing is drawn is dark too, so a lit canvas isn't transparent: draw what
 
 Both renderers draw the lights the same way, on a light map the size of the canvas that the frame is multiplied by. WebGPU draws 5,000 lights in about 7 ms a frame. The 2d context draws each light as a radial gradient: it keeps up with about 1,000 of them, and takes about 90 ms a frame with 5,000. The `dungeon` example has a rogue with a torch (moved with the arrows, or WASD), flickering torches on the walls, and controls for the lights, and wisps (small lights that wander) to see how many lights each renderer keeps up with. The `gem_tower_defense` example is a tower defense at night, where the monsters are only seen where the gems light them, and every bolt, hit and spark is a light that comes and goes. Click two gems of the same grade to merge them for free on the second tile. Each color adds its effect once. For example, a red and blue gem together slow every monster hit by the splash.
 
+In `ripple_garden`, tap the moonlit pond, drag across it, or press **Ripple** to reach the next closed flower. Each wave opens the lilies it reaches and sends out a burst of lit sparks. Turn on **Rain** to watch waves overlap. WebGPU refracts the pond floor and the moon’s reflection with a custom `Game.GPUDrawing`. Its Canvas 2D fallback draws the wave crests over the same pond. The flowers, sparks, and lights work with either renderer.
+
 ## Custom elements
 
 An element draws itself in `drawElement()`, with the canvas' renderer. To draw something of your own, extend an element and draw with the renderer in its coordinate system, centered on the element's position: it has rectangles, circles, images, text and lights, and `save()`/`restore()`, `translate()`, `scale()`, `rotate()` and `multiplyOpacity()` like the canvas' 2d context.
@@ -675,6 +677,7 @@ The HTML helpers (`Game.Html`) work from the keyboard and with screen readers:
 
 - The buttons are `<button>` elements: the player can go to them with Tab and click them with Enter and Space, and screen readers announce them. An inactive element (`setActive(false)`) is disabled.
 - The `preText` names a control for screen readers, so give one to a `Boolean` (a switch), a `MultipleOptions` (a group of buttons, the selected one pressed) and the inputs of a `Range` and a `Text`.
+- To preview a slider while dragging, use `Range` with `onInput: (slider, value) => preview(value)`. The label shows the live value. When the player commits the change, `getValue()` updates and `onChange` runs. See `dungeon` for an example.
 - `Game.Keyboard` leaves Enter and Space to a button that the player went to with Tab (but not to one that was clicked), and the keys that go to a dialog to it. Take the focus away from a button that starts the game (hide the menu, or call its `blur()`), or they keep clicking it.
 - The colors of the CSS are easy to read on its backgrounds (a contrast of 4.5:1 at least), the selected option isn't told apart by its color only, and the buttons are at least 24px tall.
 

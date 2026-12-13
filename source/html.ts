@@ -679,6 +679,9 @@ export interface RangeArgs extends HtmlElementArgs {
     max: number;
     value: number;
     step?: number;
+    /** Called while the slider moves. The second argument is the live value, before the change is committed. */
+    onInput?: (button: Range, value: number) => void;
+    /** Called when the player commits a change. `getValue()` now returns the new value. */
     onChange?: (button: Range) => any;
 }
 
@@ -727,6 +730,8 @@ export class Range extends HtmlElement {
             if (this.value) {
                 this.value.textContent = value.toFixed(this.number_of_decimals);
             }
+
+            args.onInput?.(this, value);
         };
 
         // .container only available after super()

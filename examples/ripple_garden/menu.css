@@ -1,0 +1,61 @@
+#RippleGarden-menu .controls,
+#RippleGarden-menu .Game-Boolean,
+#RippleGarden-menu .sliders {
+    display: grid;
+    align-items: center;
+    gap: 12px;
+}
+
+#RippleGarden-menu .controls {
+    grid-template-columns: 1fr 112px 90px 90px;
+}
+
+#RippleGarden-menu .controls > :first-child > :last-child {
+    color: var(--accent);
+    font-size: 18px;
+    font-weight: 650;
+}
+
+#RippleGarden-menu .Game-Boolean {
+    grid-template-columns: auto 1fr;
+    gap: 4px;
+}
+
+#RippleGarden-menu .ripple button {
+    background: var(--accent);
+    color: #0c2523;
+}
+
+#RippleGarden-menu .ripple button:hover {
+    background: #abf8e5;
+}
+
+#RippleGarden-menu .sliders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    min-height: 28px;
+}
+
+#RippleGarden-menu .Game-Range > :last-child {
+    text-align: right;
+}
+
+@media (max-width: 560px) {
+    #RippleGarden-menu .controls {
+        grid-template-columns: 1fr 84px 60px 54px;
+        gap: 5px;
+    }
+    #RippleGarden-menu .controls > :first-child > :first-child {
+        display: block;
+    }
+    #RippleGarden-menu .sliders {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+    #RippleGarden-menu .Game-Range {
+        grid-template-columns: 96px 1fr 3ch;
+    }
+    #RippleGarden-menu input {
+        height: 26px;
+    }
+}

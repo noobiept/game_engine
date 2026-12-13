@@ -37,22 +37,26 @@ try {
     }
     console.log(`Started all ${examples.length} examples on the static site.`);
 
+    const run = (name) =>
+        page.goto(
+            `${base}playground/examples/runner.html?module=/examples/${name}/${name}.ts`,
+        );
     for (const width of [800, 375, 320]) {
         await page.setViewportSize({ width, height: 662 });
-        await page.goto(
-            base +
-                "playground/examples/runner.html?module=/examples/gem_tower_defense/gem_tower_defense.ts",
-        );
+        await run("gem_tower_defense");
         await checkGemMenu(page);
+        await run("dungeon");
+        await checkDungeonMenu(page);
+        await run("ripple_garden");
+        await checkGardenMenu(page);
     }
 } finally {
     await browser?.close();
     await server.close();
 }
 
-// The menu must stay put while buying and merging gems and starting a wave.
-async function checkGemMenu(page) {
-    const menu = page.locator("#GemTowerDefense-menu");
+// Keep each control and counter in its place when values change.
+async function checkLayout(menu) {
     await menu.waitFor();
     const positions = () =>
         menu.locator("button, input, .Game-Value").evaluateAll((elements) =>
@@ -67,6 +71,97 @@ async function checkGemMenu(page) {
             (element) => element.scrollWidth <= element.clientWidth,
         ),
     );
+    return async () => assert.deepEqual(await positions(), initial);
+}
+
+async function checkGardenMenu(page) {
+    const menu = page.locator("#RippleGarden-menu");
+    const check = await checkLayout(menu);
+    const blooms = menu.getByRole("status");
+    const ripple = menu.getByRole("button", { name: "Ripple" });
+    const rain = menu.getByRole("switch", { name: "Rain" });
+    const reach = menu.getByRole("slider", { name: "Ripple reach" });
+    const sparks = menu.getByRole("slider", { name: "Sparks" });
+    await reach.press("Home");
+    await sparks.press("Home");
+
+    // A short wave centered on the last pad must hit it even on a scaled canvas.
+    const pond = page.locator("canvas");
+    const { width, height } = await pond.boundingBox();
+    await pond.click({
+        position: { x: (498 * width) / 640, y: (403 * height) / 480 },
+    });
+    await blooms
+        .getByText("1 / 10", { exact: true })
+        .waitFor({ timeout: 5000 });
+    for (let count = 2; count <= 10; count++) {
+        await ripple.press("Enter");
+        await blooms
+            .getByText(`${count} / 10`, { exact: true })
+            .waitFor({ timeout: 5000 });
+    }
+    await rain.click();
+    assert.equal(await rain.getAttribute("aria-checked"), "true");
+    await check();
+
+    await menu.getByRole("button", { name: "Reset" }).click();
+    assert.equal(await rain.getAttribute("aria-checked"), "false");
+    assert.equal(await reach.inputValue(), "160");
+    assert.equal(await sparks.inputValue(), "16");
+    await blooms
+        .getByText("0 / 10", { exact: true })
+        .waitFor({ timeout: 5000 });
+    await check();
+    console.log(
+        `Checked Ripple Garden and the menu at ${page.viewportSize().width}px.`,
+    );
+}
+
+async function checkDungeonMenu(page) {
+    const menu = page.locator("#Dungeon-menu");
+    const check = await checkLayout(menu);
+    const lights = menu
+        .locator(".performance .Game-Value")
+        .filter({ hasText: "Lights" });
+    const expectLights = (count) =>
+        lights
+            .getByText(String(count), { exact: true })
+            .waitFor({ timeout: 5000 });
+    const lighting = menu.getByRole("switch", { name: "Lighting" });
+    await expectLights(12);
+    await menu.getByRole("button", { name: "Frost" }).click();
+    await menu.getByRole("slider", { name: "Radius" }).press("Home");
+    const wisps = menu.getByRole("slider", { name: "Wisps" });
+    await wisps.press("ArrowRight");
+    await wisps.press("ArrowRight");
+    await expectLights(112);
+    await check();
+    await lighting.click();
+    await expectLights(0);
+    await check();
+    await menu.getByRole("button", { name: "Reset" }).click();
+    assert.equal(await lighting.getAttribute("aria-checked"), "true");
+    assert.equal(
+        await menu
+            .getByRole("button", { name: "Fire" })
+            .getAttribute("aria-pressed"),
+        "true",
+    );
+    assert.equal(await wisps.inputValue(), "0");
+    assert.equal(
+        await menu.getByRole("slider", { name: "Radius" }).inputValue(),
+        "150",
+    );
+    await expectLights(12);
+    await check();
+    console.log(
+        `Checked Dungeon lighting and the menu at ${page.viewportSize().width}px.`,
+    );
+}
+
+async function checkGemMenu(page) {
+    const menu = page.locator("#GemTowerDefense-menu");
+    const check = await checkLayout(menu);
     const board = page.locator("canvas");
     const { width } = await board.boundingBox();
     const tile = width / 20;
@@ -78,7 +173,7 @@ async function checkGemMenu(page) {
     await blue.click();
     await clickTile(3);
     await menu.getByRole("button", { name: "Merge" }).click();
-    assert.deepEqual(await positions(), initial);
+    await check();
     await clickTile(1);
     await clickTile(3);
     assert.match(
@@ -86,7 +181,7 @@ async function checkGemMenu(page) {
         /Merged into grade 2 · Splash \+ Slow/,
     );
     assert.match(await menu.textContent(), /Mana40/);
-    assert.deepEqual(await positions(), initial);
+    await check();
 
     await clickTile(1); // The source tile is free again.
     assert.match(await menu.textContent(), /Mana0/);
@@ -97,7 +192,7 @@ async function checkGemMenu(page) {
     assert.equal(await blue.getAttribute("aria-pressed"), "true");
     await menu.getByRole("slider").press("End");
     await menu.getByRole("button", { name: /Next wave/ }).click();
-    assert.deepEqual(await positions(), initial);
+    await check();
     console.log(
         `Checked gem merging and the menu at ${page.viewportSize().width}px.`,
     );

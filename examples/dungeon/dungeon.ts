@@ -1,4 +1,6 @@
 import { Game, exampleRenderer, runOnLoad } from "../shared";
+import { showLightingMenu } from "../lighting_menu";
+import "./menu.css";
 
 // A dark dungeon, lit with lights (`Game.Light`): the rogue carries a torch (move it with the arrows, or WASD), and
 // torches flicker on the walls. The canvas has an ambient light (`Canvas.ambientLight`), the light that reaches
@@ -90,115 +92,110 @@ async function start() {
         torch.flicker();
     }
 
-    // the controls
-    const menu = new Game.Html.HtmlContainer({ cssId: "Dungeon-menu" });
+    let wispCount = 0;
     let ambient = 0.06;
-    let lit = true;
+
     const updateAmbient = function () {
         // from pitch black to dusk (a dark blue)
         const [red, green, blue] = [100, 110, 150].map((value) =>
             Math.round(value * ambient),
         );
 
-        canvas.ambientLight = lit ? `rgb(${red}, ${green}, ${blue})` : null;
+        canvas.ambientLight = lights.getValue()
+            ? `rgb(${red}, ${green}, ${blue})`
+            : null;
     };
-    const lights = new Game.Html.MultipleOptions({
-        preText: "Lights",
-        options: ["On", "Off"],
-        callback: function (button, position) {
-            lit = position === 0;
-            updateAmbient();
-        },
+    const lights = new Game.Html.Boolean({
+        preText: "Lighting",
+        value: true,
+        callback: updateAmbient,
     });
+    const setColor = function () {
+        settings.color = TORCH_COLORS[torchColor.getValue() ?? "Fire"];
+
+        for (const torch of torches) {
+            torch.setColor(settings.color);
+        }
+    };
     const torchColor = new Game.Html.MultipleOptions({
         preText: "Torches",
         options: Object.keys(TORCH_COLORS),
-        callback: function (button) {
-            settings.color = TORCH_COLORS[button.getValue() ?? "Fire"];
-
-            for (const torch of torches) {
-                torch.setColor(settings.color);
-            }
-        },
+        callback: setColor,
     });
-    const rendererValue = new Game.Html.Value({
-        preText: "Renderer:",
-        value: canvas.getRenderer().type === "webgpu" ? "WebGPU" : "2D canvas",
+    torchColor.container.querySelectorAll("button").forEach((button, index) => {
+        button.style.setProperty("--tint", Object.values(TORCH_COLORS)[index]);
     });
-    const lightsValue = new Game.Html.Value({ preText: "Lights:", value: 0 });
-    const fpsValue = new Game.Html.Value({ preText: "FPS:", value: 0 });
 
-    menu.addChild(lights, rendererValue, lightsValue, fpsValue);
-    menu.addChild(
-        slider("Ambient", 0, 1, 0.01, ambient, function (value) {
+    const sliders = [
+        slider("Ambient", 0, 1, 0.01, ambient, (value) => {
             ambient = value;
             updateAmbient();
         }),
-        torchColor,
-        slider("Radius", 40, 400, 10, settings.radius, function (value) {
+        slider("Radius", 40, 400, 10, settings.radius, (value) => {
             settings.radius = value;
         }),
-        slider("Intensity", 0, 3, 0.1, settings.intensity, function (value) {
+        slider("Intensity", 0, 3, 0.1, settings.intensity, (value) => {
             settings.intensity = value;
         }),
-        slider("Falloff", 0, 4, 0.1, settings.falloff, function (value) {
+        slider("Falloff", 0, 4, 0.1, settings.falloff, (value) => {
             settings.falloff = value;
-
             for (const torch of torches) {
                 torch.light.falloff = value;
             }
         }),
-        slider("Flicker", 0, 1, 0.05, settings.flicker, function (value) {
+        slider("Flicker", 0, 1, 0.05, settings.flicker, (value) => {
             settings.flicker = value;
         }),
-        slider("Wisps", 0, 5000, 50, 0, function (value) {
-            setWisps(wisps, value);
+        slider("Wisps", 0, 5000, 50, wispCount, (value) => {
+            wispCount = value;
         }),
-    );
-    Object.assign(menu.container.style, {
-        display: "flex",
-        flexWrap: "wrap",
-        justifyContent: "center",
-        gap: "4px 18px",
-        padding: "8px",
-        maxWidth: `${WIDTH}px`,
-        fontFamily: "system-ui, sans-serif",
+    ];
+    const reset = new Game.Html.Button({
+        value: "Reset",
+        callback() {
+            lights.setValue(true);
+            torchColor.select(0);
+            setColor();
+            for (const control of sliders) {
+                control.reset();
+            }
+        },
     });
-    document.body.appendChild(menu.container);
+    showLightingMenu(
+        "Dungeon-menu",
+        [
+            new Game.Html.HtmlContainer({
+                cssClass: "controls",
+                children: [lights, torchColor, reset],
+            }),
+            new Game.Html.HtmlContainer({
+                cssClass: "sliders",
+                children: sliders.map((slider) => slider.range),
+            }),
+        ],
+        new Game.Html.Value({ value: "Move with WASD or arrow keys" }),
+    );
     updateAmbient();
 
-    // the wisps wander, and the frames are counted (to show the FPS twice a second)
-    let frames = 0;
-    let lastShown = performance.now();
-
     Game.addToGameLoop(function (deltaTime) {
+        // Apply only the last slider position in a frame. Destroyed wisps
+        // stay in the container until the end of that frame.
+        if (wisps.getAllChildren().length !== wispCount) {
+            setWisps(wisps, wispCount);
+        }
         for (const wisp of wisps.getAllChildren() as Wisp[]) {
             wisp.wander(deltaTime);
-        }
-
-        frames++;
-
-        const now = performance.now();
-
-        if (now - lastShown >= 500) {
-            fpsValue.setValue(Math.round((frames * 1000) / (now - lastShown)));
-            lightsValue.setValue(canvas.getRenderer().lightCount); // the lights drawn
-            frames = 0;
-            lastShown = now;
         }
     });
 }
 
-/**
- * A range control that changes something while it's dragged (its `onChange` is when it's let go).
- */
 function slider(
     preText: string,
     min: number,
     max: number,
     step: number,
     value: number,
-    onInput: (value: number) => void,
+    apply: (value: number) => void,
 ) {
     const range = new Game.Html.Range({
         preText,
@@ -206,16 +203,15 @@ function slider(
         max,
         step,
         value,
-        onChange: (button) => onInput(button.getValue()),
+        onInput: (_range, current) => apply(current),
     });
-
-    range.container
-        .querySelector("input")
-        ?.addEventListener("input", function (event) {
-            onInput(parseFloat((event.target as HTMLInputElement).value));
-        });
-
-    return range;
+    return {
+        range,
+        reset() {
+            range.setValue(value);
+            apply(value);
+        },
+    };
 }
 
 /**
