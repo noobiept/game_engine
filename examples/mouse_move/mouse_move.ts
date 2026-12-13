@@ -1,50 +1,70 @@
+import { showExampleMenu } from "../example_menu";
 import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(async function () {
     await Game.init({
         container: document.body,
-        width: 400,
-        height: 400,
+        width: 320,
+        height: 180,
         renderer: exampleRenderer,
+        label: "Blue and red tiles light up when the pointer enters them.",
     });
 
-    Game.activateMouseMoveEvents(100);
+    const canvas = Game.getCanvas().getHtmlCanvasElement();
+    canvas.classList.add("Interactive");
+    canvas.addEventListener("mouseenter", () =>
+        Game.activateMouseMoveEvents(32),
+    );
+    // Leaving the canvas in one fast movement should still trigger mouseout.
+    canvas.addEventListener("mouseleave", () => Game.disableMouseMoveEvents());
 
-    // rectangle 1
-    const rectangle1 = new Game.Rectangle({
-        x: 175,
-        y: 200,
-        width: 50,
-        height: 50,
-        color: "blue",
+    const entered = new Game.Html.Value({
+        cssClass: "ExampleEvent",
+        preText: "mouseover",
+        value: "—",
     });
-    Game.addElement(rectangle1);
-
-    rectangle1.addEventListener("mouseover", mouseOver);
-    rectangle1.addEventListener("mouseout", mouseOut);
-
-    // rectangle 2
-    const rectangle2 = new Game.Rectangle({
-        x: 225,
-        y: 200,
-        width: 50,
-        height: 50,
-        color: "red",
+    const exited = new Game.Html.Value({
+        cssClass: "ExampleEvent",
+        preText: "mouseout",
+        value: "—",
     });
-    Game.addElement(rectangle2);
+    showExampleMenu(
+        "Move across the tiles. Watch the last event of each kind below.",
+        entered,
+        exited,
+    );
 
-    rectangle2.addEventListener("mouseover", mouseOver);
-    rectangle2.addEventListener("mouseout", mouseOut);
+    function tile(x: number, name: string, idle: string, active: string) {
+        const box = new Game.Rectangle({
+            x,
+            y: 90,
+            width: 132,
+            height: 116,
+            color: idle,
+        });
+        const label = new Game.Text({
+            x,
+            y: 90,
+            text: name,
+            textAlign: "center",
+            textBaseline: "middle",
+            fontSize: 18,
+            fontFamily: "system-ui",
+            color: "white",
+        });
+        box.addEventListener("mouseover", () => {
+            box.color = active;
+            label.color = "#101622";
+            entered.setValue(name);
+        });
+        box.addEventListener("mouseout", () => {
+            box.color = idle;
+            label.color = "white";
+            exited.setValue(name);
+        });
+        Game.addElement([box, label]);
+    }
+
+    tile(90, "Blue", "#21497a", "#77beff");
+    tile(230, "Red", "#7c3142", "#ff9595");
 });
-
-function mouseOver(data: { element: Game.Rectangle }) {
-    const element = data.element;
-
-    console.log("Mouse over:", element.color);
-}
-
-function mouseOut(data: { element: Game.Rectangle }) {
-    const element = data.element;
-
-    console.log("Mouse out:", element.color);
-}

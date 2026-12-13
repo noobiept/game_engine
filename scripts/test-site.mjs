@@ -37,9 +37,9 @@ try {
     }
     console.log(`Started all ${examples.length} examples on the static site.`);
 
-    const run = (name) =>
+    const run = (name, entry = name) =>
         page.goto(
-            `${base}playground/examples/runner.html?module=/examples/${name}/${name}.ts`,
+            `${base}playground/examples/runner.html?module=/examples/${name}/${entry}.ts`,
         );
     for (const width of [800, 375, 320]) {
         await page.setViewportSize({ width, height: 662 });
@@ -55,6 +55,8 @@ try {
     await page.clock.pauseAt(new Date(1000));
     await run("tween_override");
     await checkTweenOverride(page);
+    await checkInteractiveExamples(page, run);
+    await checkReplay(page, run);
     await page.setViewportSize({ width: 800, height: 662 });
     await run("grid");
     await checkGrid(page);
@@ -65,6 +67,143 @@ try {
     await server.close();
 }
 
+// The canvas may be scaled by CSS. Sample its original drawing coordinates.
+async function pixel(canvas, x, y) {
+    return canvas.evaluate(
+        (el, [x, y]) =>
+            Array.from(el.getContext("2d").getImageData(x, y, 1, 1).data),
+        [x, y],
+    );
+}
+
+async function checkInteractiveExamples(page, run) {
+    const canvas = page.locator("canvas");
+    const reading = page.locator(".ExampleReading");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const press = async (name) => {
+        await button(name).press("Enter");
+        await page.clock.runFor(64);
+    };
+
+    // Pause during contact in a corner. Both algorithms must report the
+    // same hit, while the spatial partition only visits four cells.
+    await run("collision_spatial_partition", "collision_spatial_partititon");
+    await button("Pause").waitFor();
+    await page.clock.runFor(270);
+    await press("Pause");
+    assert.match(await reading.innerText(), /checked 4 \/ 16 · Hits 1/);
+    await press("CheckAll");
+    assert.match(await reading.innerText(), /checked 16 \/ 16 · Hits 1/);
+    await press("SpatialPartition");
+    assert.match(await reading.innerText(), /checked 4 \/ 16 · Hits 1/);
+    await press("Resume");
+    await page.clock.runFor(1000);
+    assert.match(await reading.innerText(), /checked 6 \/ 16/);
+
+    await run("collision_detection2");
+    await button("Rotate").waitFor();
+    await page.clock.runFor(64);
+    assert.ok(
+        (await pixel(canvas, 200, 200))[3],
+        "Player is visible before moving",
+    );
+    const box = await canvas.boundingBox();
+    await page.mouse.move(box.x + 0.75 * box.width, box.y + box.height / 2);
+    await page.keyboard.press("r");
+    await page.keyboard.press("ArrowRight");
+    await page.clock.runFor(64);
+    assert.match(await reading.innerText(), /Overlap · 30° · Scale 1\.25 × 1/);
+    await press("Reset");
+    assert.match(await reading.innerText(), /Clear · 0° · Scale 1 × 1/);
+
+    await run("mouse_move");
+    await canvas.hover({ position: { x: 90, y: 90 } });
+    await page.clock.runFor(80);
+    const active = await pixel(canvas, 60, 90);
+    await canvas.hover({ position: { x: 230, y: 90 } });
+    await page.clock.runFor(80);
+    assert.notDeepEqual(await pixel(canvas, 60, 90), active);
+    const events = page.locator(".ExampleEvent");
+    assert.match(await events.first().innerText(), /Red/);
+    assert.match(await events.last().innerText(), /Blue/);
+
+    await run("game_of_life", "main");
+    await press("Step");
+    assert.match(await reading.innerText(), /Generation 1 · 3 live cells/);
+    assert.ok(
+        (await pixel(canvas, 210, 190))[3],
+        "The blinker turned vertical",
+    );
+    assert.equal((await pixel(canvas, 190, 210))[3], 0);
+    await press("Glider");
+    await press("Start");
+    await page.clock.runFor(2000);
+    await press("Pause");
+    await page.clock.runFor(600);
+    assert.match(await reading.innerText(), /Generation 4 · 5 live cells/);
+    await press("Clear");
+    assert.ok(await button("Start").isDisabled());
+    const board = await canvas.boundingBox();
+    await canvas.click({
+        position: {
+            x: (board.width * 210) / 400,
+            y: (board.height * 210) / 400,
+        },
+    });
+    await page.clock.runFor(64);
+    assert.ok(
+        (await pixel(canvas, 210, 210))[3],
+        "Edit a cell on the scaled board",
+    );
+    await press("Start");
+    await page.clock.runFor(500);
+    assert.ok(await button("Start").isDisabled(), "Stop on extinction");
+    await press("Blinker");
+    assert.match(await reading.innerText(), /Generation 0 · 3 live cells/);
+    console.log(
+        "Checked spatial and transformed collisions, hover events and Game of Life.",
+    );
+}
+
+async function checkReplay(page, run) {
+    for (const [name, x, y] of [
+        ["bullets", 5, 7],
+        ["clone", 30, 85],
+        ["multiple_canvas", 16, 140],
+    ]) {
+        await run(name);
+        const replay = page.getByRole("button", { name: "Replay" });
+        await replay.waitFor();
+        const layers = page.locator("canvas");
+        if (name === "multiple_canvas") {
+            assert.equal(await layers.count(), 2);
+            assert.deepEqual(
+                await layers.first().boundingBox(),
+                await layers.last().boundingBox(),
+            );
+        }
+        // The moving object leaves its starting area, then returns on Replay.
+        for (let attempt = 0; attempt < 2; attempt++) {
+            await page.clock.runFor(900);
+            assert.equal((await pixel(layers.last(), x, y))[3], 0, name);
+            await replay.press("Enter");
+            await page.clock.runFor(48);
+            assert.ok((await pixel(layers.last(), x, y))[3], name);
+        }
+        if (name === "clone") {
+            await page.clock.runFor(1200);
+            assert.equal(
+                (await pixel(layers.last(), 380, 85))[3],
+                0,
+                "Canceled copies stayed gone",
+            );
+        }
+    }
+    console.log(
+        "Checked repeated replay in Bullets, Clone and Multiple Canvas.",
+    );
+}
+
 async function checkGrid(page) {
     const canvas = page.locator("canvas");
     await canvas.waitFor();
@@ -72,9 +211,7 @@ async function checkGrid(page) {
     await canvas.click({ position: { x: 150, y: 150 } });
     await page.clock.runFor(50);
     assert.equal(
-        await canvas.evaluate(
-            (el) => el.getContext("2d").getImageData(150, 150, 1, 1).data[2],
-        ),
+        (await pixel(canvas, 150, 150))[2],
         255,
         "Grid places the blue cell under the pointer after resizing",
     );

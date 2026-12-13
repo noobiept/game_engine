@@ -1,3 +1,4 @@
+import { showReplay } from "../example_menu";
 import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(async function () {
@@ -11,6 +12,15 @@ runOnLoad(async function () {
         renderer: exampleRenderer,
     });
 
+    showReplay(
+        Game.getCanvas(),
+        "Follow the different paths and watch for a collision on the left.",
+        play,
+    );
+});
+
+function play() {
+    const { width, height } = Game.getCanvas();
     const categories = {
         green: 1,
         red: 2,
@@ -70,7 +80,7 @@ runOnLoad(async function () {
     const id = unit.weapon.addBulletType(bullet);
 
     unit.weapon.forceFire(target, id);
-});
+}
 
 interface UnitArgs extends Game.RectangleArgs {
     movementSpeed: number;
@@ -99,7 +109,15 @@ class Unit extends Game.Rectangle {
                 data.bullet.destroy();
             }
 
-            console.log("Collision!");
+            Game.addElement(
+                new Game.Text({
+                    x: 16,
+                    y: 165,
+                    text: "Collision!",
+                    color: "#a33d37",
+                    timeout: 1,
+                }),
+            );
         });
     }
 

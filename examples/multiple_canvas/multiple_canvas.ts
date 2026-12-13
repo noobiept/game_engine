@@ -1,3 +1,4 @@
+import { showReplay } from "../example_menu";
 import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(function () {
@@ -43,23 +44,28 @@ async function start() {
     canvas2.addChild(background);
     canvas2.draw();
 
-    // add a rectangle to canvas1. This one will get updated on the game loop (since we didn't change the .updateOnLoop property)
-    const rect = new Game.Rectangle({
-        x: 10,
-        y: height - 20,
-        width: 20,
-        height: 20,
-        color: "red",
-    });
-    canvas1.addChild(rect);
+    showReplay(
+        canvas1,
+        "The forest is drawn once. Only the foreground moves.",
+        () => {
+            const rect = new Game.Rectangle({
+                x: 10,
+                y: height - 20,
+                width: 20,
+                height: 20,
+                color: "red",
+            });
+            canvas1.addChild(rect);
 
-    // move it across the canvas
-    const move = new Game.Tween(rect);
+            // move it across the canvas
+            const move = new Game.Tween(rect);
 
-    move.to(
-        {
-            x: width - 10,
+            move.to(
+                {
+                    x: width - 10,
+                },
+                2,
+            ).start();
         },
-        2,
-    ).start();
+    );
 }

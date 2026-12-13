@@ -10,9 +10,9 @@ export class Square extends Game.Rectangle {
     constructor(args: SquareArgs = {}) {
         super({
             ...args,
-            width: Square.SIZE,
-            height: Square.SIZE,
-            color: "blue",
+            width: Square.SIZE - 2,
+            height: Square.SIZE - 2,
+            color: "#79ebce",
         });
 
         Game.addElement(this);

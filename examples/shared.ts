@@ -40,18 +40,16 @@ export function runOnLoad(callback: () => void | Promise<void>) {
 }
 
 /**
- * Convert a mouse event into a position relative to the (first) game canvas.
- * The engine only passes the raw event to click listeners, so examples that need
- * the click position recompute it the same way the canvas does internally.
+ * Convert a pointer position to the first canvas's drawing coordinates,
+ * including when CSS scales it down to fit a narrow screen.
  */
 export function eventPosition(event: MouseEvent) {
-    const rect = Game.getCanvas()
-        .getHtmlCanvasElement()
-        .getBoundingClientRect();
+    const canvas = Game.getCanvas().getHtmlCanvasElement();
+    const rect = canvas.getBoundingClientRect();
 
     return {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top,
+        x: ((event.clientX - rect.left) * canvas.width) / rect.width,
+        y: ((event.clientY - rect.top) * canvas.height) / rect.height,
     };
 }
 

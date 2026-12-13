@@ -1,0 +1,108 @@
+.ExampleField canvas {
+    display: block;
+    margin-inline: auto;
+    max-width: 100%;
+    height: auto;
+}
+
+/* Keep the absolutely positioned foreground aligned with the first canvas. */
+.ExampleField canvas:not(:first-child) {
+    top: 0;
+}
+
+#Game-canvasContainer.ExampleField canvas.Interactive,
+#Game-canvasContainer.ExampleField canvas.Partitions {
+    background: #101622;
+}
+
+.ExampleField canvas.Interactive {
+    touch-action: manipulation;
+    cursor: crosshair;
+}
+
+.ExampleMenu {
+    margin-inline: auto;
+    padding: 12px;
+    box-sizing: border-box;
+    background: #101622;
+    color: #edf3ff;
+    border-top: 1px solid #38465c;
+    font:
+        14px/1.4 system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.ExampleMenu .ExampleHint,
+.ExampleMenu .ExampleReading {
+    flex-basis: 100%;
+}
+
+.ExampleMenu .ExampleHint,
+.ExampleMenu .Game-preText {
+    color: #c7d3e7;
+}
+
+.ExampleMenu .ExampleReading {
+    color: #79ebce;
+    font-weight: 600;
+}
+
+.ExampleMenu .ExampleRow {
+    display: flex;
+    flex-basis: 100%;
+    gap: 8px;
+    justify-content: center;
+}
+
+.ExampleMenu .ExampleEvent {
+    flex: 1;
+    font-weight: 600;
+    color: #79ebce;
+}
+
+.ExampleEvent .Game-preText {
+    font-weight: 400;
+}
+
+.ExampleMenu .Game-Button {
+    margin: 0;
+    display: flex;
+    gap: 6px;
+}
+
+.ExampleMenu button {
+    background: #243148;
+    color: #edf3ff;
+    font-weight: 600;
+    border: 1px solid #38465c;
+    border-radius: 7px;
+    padding: 7px 10px;
+    min-width: 80px;
+    text-decoration: none;
+}
+
+.ExampleMenu button[aria-pressed="true"] {
+    border-color: #79ebce;
+    color: #79ebce;
+    box-shadow: inset 0 -2px #79ebce;
+}
+
+.ExampleMenu button:enabled:hover {
+    border-color: #79ebce;
+}
+
+.ExampleMenu button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
+.ExampleMenu button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}

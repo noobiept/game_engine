@@ -1,3 +1,4 @@
+import { showReplay } from "../example_menu";
 import { Game, exampleRenderer, runOnLoad } from "../shared";
 
 runOnLoad(function () {
@@ -24,6 +25,14 @@ async function start() {
         renderer: exampleRenderer,
     });
 
+    showReplay(
+        Game.getCanvas(),
+        "The originals move right. Their copies travel back to the left.",
+        play,
+    );
+}
+
+function play() {
     const startX = 20;
 
     // Rectangle

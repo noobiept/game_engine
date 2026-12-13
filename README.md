@@ -445,6 +445,8 @@ await Game.init({
 
 Choose the grid size so that a cell is at least as wide and tall as the largest collider after scaling and rotation. In this example, each cell is 40 × 40 pixels. The grid uses the center of each shape on the canvas, including its parent transforms and text alignment.
 
+In [Spatial Partition](https://noobiept.github.io/game_engine/playground/#/examples/collision_spatial_partition/collision_spatial_partititon.ts), pause the blue square in a corner and switch between `SpatialPartition` and `CheckAll`. With one target per cell, the first checks four pairs and the second checks all 16. Both find the same collisions. In [Transformed Collisions](https://noobiept.github.io/game_engine/playground/#/examples/collision_detection2/collision_detection2.ts), move the blue block along the edges of the rotated shape to see how its parent’s scale affects contact.
+
 ## Renderers
 
 The game draws with the canvas' 2d context, unless `Game.init()` is given another renderer:

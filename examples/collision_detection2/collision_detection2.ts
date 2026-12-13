@@ -1,4 +1,7 @@
-import { Game, exampleRenderer, runOnLoad } from "../shared";
+import { showExampleMenu } from "../example_menu";
+import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
+
+const BLUE = "#77beff";
 
 const CATEGORIES = {
     player: 1,
@@ -11,31 +14,8 @@ runOnLoad(async function () {
         width: 400,
         height: 400,
         renderer: exampleRenderer,
+        label: "Move the blue block over the red shapes to test their transformed bounds.",
     });
-    Game.activateMouseMoveEvents(50);
-
-    // add the player
-    const player = new Player(200, 200);
-
-    player.addEventListener("collision", function (_data) {
-        console.log("Collision!");
-    });
-    Game.addElement(player);
-
-    // its movement is controlled with the mouse
-    Game.addToGameLoop(
-        function () {
-            const position = Game.getMousePosition();
-
-            const rect = Game.getCanvas()
-                .getHtmlCanvasElement()
-                .getBoundingClientRect();
-
-            player.x = position.x - rect.left;
-            player.y = position.y - rect.top;
-        },
-        { delay: 0.05 },
-    );
 
     // container for the enemy units
     const enemiesContainer = new Game.Container({
@@ -54,34 +34,95 @@ runOnLoad(async function () {
     enemy2.scaleY = 2;
     enemiesContainer.addChild(enemy2);
 
-    window.addEventListener("keydown", function (event) {
-        const step = 0.1;
+    const label = {
+        color: "#c7d3e7",
+        fontFamily: "system-ui",
+        fontSize: 15,
+        textAlign: "center",
+    } as const;
+    Game.addElement([
+        new Game.Text({ ...label, x: 110, y: 76, text: "Scaled to 70% width" }),
+        new Game.Text({
+            ...label,
+            x: 278,
+            y: 264,
+            text: "Rotated in a scaled group",
+        }),
+    ]);
 
-        switch (event.key) {
-            case "ArrowLeft":
-                player.scaleX -= step;
-                break;
+    const player = new Player(200, 200);
+    Game.addElement(player);
+    const canvas = Game.getCanvas().getHtmlCanvasElement();
+    canvas.classList.add("Interactive");
 
-            case "ArrowRight":
-                player.scaleX += step;
-                break;
+    // Keep the initial position until the pointer actually enters the board.
+    function move(event: PointerEvent) {
+        const { x, y } = eventPosition(event);
+        player.setPosition(x, y);
+    }
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerdown", move);
 
-            case "ArrowUp":
-                player.scaleY -= step;
-                break;
+    const transform = new Game.Html.Value({
+        cssClass: "ExampleReading",
+        value: "",
+    });
+    let degrees = 0;
+    function rotate() {
+        degrees = (degrees + 30) % 360;
+        player.rotateDegrees(degrees);
+    }
+    function reset() {
+        player.setPosition(200, 200);
+        player.scaleX = player.scaleY = 1;
+        degrees = 0;
+        player.rotateDegrees(0);
+    }
+    showExampleMenu(
+        "Click or tap the board. Gold marks contact. Press R to rotate or use the arrows to resize.",
+        transform,
+        new Game.Html.Button({ value: "Rotate", callback: rotate }),
+        new Game.Html.Button({ value: "Reset", callback: reset }),
+    );
 
-            case "ArrowDown":
-                player.scaleY += step;
-                break;
-
-            case " ":
-                player.weapon.forceFire();
-                break;
-
-            case "r":
-                player.rotation += Math.PI / 6;
-                break;
+    const keys = new Game.Keyboard({
+        narrower: "ArrowLeft",
+        wider: "ArrowRight",
+        shorter: "ArrowUp",
+        taller: "ArrowDown",
+        rotate: "KeyR",
+        fire: "Space",
+    });
+    let touching = false;
+    player.addEventListener("collision", ({ bullet }) => {
+        if (!bullet) {
+            touching = true;
+            player.color = "#ffda8b";
         }
+    });
+
+    function showTransform() {
+        transform.setValue(
+            `${touching ? "Overlap" : "Clear"} · ${degrees}° · Scale ${player.scaleX} × ${player.scaleY}`,
+        );
+    }
+
+    Game.addToGameLoop(() => {
+        if (keys.wasPressed("rotate")) rotate();
+        if (keys.wasPressed("narrower"))
+            player.scaleX = Math.max(0.25, player.scaleX - 0.25);
+        if (keys.wasPressed("wider"))
+            player.scaleX = Math.min(4, player.scaleX + 0.25);
+        if (keys.wasPressed("shorter"))
+            player.scaleY = Math.max(0.25, player.scaleY - 0.25);
+        if (keys.wasPressed("taller"))
+            player.scaleY = Math.min(4, player.scaleY + 0.25);
+        if (keys.wasPressed("fire")) player.weapon.forceFire();
+
+        // The game loop runs collision detection after these callbacks.
+        touching = false;
+        player.color = BLUE;
+        queueMicrotask(showTransform);
     });
 });
 
@@ -92,9 +133,9 @@ class Player extends Game.Rectangle {
         super({
             x: x,
             y: y,
-            width: 10,
-            height: 10,
-            color: "blue",
+            width: 36,
+            height: 20,
+            color: BLUE,
             category: CATEGORIES.player,
             collidesWith: CATEGORIES.enemy,
         });
@@ -116,9 +157,9 @@ class Enemy extends Game.Rectangle {
         super({
             x: x,
             y: y,
-            width: 20,
-            height: 20,
-            color: "red",
+            width: 38,
+            height: 38,
+            color: "#ff8585",
             category: CATEGORIES.enemy,
         });
     }

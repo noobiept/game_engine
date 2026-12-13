@@ -79,6 +79,12 @@ they draw, and `Game.init()` has to be awaited: see the
 - The `tween_override` example lets you interrupt a four-second slide with
   a half-second move. Replay it to compare which squares keep pulsing and
   which one returns to its original slide.
+- Spatial Partition highlights the cells tested for collisions. Pause the
+  scene and compare the number of checks with `CheckAll`. Transformed
+  Collisions and Mouse Move show contact and pointer events on the page.
+- Game of Life starts with a blinker and lets you edit cells, load a glider
+  or step through generations. Bullets, Clone and Multiple Canvas have a
+  Replay button.
 - Updated the development tools to Node.js 26.15.0, pnpm 12.29.0, Vite
   8.4.2, Vitest 5.1.2 and Playwright 1.66.0. TypeScript stays on 6.0.3 for
   compatibility with TypeDoc and typescript-eslint.

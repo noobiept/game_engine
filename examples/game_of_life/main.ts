@@ -1,176 +1,162 @@
-import { Game, exampleRenderer, runOnLoad } from "../shared";
+import { showExampleMenu } from "../example_menu";
+import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
 import { Square } from "./square";
 
-interface MainState {
-    firstPhase: () => void;
-    secondPhase: () => void;
-    clear: () => void;
-    restart: () => void;
-}
-
-const Main: MainState = {
-    firstPhase: function () {},
-    secondPhase: function () {},
-    clear: function () {},
-    restart: function () {},
-};
+const SIZE = 20;
+const BLINKER = [
+    [9, 10],
+    [10, 10],
+    [11, 10],
+];
+const GLIDER = [
+    [5, 4],
+    [6, 5],
+    [4, 6],
+    [5, 6],
+    [6, 6],
+];
 
 runOnLoad(async function () {
+    const width = SIZE * Square.SIZE;
     await Game.init({
         container: document.body,
-        width: 400,
-        height: 400,
+        width,
+        height: width,
         renderer: exampleRenderer,
+        label: "Game of Life. Choose a pattern or tap cells to edit it while paused.",
     });
 
-    // set up the game menu
-    const menu = new Game.Html.HtmlContainer({ cssId: "GameMenu" });
+    const grid = new Game.ElementGrid({
+        squareSize: Square.SIZE,
+        columns: SIZE,
+        lines: SIZE,
+    });
+    const canvas = Game.getCanvas().getHtmlCanvasElement();
+    canvas.classList.add("Interactive");
+    for (let i = 1; i < SIZE; i++) {
+        const position = i * Square.SIZE;
+        const color = "#29354a";
+        Game.addElement([
+            new Game.Rectangle({
+                x: position,
+                y: width / 2,
+                width: 1,
+                height: width,
+                color,
+            }),
+            new Game.Rectangle({
+                x: width / 2,
+                y: position,
+                width,
+                height: 1,
+                color,
+            }),
+        ]);
+    }
 
-    document.body.appendChild(menu.container);
-
-    const start = new Game.Html.TwoState({
-        cssId: "Start",
-        cssClass: "button",
+    let running = false;
+    let generation = 0;
+    let population = 0;
+    const reading = new Game.Html.Value({
+        cssClass: "ExampleReading",
+        value: "",
+    });
+    const start = new Game.Html.Button({
         value: "Start",
-        value2: "Restart",
-        callback: function () {
-            Main.secondPhase();
-        },
-        callback2: function () {
-            Main.restart();
-        },
+        callback: () => setRunning(!running),
     });
-    menu.addChild(start);
+    const step = new Game.Html.Button({ value: "Step", callback: advance });
+    showExampleMenu(
+        "Tap cells while paused, or try a pattern. Step advances one generation.",
+        reading,
+        start,
+        step,
+        new Game.Html.Button({ value: "Clear", callback: () => load([]) }),
+        new Game.Html.HtmlContainer({
+            cssClass: "ExampleRow",
+            children: [
+                new Game.Html.Button({
+                    value: "Blinker",
+                    callback: () => load(BLINKER),
+                }),
+                new Game.Html.Button({
+                    value: "Glider",
+                    callback: () => load(GLIDER),
+                }),
+            ],
+        }),
+    );
 
-    // start the game on the first phase
-    Main.firstPhase();
-});
+    function refresh() {
+        reading.setValue(
+            `Generation ${generation} · ${population} live ${population === 1 ? "cell" : "cells"}`,
+        );
+        start.setActive(population > 0);
+        step.setActive(population > 0 && !running);
+    }
 
-(function () {
-    let GRID: Game.ElementGrid;
-
-    /*
-    Starts the initial phase where you add some squares
- */
-    Main.firstPhase = function () {
-        const canvas = Game.getCanvas().getHtmlCanvasElement();
-
-        GRID = new Game.ElementGrid({
-            squareSize: Square.SIZE,
-            columns: Math.floor(canvas.width / Square.SIZE),
-            lines: Math.floor(canvas.height / Square.SIZE),
-            background: { color: "gray", fill: false },
-        });
-
-        canvas.addEventListener("click", clickEvent);
-    };
-
-    /*
-    Second phase of the game, where based on the initial setup done previously, the game is played out by itself
- */
-    Main.secondPhase = function () {
-        const canvas = Game.getCanvas().getHtmlCanvasElement();
-
-        canvas.removeEventListener("click", clickEvent);
-
-        Game.addToGameLoop(gameLogic, { delay: 0.5 });
-    };
-
-    function clickEvent(event: MouseEvent) {
-        const canvas = Game.getCanvas().getHtmlCanvasElement();
-        const canvasRect = canvas.getBoundingClientRect();
-
-        const x = event.clientX - canvasRect.left;
-        const y = event.clientY - canvasRect.top;
-
-        const gridPosition = GRID.toGrid(x, y);
-
-        const previous = GRID.get(gridPosition.column, gridPosition.line);
-
-        if (previous !== null) {
-            removeSquare(previous);
+    function setRunning(play: boolean) {
+        running = play;
+        start.setValue(play ? "Pause" : "Start");
+        if (play) {
+            Game.addToGameLoop(advance, { delay: 0.5 });
         } else {
-            addSquare(gridPosition.column, gridPosition.line);
+            Game.removeFromGameLoop(advance);
+        }
+        refresh();
+    }
+
+    function toggle(column: number, line: number) {
+        if (grid.isEmpty(column, line)) {
+            grid.add(new Square(), column, line);
+            population++;
+        } else {
+            grid.remove(column, line).destroy();
+            population--;
         }
     }
 
-    function addSquare(column: number, line: number) {
-        const element = new Square();
+    canvas.addEventListener("click", (event) => {
+        if (running) return;
+        const { x, y } = eventPosition(event);
+        const { column, line } = grid.toGrid(x, y);
+        if (grid.isInGrid(column, line)) {
+            toggle(column, line);
+            generation = 0;
+            refresh();
+        }
+    });
 
-        GRID.add(element, column, line);
+    function load(pattern: number[][]) {
+        for (let x = 0; x < SIZE; x++) {
+            for (let y = 0; y < SIZE; y++) {
+                if (!grid.isEmpty(x, y)) toggle(x, y);
+            }
+        }
+        for (const [x, y] of pattern) toggle(x, y);
+        generation = 0;
+        setRunning(false);
     }
 
-    function removeSquare(square: Square) {
-        GRID.remove(square.grid_data.column, square.grid_data.line);
-        Game.removeElement(square);
-    }
-
-    function gameLogic() {
+    function advance() {
+        // Decide every change against the same generation before applying any.
         const changes = [];
-
-        for (let column = 0; column < GRID.columns; column++) {
-            for (let line = 0; line < GRID.lines; line++) {
-                const square = GRID.get(column, line);
-                const neighbors = GRID.getNeighbors(column, line);
-                const howMany = neighbors.length;
-
-                if (square !== null) {
-                    if (howMany <= 1 || howMany >= 4) {
-                        changes.push({
-                            column: column,
-                            line: line,
-                            setAlive: false,
-                        });
-                    }
-                } else {
-                    if (howMany === 3) {
-                        changes.push({
-                            column: column,
-                            line: line,
-                            setAlive: true,
-                        });
-                    }
-                }
+        for (let x = 0; x < SIZE; x++) {
+            for (let y = 0; y < SIZE; y++) {
+                const alive = !grid.isEmpty(x, y);
+                const neighbors = grid.getNeighbors(x, y).length;
+                const survive = neighbors === 3 || (alive && neighbors === 2);
+                if (survive !== alive) changes.push({ x, y });
             }
         }
-
-        for (let a = 0; a < changes.length; a++) {
-            const change = changes[a];
-
-            if (change.setAlive === true) {
-                addSquare(change.column, change.line);
-            } else {
-                const element = GRID.get(change.column, change.line);
-
-                if (element) {
-                    removeSquare(element);
-                }
-            }
+        for (const { x, y } of changes) toggle(x, y);
+        generation++;
+        if (population === 0) {
+            setRunning(false);
+        } else {
+            refresh();
         }
     }
 
-    Main.clear = function () {
-        for (let column = 0; column < GRID.columns; column++) {
-            for (let line = 0; line < GRID.lines; line++) {
-                const element = GRID.get(column, line);
-
-                if (element) {
-                    element.destroy();
-                }
-            }
-        }
-
-        GRID.clear();
-
-        const canvas = Game.getCanvas().getHtmlCanvasElement();
-
-        canvas.removeEventListener("click", clickEvent);
-
-        Game.removeAllCallbacks();
-    };
-
-    Main.restart = function () {
-        Main.clear();
-        Main.firstPhase();
-    };
-})();
+    load(BLINKER);
+});
