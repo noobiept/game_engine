@@ -128,9 +128,9 @@ they draw, and `Game.init()` has to be awaited: see the
 - `Renderer.lightCount`: how many lights the last frame drew. The `dungeon`
   example shows it.
 - The `gem_tower_defense` example: a tower defense at night, where the
-  monsters are only seen where the gems light them. Gems of the same color and
-  grade combine into the next grade (it hits harder, reaches further and
-  shines brighter), and each color has its effect (red hits the monsters
+  monsters are only seen where the gems light them. Two gems of the same
+  grade merge into a stronger gem on the second tile. It keeps each distinct
+  effect from both gems (red hits the monsters
   around its target, blue slows them, green poisons them, and yellow jumps
   from one to the next). Every bolt, hit, spark and chain is a light that
   comes and goes (`Flash` and `Sparks`), so a busy wave has hundreds of them:

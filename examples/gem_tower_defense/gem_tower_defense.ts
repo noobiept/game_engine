@@ -1,7 +1,8 @@
-import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { flash } from "./effects";
-import { GEM_COLORS, GEMS, type GemColor, Tower } from "./gems";
+import { GEMS, type GemColor, Tower } from "./gems";
 import { EXIT, Field, isBuildable, SPAWN } from "./map";
+import { createMenu } from "./menu";
 import { Monster, type MonsterKind } from "./monster";
 import {
     COLUMNS,
@@ -17,8 +18,8 @@ import {
 } from "./world";
 
 // A tower defense at night: the field is dark (the canvas' ambient light), and the monsters that walk the path are only
-// seen where the gems light them. Place gems on the grass, and combine two of the same color and grade into one of the
-// next grade, which hits harder, reaches further and shines brighter. Each color has its effect: red hits the monsters
+// seen where the gems light them. Place gems on the grass, and merge two of the same grade to keep both effects.
+// The next grade hits harder, reaches further and shines brighter. Each color has its effect: red hits the monsters
 // around its target, blue slows them, green poisons them, and yellow jumps from one to the next.
 //
 // Every bolt, hit, spark and chain is a light that comes and goes (`Game.Flash` and `Game.Sparks`, which fade and
@@ -32,14 +33,16 @@ const FIRST_BREAK = 10; // seconds before the first wave (to place the first gem
 const WAVE_BREAK = 5; // seconds between a wave that's gone and the next one
 
 let towers: (Tower | null)[][]; // the gems' towers, by line and column
-let selected: Tower | null = null; // the gem to combine with another one
+// Build on grass by default, select a pair with Merge, or pick a source gem directly.
+type Selection = Tower | "merge" | null;
+let selection: Selection = null;
 let gem: GemColor = "red"; // the color of the next gem to place
 let toSpawn: MonsterKind[] = []; // the monsters of the wave that didn't come in yet
 let spawnTimer = 0;
 let breakTimer = 0; // until the next wave
 let over = false;
 
-let nextWaveButton: Game.Html.Button;
+let menu: ReturnType<typeof createMenu>;
 let portals: Game.Light[] = [];
 
 runOnLoad(async function () {
@@ -88,7 +91,23 @@ runOnLoad(async function () {
         pulse(portal);
     }
 
-    createMenu();
+    menu = createMenu((action) => {
+        if (over) {
+            return;
+        }
+        if (action === "merge") {
+            select("merge");
+        } else {
+            gem = action;
+            select(null);
+        }
+    }, startWave);
+    world.changed = () => {
+        menu.updateStats();
+        if (world.lives <= 0) {
+            gameOver();
+        }
+    };
     start();
 
     Game.getCanvasContainer().addEventListener("click", onClick);
@@ -99,102 +118,6 @@ runOnLoad(async function () {
     });
     Game.addToGameLoop(update);
 });
-
-/**
- * The controls, the player's mana, lives and wave, and how the renderer keeps up.
- */
-function createMenu() {
-    const canvas = Game.getCanvas();
-    const menu = new Game.Html.HtmlContainer({ cssId: "GemTowerDefense-menu" });
-    const help = document.createElement("p");
-    const showHelp = function () {
-        help.textContent = `A ${GEMS[gem].name.toLowerCase()} gem ${GEMS[gem].effect}. Click the grass to place one (${GEM_COST} mana). Click a gem, then another one of the same color and grade, to combine them. Escape lets go of the selected gem.`;
-    };
-
-    const gems = new Game.Html.MultipleOptions({
-        preText: "Gem",
-        options: GEM_COLORS.map((color) => GEMS[color].name),
-        callback: function (_button, position) {
-            gem = GEM_COLORS[position];
-            showHelp();
-        },
-    });
-    const mana = new Game.Html.Value({ preText: "Mana:", value: 0 });
-    const lives = new Game.Html.Value({ preText: "Lives:", value: 0 });
-    const wave = new Game.Html.Value({ preText: "Wave:", value: 0 });
-
-    nextWaveButton = new Game.Html.Button({
-        value: "Next wave",
-        callback: () => startWave(),
-    });
-
-    const sparks = new Game.Html.Range({
-        preText: "Sparks per hit",
-        min: 0,
-        max: 40,
-        step: 1,
-        value: world.sparks,
-        onChange: function (button) {
-            world.sparks = button.getValue();
-        },
-    });
-    const renderer = new Game.Html.Value({
-        preText: "Renderer:",
-        value: canvas.getRenderer().type === "webgpu" ? "WebGPU" : "2D canvas",
-    });
-    const fps = new Game.Html.Value({ preText: "FPS:", value: 0 });
-    const lights = new Game.Html.Value({ preText: "Lights:", value: 0 });
-
-    menu.addChild(gems, mana, lives, wave, nextWaveButton);
-    menu.addChild(sparks, renderer, fps, lights);
-    Object.assign(menu.container.style, {
-        display: "flex",
-        flexWrap: "wrap",
-        justifyContent: "center",
-        alignItems: "center",
-        gap: "4px 18px",
-        padding: "8px",
-        maxWidth: `${WIDTH}px`,
-        fontFamily: "system-ui, sans-serif",
-    });
-    Object.assign(help.style, {
-        maxWidth: `${WIDTH}px`,
-        margin: "0 8px",
-        fontFamily: "system-ui, sans-serif",
-        fontSize: "14px",
-        color: "#d8dce8",
-    });
-    document.body.appendChild(menu.container);
-    document.body.appendChild(help);
-    showHelp();
-
-    world.changed = function () {
-        mana.setValue(Math.floor(world.mana));
-        lives.setValue(Math.max(0, world.lives));
-        wave.setValue(world.wave);
-
-        if (world.lives <= 0) {
-            gameOver();
-        }
-    };
-
-    // the FPS and the lights, twice a second
-    let frames = 0;
-    let lastShown = performance.now();
-
-    Game.addToGameLoop(function () {
-        frames++;
-
-        const now = performance.now();
-
-        if (now - lastShown >= 500) {
-            fps.setValue(Math.round((frames * 1000) / (now - lastShown)));
-            lights.setValue(canvas.getRenderer().lightCount);
-            frames = 0;
-            lastShown = now;
-        }
-    });
-}
 
 /**
  * Start a game: an empty field, and a while before the first wave.
@@ -211,10 +134,11 @@ function start() {
     }
 
     towers = Array.from({ length: ROWS }, () => new Array(COLUMNS).fill(null));
-    selected = null;
+    select(null);
     toSpawn = [];
     spawnTimer = 0;
     breakTimer = FIRST_BREAK;
+    menu.setCountdown(breakTimer);
     over = false;
     world.mana = START_MANA;
     world.lives = START_LIVES;
@@ -284,7 +208,7 @@ function startWave() {
     world.wave++;
     toSpawn.push(...waveMonsters(world.wave));
     breakTimer = WAVE_BREAK;
-    nextWaveButton.setValue("Next wave");
+    menu.setCountdown(0);
     world.changed();
 }
 
@@ -308,74 +232,136 @@ function update(deltaTime: number) {
     }
     // the wave is gone: the next one comes after a break (or when the button is clicked)
     else if (world.monsters.getAllChildren().length === 0) {
-        const seconds = Math.ceil(breakTimer);
-
         breakTimer -= deltaTime;
 
         if (breakTimer <= 0) {
             startWave();
-        } else if (
-            Math.ceil(breakTimer) !== seconds ||
-            nextWaveButton.getValue() === "Next wave"
-        ) {
-            nextWaveButton.setValue(`Next wave (${Math.ceil(breakTimer)})`);
+        } else {
+            menu.setCountdown(Math.ceil(breakTimer));
         }
     }
 }
 
 /**
- * Place a gem on the grass, or select a gem and combine it with another one.
+ * A click on a gem starts a merge even when a build color is active.
  */
 function onClick(event: MouseEvent) {
     if (over) {
         return;
     }
 
-    const position = eventPosition(event);
-    const column = Math.floor(position.x / TILE);
-    const line = Math.floor(position.y / TILE);
+    // The board scales down with the example's iframe.
+    const bounds = Game.getCanvas()
+        .getHtmlCanvasElement()
+        .getBoundingClientRect();
+    const column = Math.floor(
+        ((event.clientX - bounds.left) / bounds.width) * COLUMNS,
+    );
+    const line = Math.floor(
+        ((event.clientY - bounds.top) / bounds.height) * ROWS,
+    );
 
     if (column < 0 || column >= COLUMNS || line < 0 || line >= ROWS) {
         return;
     }
 
     const tower = towers[line][column];
-
     if (tower !== null) {
-        if (selected === tower) {
+        if (selection === tower) {
             select(null);
-        } else if (selected !== null && selected.canCombine(tower)) {
-            // the selected gem goes into the clicked one
-            const other = selected;
-
-            select(null);
-            towers[other.line][other.column] = null;
-            other.destroy();
-            tower.upgrade();
+        } else if (selection instanceof Tower) {
+            const source = selection;
+            if (tower.combine(source)) {
+                towers[source.line][source.column] = null;
+                select(null);
+                menu.show(
+                    gem,
+                    `Merged into grade ${tower.grade} · ${effects(tower)}`,
+                    buildHint(),
+                );
+            } else {
+                menu.show(
+                    "merge",
+                    `Grades must match. Selected grade ${source.grade}.`,
+                    "Choose another gem of that grade or press Esc to cancel.",
+                );
+            }
         } else {
             select(tower);
         }
-
         return;
     }
 
-    if (selected !== null) {
+    if (selection !== null) {
         select(null);
-    } else if (isBuildable(column, line) && world.mana >= GEM_COST) {
+    } else if (!isBuildable(column, line)) {
+        menu.show(gem, "That tile is blocked.", buildHint());
+    } else if (world.mana < GEM_COST) {
+        menu.show(
+            gem,
+            `You need ${GEM_COST} mana to place a gem.`,
+            "Earn mana by defeating monsters or merge existing gems for free.",
+        );
+    } else {
         const placed = new Tower(column, line, gem);
-
         world.mana -= GEM_COST;
         world.changed();
         towers[line][column] = placed;
         world.towers.addChild(placed);
         flash(placed.x, placed.y, GEMS[gem].color, 60, 0.4, 2);
+        select(null);
     }
 }
 
-function select(tower: Tower | null) {
-    selected?.select(false);
-    selected = tower;
-    selected?.select(true);
+function effects(tower: Tower) {
+    return tower.colors.map((color) => GEMS[color].effect).join(" + ");
+}
+
+function buildHint() {
+    return `Place a ${gem} gem on grass for ${GEM_COST} mana.`;
+}
+
+/** Show the source and its legal destinations. Only a matching grade is required. */
+function select(next: Selection) {
+    selection = next;
+    const placed = towers.flat().filter((tower) => tower !== null);
+    let matches = false;
+    for (const tower of placed) {
+        const target =
+            next === "merge"
+                ? placed.some((other) => tower.canCombine(other))
+                : next?.canCombine(tower);
+        tower.highlight(tower === next ? "selected" : target ? "target" : null);
+        if (target) {
+            matches = true;
+        }
+    }
+
+    if (next === null) {
+        menu.show(
+            gem,
+            buildHint(),
+            "Click two gems of the same grade to merge their effects for free.",
+        );
+    } else if (next === "merge") {
+        menu.show(
+            "merge",
+            matches
+                ? "Select a marked gem, then a matching grade."
+                : "No matching grades yet.",
+            matches
+                ? "The second gem keeps both effects. Press Esc to cancel."
+                : "Choose a color to build another gem or press Esc to cancel.",
+        );
+    } else {
+        menu.show(
+            "merge",
+            `Selected grade ${next.grade} · ${effects(next)}`,
+            matches
+                ? `Pick a marked gem to reach grade ${next.grade + 1}, or press Esc to cancel.`
+                : "No other gem of this grade. Choose a color or press Esc to cancel.",
+        );
+    }
 }
 
 /**

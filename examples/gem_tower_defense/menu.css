@@ -1,0 +1,217 @@
+.GemTowerDefense-field {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+}
+
+#GemTowerDefense-menu {
+    --accent: #79ebce;
+    --muted: #abb8cb;
+    --action-width: 142px;
+    box-sizing: border-box;
+    margin-inline: auto;
+    padding: 12px 16px;
+    display: grid;
+    gap: 10px;
+    background: #101622;
+    border-top: 1px solid #30394a;
+    color: #edf3ff;
+    font:
+        14px/1.4 system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+}
+
+#GemTowerDefense-menu .Game-Button {
+    margin: 0;
+    color: inherit;
+}
+
+#GemTowerDefense-menu .Game-preText {
+    color: var(--muted);
+    margin-inline-end: 7px;
+}
+
+#GemTowerDefense-menu button {
+    width: 100%;
+    border-radius: 7px;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+#GemTowerDefense-menu button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
+/* Keep the controls in the same grid tracks as the counters gain and lose digits. */
+#GemTowerDefense-menu .stats {
+    display: grid;
+    align-items: center;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) var(--action-width);
+}
+
+#GemTowerDefense-menu .stats .Game-Value > span:last-child {
+    font-size: 18px;
+    font-weight: 650;
+}
+
+#GemTowerDefense-menu .stats button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    color: #0c2523;
+    background: var(--accent);
+}
+
+#GemTowerDefense-menu .stats button:hover {
+    background: #abf8e5;
+}
+
+#GemTowerDefense-menu .Game-MultipleOptions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) var(--action-width);
+    gap: 6px;
+}
+
+#GemTowerDefense-menu .Game-MultipleOptions button {
+    --gem: var(--accent);
+    border: 1px solid #364155;
+    color: #edf3ff;
+    background: #1b2434;
+    padding-block: 6px;
+}
+
+#GemTowerDefense-menu .Game-MultipleOptions button::before {
+    content: "";
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 9px;
+    transform: rotate(45deg);
+    background: var(--gem);
+}
+
+#GemTowerDefense-menu .Game-MultipleOptions button:last-child::before {
+    background: transparent;
+    box-shadow:
+        inset 0 0 0 2px var(--gem),
+        4px -4px var(--gem);
+    margin-right: 12px;
+}
+
+#GemTowerDefense-menu .Game-MultipleOptions button[aria-description]::after {
+    content: attr(aria-description);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 450;
+}
+
+#GemTowerDefense-menu .Game-MultipleOptions .Game-selected {
+    background: color-mix(in srgb, var(--gem) 14%, #101622);
+    border-color: var(--gem);
+    box-shadow: inset 0 -2px var(--gem);
+}
+
+#GemTowerDefense-menu .Game-MultipleOptions button:hover {
+    border-color: var(--gem);
+}
+
+#GemTowerDefense-menu .help {
+    min-height: 2.8em;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+#GemTowerDefense-menu .help strong {
+    display: block;
+    color: #edf3ff;
+    font-weight: 550;
+}
+
+#GemTowerDefense-menu .performance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 160px 74px 84px;
+    gap: 12px;
+    align-items: center;
+    border-top: 1px solid #30394a;
+    padding-top: 9px;
+    font-size: 12px;
+}
+
+#GemTowerDefense-menu .Game-Range {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 3ch;
+    align-items: center;
+    gap: 6px;
+}
+
+#GemTowerDefense-menu input {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+@media (min-width: 561px) and (max-height: 690px) {
+    #GemTowerDefense-menu {
+        padding-block: 8px;
+        gap: 6px;
+    }
+
+    #GemTowerDefense-menu .performance {
+        padding-top: 5px;
+    }
+}
+
+@media (max-width: 560px) {
+    #GemTowerDefense-menu {
+        --action-width: 106px;
+        font-size: 13px;
+        padding: 10px;
+    }
+
+    #GemTowerDefense-menu .stats .Game-preText {
+        display: block;
+        font-size: 11px;
+    }
+
+    #GemTowerDefense-menu .stats button {
+        padding: 9px 7px;
+    }
+
+    #GemTowerDefense-menu .Game-MultipleOptions {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 4px;
+    }
+
+    #GemTowerDefense-menu .Game-MultipleOptions button::before {
+        display: block;
+        margin: 3px auto 5px;
+    }
+
+    #GemTowerDefense-menu .Game-MultipleOptions button:last-child::before {
+        margin-inline: auto;
+    }
+
+    #GemTowerDefense-menu .help {
+        min-height: 4.2em;
+    }
+
+    #GemTowerDefense-menu .performance {
+        grid-template-columns: 1fr 68px 78px;
+    }
+
+    #GemTowerDefense-menu .Game-Range {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 360px) {
+    #GemTowerDefense-menu .help {
+        min-height: 5.6em;
+    }
+}

@@ -12,21 +12,28 @@ export const GEMS: Record<
     GemColor,
     { name: string; color: string; effect: string }
 > = {
-    red: {
-        name: "Red",
-        color: "#ff5a5f",
-        effect: "hits the monsters around its target",
-    },
-    blue: { name: "Blue", color: "#5aa9ff", effect: "slows them down" },
-    green: { name: "Green", color: "#5aff8c", effect: "poisons them" },
-    yellow: {
-        name: "Yellow",
-        color: "#ffd75a",
-        effect: "jumps from monster to monster",
-    },
+    red: { name: "Red", color: "#ff5a5f", effect: "Splash" },
+    blue: { name: "Blue", color: "#5aa9ff", effect: "Slow" },
+    green: { name: "Green", color: "#5aff8c", effect: "Poison" },
+    yellow: { name: "Yellow", color: "#ffd75a", effect: "Chain" },
 };
 
 export const GEM_COLORS = Object.keys(GEMS) as GemColor[];
+
+// The light and the bolts take the average of the gems' #rrggbb colors.
+function glow(colors: readonly GemColor[]) {
+    if (colors.length === 1) {
+        return GEMS[colors[0]].color;
+    }
+    const channels = [1, 3, 5].map((offset) => {
+        let sum = 0;
+        for (const color of colors) {
+            sum += parseInt(GEMS[color].color.slice(offset, offset + 2), 16);
+        }
+        return Math.round(sum / colors.length);
+    });
+    return `rgb(${channels.join(", ")})`;
+}
 
 /**
  * How a gem of a grade shoots: each grade hits about twice as hard, a bit faster, and reaches further (and its light,
@@ -42,21 +49,21 @@ export function gemStats(grade: number) {
 
 /**
  * A tower with a gem, which shoots glowing bolts at the monster in its reach that's furthest along the path. Two gems
- * of the same color and grade combine into one of the next grade.
+ * of the same grade merge into one of the next grade that keeps each distinct effect.
  */
 export class Tower extends Game.Container {
-    readonly gem: GemColor;
+    protected _colors: GemColor[];
     readonly column: number;
     readonly line: number;
     grade = 1;
     range = 0;
     weapon: Game.Weapon;
 
-    protected _stone: Game.Rectangle;
-    protected _jewel: Game.Rectangle;
+    protected _jewel: Game.Container;
     protected _label: Game.Text;
-    protected _ring: Game.Rectangle; // shows that it's selected
+    protected _ring: Game.Rectangle; // the selected gem or a possible merge target
     protected _light: Game.Light;
+    protected _boltLight: Game.Light;
     protected _bolt: number; // its bullet type
 
     constructor(column: number, line: number, gem: GemColor) {
@@ -64,17 +71,12 @@ export class Tower extends Game.Container {
 
         const color = GEMS[gem].color;
 
-        this.gem = gem;
+        this._colors = [gem];
         this.column = column;
         this.line = line;
         this._has_logic = true;
 
-        this._stone = new Game.Rectangle({
-            width: 26,
-            height: 26,
-            color: "#5b606e",
-        });
-        this._jewel = new Game.Rectangle({ width: 10, height: 10, color });
+        this._jewel = new Game.Container();
         this._jewel.rotation = Math.PI / 4;
         this._label = new Game.Text({
             x: 8,
@@ -89,16 +91,22 @@ export class Tower extends Game.Container {
             width: 30,
             height: 30,
             color: "#ffffff",
-            fill: false,
         });
         this._ring.visible = false;
         this._light = new Game.Light({ radius: 0, color, falloff: 1.6 });
         this.addChild(
-            this._stone,
+            this._ring,
+            new Game.Rectangle({ width: 26, height: 26, color: "#5b606e" }),
             new Game.Rectangle({ width: 20, height: 20, color: "#7a8090" }),
             this._jewel,
+            new Game.Rectangle({
+                x: 8,
+                y: 8,
+                width: 12,
+                height: 12,
+                color: "#121827",
+            }),
             this._label,
-            this._ring,
             this._light,
         );
 
@@ -108,17 +116,18 @@ export class Tower extends Game.Container {
             category: BOLT,
             collidesWith: MONSTER,
         });
+        this._boltLight = new Game.Light({
+            radius: 24,
+            color,
+            intensity: 1.6,
+            falloff: 1.5,
+        });
         this._bolt = this.weapon.addBulletType(
             new Game.Bullet({
                 movementSpeed: 280,
                 children: [
                     new Game.Circle({ radius: 3, color: "#fffbe8" }),
-                    new Game.Light({
-                        radius: 24,
-                        color,
-                        intensity: 1.6,
-                        falloff: 1.5,
-                    }),
+                    this._boltLight,
                 ],
             }),
         );
@@ -135,28 +144,41 @@ export class Tower extends Game.Container {
         this._setGrade(1);
     }
 
-    /**
-     * Combine another gem into this one: it goes up a grade.
-     */
-    upgrade() {
-        this._setGrade(this.grade + 1);
-        flash(this.x, this.y, GEMS[this.gem].color, this.range * 1.5, 0.6, 2.5);
-        sparks(this.x, this.y, GEMS[this.gem].color, world.sparks * 2);
+    get colors(): readonly GemColor[] {
+        return this._colors;
     }
 
-    /**
-     * If another gem can be combined with this one (the same color and grade).
-     */
     canCombine(other: Tower) {
         return (
             other !== this &&
-            other.gem === this.gem &&
+            !this.isDestroyed() &&
+            !other.isDestroyed() &&
             other.grade === this.grade
         );
     }
 
-    select(selected: boolean) {
-        this._ring.visible = selected;
+    // The destination stays on its tile. Color order is independent of which gem was clicked first.
+    combine(other: Tower) {
+        if (!this.canCombine(other)) {
+            return false;
+        }
+
+        this._colors = GEM_COLORS.filter(
+            (color) =>
+                this.colors.includes(color) || other.colors.includes(color),
+        );
+        this._setGrade(this.grade + 1);
+        const color = this._light.color;
+        chain([other, this], color);
+        other.destroy();
+        flash(this.x, this.y, color, this.range * 1.5, 0.6, 2.5);
+        sparks(this.x, this.y, color, world.sparks * 2);
+        return true;
+    }
+
+    highlight(state: "selected" | "target" | null) {
+        this._ring.visible = state !== null;
+        this._ring.color = state === "selected" ? "#ffffff" : "#65ffce";
     }
 
     override logic(deltaTime: number) {
@@ -168,7 +190,7 @@ export class Tower extends Game.Container {
 
             if (target !== null) {
                 this.weapon.fire(target, this._bolt);
-                flash(this.x, this.y, GEMS[this.gem].color, 26, 0.15, 1);
+                flash(this.x, this.y, this._light.color, 26, 0.15, 1);
             }
         }
     }
@@ -186,8 +208,20 @@ export class Tower extends Game.Container {
         this.range = stats.range;
         this.weapon.damage = stats.damage;
         this.weapon.fireInterval = stats.fireInterval;
-        this._jewel.scaleX = size / 10;
-        this._jewel.scaleY = size / 10;
+        // A stripe for each effect, even after merging two mixed gems.
+        this._jewel.removeAllChildren();
+        const width = size / this.colors.length;
+        this.colors.forEach((color, index) => {
+            this._jewel.addChild(
+                new Game.Rectangle({
+                    x: (index + 0.5) * width - size / 2,
+                    width,
+                    height: size,
+                    color: GEMS[color].color,
+                }),
+            );
+        });
+        this._light.color = this._boltLight.color = glow(this.colors);
         this._label.text = String(grade);
         this._light.radius = stats.range + 10;
         this._light.intensity = 1 + 0.2 * grade;
@@ -219,68 +253,49 @@ export class Tower extends Game.Container {
      * A bolt hit a monster: damage it, with the gem's effect.
      */
     protected _hit(monster: Monster) {
-        const { damage } = gemStats(this.grade);
-        const color = GEMS[this.gem].color;
+        const damage = this.weapon.damage;
+        const color = this._light.color;
         const grade = this.grade;
 
         sparks(monster.x, monster.y, color, world.sparks);
         flash(monster.x, monster.y, color, 30 + 6 * grade, 0.25);
 
-        switch (this.gem) {
-            case "red": {
-                // a blast that hits the monsters around it (half as hard)
-                const radius = 28 + 6 * grade;
-
-                flash(monster.x, monster.y, color, radius * 1.6, 0.35, 2);
-
-                for (const other of this._monstersNear(monster, radius)) {
-                    other.damage(damage / 2);
-                }
-
-                monster.damage(damage);
-                break;
-            }
-
-            case "blue":
-                monster.slow(Math.min(0.7, 0.35 + 0.05 * grade), 1.5);
-                monster.damage(damage);
-                break;
-
-            case "green":
-                monster.poison(damage / 2, 3);
-                monster.damage(damage);
-                break;
-
-            case "yellow": {
-                // it jumps to the nearest monster that it didn't hit yet, once for each grade, each time 70% as hard
-                const hit = [monster];
-                let amount = damage;
-
-                for (let jump = 0; jump < grade; jump++) {
-                    const next = this._monstersNear(
-                        hit[hit.length - 1],
-                        90,
-                    ).find((other) => !hit.includes(other));
-
-                    if (next === undefined) {
-                        break;
-                    }
-
-                    hit.push(next);
-                }
-
-                chain(
-                    hit.map((each) => ({ x: each.x, y: each.y })),
-                    color,
+        // Decide who is hit before applying damage. A monster reached by both splash
+        // and lightning takes the stronger hit once, including any slow and poison.
+        const hits = new Map([[monster, damage]]);
+        if (this.colors.includes("yellow")) {
+            let last = monster;
+            let amount = damage;
+            for (let jump = 0; jump < grade; jump++) {
+                const next = this._monstersNear(last, 90).find(
+                    (other) => !hits.has(other),
                 );
-
-                for (const each of hit) {
-                    each.damage(amount);
-                    amount *= 0.7;
+                if (!next) {
+                    break;
                 }
-
-                break;
+                amount *= 0.7;
+                hits.set(next, amount);
+                last = next;
             }
+            chain([...hits.keys()], color);
+        }
+
+        if (this.colors.includes("red")) {
+            const radius = 28 + 6 * grade;
+            flash(monster.x, monster.y, color, radius * 1.6, 0.35, 2);
+            for (const other of this._monstersNear(monster, radius)) {
+                hits.set(other, Math.max(hits.get(other) ?? 0, damage / 2));
+            }
+        }
+
+        for (const [target, amount] of hits) {
+            if (this.colors.includes("blue")) {
+                target.slow(Math.min(0.7, 0.35 + 0.05 * grade), 1.5);
+            }
+            if (this.colors.includes("green")) {
+                target.poison(amount / 2, 3);
+            }
+            target.damage(amount);
         }
     }
 
