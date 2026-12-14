@@ -1,4 +1,4 @@
-import { Game, exampleRenderer, runOnLoad } from "../shared";
+import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
 import { Creep } from "./creep";
 import { GridPosition } from "./state";
 import { setTowerDefenseState } from "./state";
@@ -261,13 +261,7 @@ function addTower(event: MouseEvent) {
         return;
     }
 
-    const canvasRect = Game.getCanvas()
-        .getHtmlCanvasElement()
-        .getBoundingClientRect();
-
-    const x = event.clientX - canvasRect.left;
-    const y = event.clientY - canvasRect.top;
-
+    const { x, y } = eventPosition(event);
     const column = Math.floor(x / Main.SQUARE_SIZE);
     const line = Math.floor(y / Main.SQUARE_SIZE);
 

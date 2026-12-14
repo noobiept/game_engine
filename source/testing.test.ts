@@ -106,6 +106,22 @@ describe("@drk4/game-engine/testing", function () {
         expect(window.requestAnimationFrame).toBe(original);
     });
 
+    test("a lit game can be stepped with the canvas stub", async () => {
+        await startGame();
+        const canvas = Game.getCanvas();
+        canvas.ambientLight = "black";
+        const light = new Game.Light({ x: 50, y: 50, radius: 12 });
+        const hidden = new Game.Light({ radius: 12 });
+        hidden.opacity = 0;
+        Game.addElement([hidden, light]);
+        Game.step(1 / 60);
+        expect(canvas.getRenderer().lightCount).toBe(1);
+        expect(canvas.getHtmlCanvasElement().width).toBe(100);
+        light.color = "rgba(0, 0, 0, 0)";
+        Game.step(1 / 60);
+        expect(canvas.getRenderer().lightCount).toBe(0);
+    });
+
     test("a game can be started and updated with Game.step()", async function () {
         await startGame();
 

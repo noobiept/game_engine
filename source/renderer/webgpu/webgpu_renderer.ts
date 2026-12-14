@@ -211,6 +211,15 @@ export class WebGPURenderer implements FrameRenderer {
         this._generation = this._gpu.generation;
     }
 
+    validateSize(width: number, height: number) {
+        const limit = this._gpu.maxTextureDimension2D;
+        if (width > limit || height > limit) {
+            throw new RangeError(
+                `WebGPU cannot draw a ${width}×${height} canvas. The texture limit is ${limit} pixels per side.`,
+            );
+        }
+    }
+
     beginFrame(ambientLight: string | null = null) {
         const device = this._gpu.device;
 
@@ -220,6 +229,7 @@ export class WebGPURenderer implements FrameRenderer {
             this._canvas.height > 0;
 
         if (device !== null && this._generation !== this._gpu.generation) {
+            this.validateSize(this._canvas.width, this._canvas.height);
             this._setUp(device);
         }
 
@@ -652,9 +662,37 @@ export class WebGPURenderer implements FrameRenderer {
             return;
         }
 
-        // the line is centered on the edges, like with the 2d context: the top and bottom lines go across the corners
+        // Negative extents move the origin. Paint each pixel once, including
+        // when a translucent stroke is too wide to leave a hole in the middle.
+        if (width < 0) {
+            x += width;
+            width = -width;
+        }
+        if (height < 0) {
+            y += height;
+            height = -height;
+        }
         const half = lineWidth / 2;
+        if (width === 0 || height === 0) {
+            // A degenerate outline is a single line with flat ends.
+            if (width > 0)
+                this._rectangle(x, y - half, width, lineWidth, color);
+            if (height > 0)
+                this._rectangle(x - half, y, lineWidth, height, color);
+            return;
+        }
+        if (width <= lineWidth || height <= lineWidth) {
+            this._rectangle(
+                x - half,
+                y - half,
+                width + lineWidth,
+                height + lineWidth,
+                color,
+            );
+            return;
+        }
 
+        // The top and bottom lines go across the corners.
         this._rectangle(
             x - half,
             y - half,
@@ -670,22 +708,20 @@ export class WebGPURenderer implements FrameRenderer {
             color,
         );
 
-        if (height > lineWidth) {
-            this._rectangle(
-                x - half,
-                y + half,
-                lineWidth,
-                height - lineWidth,
-                color,
-            );
-            this._rectangle(
-                x + width - half,
-                y + half,
-                lineWidth,
-                height - lineWidth,
-                color,
-            );
-        }
+        this._rectangle(
+            x - half,
+            y + half,
+            lineWidth,
+            height - lineWidth,
+            color,
+        );
+        this._rectangle(
+            x + width - half,
+            y + half,
+            lineWidth,
+            height - lineWidth,
+            color,
+        );
     }
 
     fillCircle(x: number, y: number, radius: number, color: string) {

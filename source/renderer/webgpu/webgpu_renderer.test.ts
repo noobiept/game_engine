@@ -320,7 +320,7 @@ describe("WebGPURenderer", function () {
         ]);
     });
 
-    test("an outline is 4 rectangles, centered on the edges (2 when it's too short for the sides)", function () {
+    test("an outline uses four disjoint rectangles or one when the stroke fills it", function () {
         renderer.beginFrame();
         renderer.strokeRect(10, 20, 30, 40, "#000000", 2);
         renderer.strokeRect(0, 0, 30, 1, "#000000");
@@ -331,8 +331,7 @@ describe("WebGPURenderer", function () {
             [9, 59, 41, 61],
             [9, 21, 11, 59],
             [39, 21, 41, 59],
-            [-0.5, -0.5, 30.5, 0.5],
-            [-0.5, 0.5, 30.5, 1.5],
+            [-0.5, -0.5, 30.5, 1.5],
         ]);
     });
 
@@ -905,6 +904,7 @@ describe("WebGPURenderer", function () {
             fake.lose();
             await vi.waitFor(() => expect(gpu.device).toBe(null));
 
+            expect(() => renderer.validateSize(8193, 10)).toThrow(RangeError);
             renderer.beginFrame();
             renderer.fillRect(0, 0, 1, 1, "#000000");
             renderer.drawText(0, 10, ["kept"], STYLE);

@@ -395,6 +395,28 @@ describe("Keyboard", function () {
         dialog.remove();
     });
 
+    test("Space activates a different button focused after Enter closes a dialog", () => {
+        const start = document.createElement("button");
+        const dialog = document.createElement("dialog");
+        const ok = document.createElement("button");
+        const other = document.createElement("button");
+        dialog.appendChild(ok);
+        document.body.append(start, dialog, other);
+        start.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        start.focus();
+        dialog.setAttribute("open", "");
+        ok.focus();
+        key("keydown", "Enter", { target: ok });
+        dialog.remove();
+        other.focus();
+        key("keyup", "Enter", { target: other });
+        const space = key("keydown", "Space", { key: " ", target: other });
+        expect(space.defaultPrevented).toBe(false);
+        expect(controls.wasPressed("fire")).toBe(false);
+        start.remove();
+        other.remove();
+    });
+
     test("a button reached with Tab from a dialog that is still open gets Enter and Space", function () {
         const dialog = document.createElement("dialog");
         const close = document.createElement("button");

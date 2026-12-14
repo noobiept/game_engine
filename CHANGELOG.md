@@ -11,7 +11,7 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
-## [5.0.0] - 2026-12-13
+## [5.0.0] - Unreleased
 
 The elements draw through a renderer instead of the canvas' 2d context, and
 the game can draw with WebGPU (`Game.init({ renderer: "webgpu" })`, or
@@ -174,6 +174,20 @@ they draw, and `Game.init()` has to be awaited: see the
 
 ### Fixed
 
+- Changing or disabling the fixed timestep during an update finishes the
+  current frame. Very short steps no longer repeat after time runs out.
+- Clicks and hover hit the right elements when CSS scales a canvas. The
+  Minesweeper and Tower Defense examples also account for scaling.
+- Destroying a child immediately removes its shape from its container's
+  collisions, even before the end of the update.
+- WebGPU checks the canvas size against the device limit. An oversized
+  canvas falls back to Canvas 2D with `"auto"`. An explicit WebGPU request
+  rejects and keeps the previous game.
+- WebGPU draws translucent rectangle outlines without double-painting
+  overlaps and handles negative and zero dimensions.
+- `stubCanvasContext()` supports stepping a lit scene in tests.
+- After a chain of dialogs closes, Enter and Space still go to the game
+  if the player clicked the button that opened the first dialog.
 - WebGPU recovers when a cross-origin image in `draw2D()` makes an atlas
   page unreadable. Subsequent frames isolate custom drawings.
 - `SpatialPartition` tracks the bounds of offset custom polygons, including

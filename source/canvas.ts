@@ -64,6 +64,8 @@ export class Canvas {
         this._canvas = document.createElement("canvas");
         this._canvas.className = "Game-Canvas";
         const renderer = _createRenderer(this._canvas);
+        // Fail during setup, while Game.init() can still fall back or keep the previous game.
+        renderer.validateSize?.(args.width, args.height);
         this._renderer = renderer;
         this._info = Object.freeze({
             type: renderer.type,
@@ -320,6 +322,20 @@ export class Canvas {
         }
     }
 
+    /** Convert client pixels to drawing coordinates, including when CSS scales this layer. @internal */
+    _clientToCanvas(clientX: number, clientY: number) {
+        const rect = this._canvas.getBoundingClientRect();
+        // A canvas without layout (for example in jsdom) uses its natural size.
+        return {
+            x:
+                (clientX - rect.left) *
+                (rect.width ? this._canvas.width / rect.width : 1),
+            y:
+                (clientY - rect.top) *
+                (rect.height ? this._canvas.height / rect.height : 1),
+        };
+    }
+
     /**
      * Receives a mouse event. Move it along to this canvas elements, to see if there's an element that has listeners to it.
      *
@@ -328,10 +344,7 @@ export class Canvas {
     mouseClickEvents(event: MouseEvent) {
         // go through a copy, since the listeners can add/remove elements
         const elements = this._children.slice();
-        const rect = this._canvas.getBoundingClientRect();
-
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
+        const { x, y } = this._clientToCanvas(event.clientX, event.clientY);
 
         // find the element on the x/y position
         for (let a = elements.length - 1; a >= 0; a--) {
@@ -347,12 +360,14 @@ export class Canvas {
     }
 
     /**
-     * Change the canvas dimensions (width/height).
+     * Change the canvas dimensions (width/height). With WebGPU, a size above the device's
+     * texture limit throws a RangeError and leaves the current size unchanged.
      *
      * @param width The new width.
      * @param height The new Height.
      */
     updateDimensions(width: number, height: number) {
+        this._renderer.validateSize?.(width, height);
         this._canvas.width = this._width = width;
         this._canvas.height = this._height = height;
     }

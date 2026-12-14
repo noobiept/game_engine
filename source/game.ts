@@ -752,11 +752,7 @@ function mouseMoveEvents() {
         const canvas = ALL_CANVAS[a];
 
         if (canvas.eventsEnabled) {
-            const rect = canvas._canvas.getBoundingClientRect();
-
-            const x = MOUSE_X - rect.left;
-            const y = MOUSE_Y - rect.top;
-
+            const { x, y } = canvas._clientToCanvas(MOUSE_X, MOUSE_Y);
             const elements = canvas.getChildrenIn(x, y);
 
             // found some elements that are under the x/y position
@@ -819,21 +815,37 @@ function loop(now: number) {
     );
     LAST_UPDATE_TIME = now;
 
-    if (FIXED_TIMESTEP === null) {
+    const timestep = FIXED_TIMESTEP;
+    if (timestep === null) {
         update(deltaTime);
         return;
     }
 
-    // run the steps that are due, then draw between the last two
+    // Keep the rounding allowance small compared with the step, even for sub-millisecond steps.
+    const tolerance = Math.min(STEP_TOLERANCE, timestep / 1000);
     ACCUMULATOR += deltaTime;
 
-    while (ACCUMULATOR >= FIXED_TIMESTEP - STEP_TOLERANCE) {
-        ACCUMULATOR = Math.max(ACCUMULATOR - FIXED_TIMESTEP, 0);
+    while (ACCUMULATOR >= timestep - tolerance) {
+        const remaining = ACCUMULATOR - timestep;
+        if (remaining === ACCUMULATOR) {
+            stopGameLoop();
+            throw new RangeError(
+                "The fixed timestep is too small to advance the game clock.",
+            );
+        }
+        ACCUMULATOR = Math.max(remaining, 0);
         savePrevious();
-        updateLogic(FIXED_TIMESTEP);
+        updateLogic(timestep);
+
+        // An update can change or disable fixed timing. The setter reset the
+        // accumulator, so present this step and use the new timing next frame.
+        if (FIXED_TIMESTEP !== timestep) {
+            draw(1);
+            return;
+        }
     }
 
-    draw(ACCUMULATOR / FIXED_TIMESTEP);
+    draw(ACCUMULATOR / timestep);
 }
 
 /**

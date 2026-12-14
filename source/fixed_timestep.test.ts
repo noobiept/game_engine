@@ -338,6 +338,51 @@ describe("Game.setFixedTimestep()", function () {
         expect(deltas[0]).toBeCloseTo(1 / 144, 6);
     });
 
+    test("switching to variable timing in an update finishes the frame", () => {
+        const rect = new Rectangle({ width: 10, height: 10, color: "red" });
+        Game.addElement(rect);
+        Game.setFixedTimestep(1 / 60);
+        const deltas: number[] = [];
+        Game.addToGameLoop((dt) => {
+            // Bound the test so a regression can't hang the runner.
+            if (dt === null || deltas.length >= 2) {
+                throw new Error(
+                    "Extra update after disabling the fixed timestep",
+                );
+            }
+            deltas.push(dt);
+            if (deltas.length === 1) Game.setFixedTimestep(null);
+            rect.x += 10;
+        });
+        driver.frame(40);
+        expect(deltas).toEqual([1 / 60]);
+        expect(drawn[0].x).toBe(10);
+        driver.frame(10);
+        expect(deltas).toEqual([1 / 60, 0.01]);
+    });
+
+    test("a microsecond step only runs when enough time has elapsed", () => {
+        Game.setFixedTimestep(1e-6);
+        let steps = 0;
+        Game.addToGameLoop(() => {
+            if (++steps > 1)
+                throw new Error("Extra update at zero elapsed time");
+        });
+        driver.frame(0.0005);
+        expect(steps).toBe(0);
+        driver.frame(0.0005);
+        expect(steps).toBe(1);
+    });
+
+    test("a step too small to subtract fails before entering an endless loop", () => {
+        Game.setFixedTimestep(Number.MIN_VALUE);
+        Game.addToGameLoop(() => {
+            throw new Error("Unexpected step");
+        });
+        expect(() => driver.frame(16)).toThrow(RangeError);
+        expect(driver.pending).toBe(0);
+    });
+
     test("throws a RangeError for a time that isn't a positive number", function () {
         expect(() => Game.setFixedTimestep(0)).toThrow(RangeError);
         expect(() => Game.setFixedTimestep(-1)).toThrow(RangeError);

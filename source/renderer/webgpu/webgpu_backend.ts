@@ -98,6 +98,7 @@ async function requestDevice() {
  */
 export class WebGPUBackend {
     device: GPUDevice | null; // `null` while a lost device is being replaced
+    maxTextureDimension2D!: number; // keep checking canvas resizes during device replacement
     generation = 0; // goes up each time the device is replaced
     readonly format: GPUTextureFormat; // the canvases' format
     frame = 0; // goes up at the start of each canvas' frame
@@ -164,6 +165,7 @@ export class WebGPUBackend {
         const module = device.createShaderModule({ code: SHADER });
 
         this.device = device;
+        this.maxTextureDimension2D = device.limits.maxTextureDimension2D;
         this.generation++;
         this._images = new WeakMap();
         this._drawings = new WeakSet();
@@ -484,7 +486,7 @@ export class WebGPUBackend {
 
         // A validation error here would invalidate the entire render pass, including
         // unrelated quads. A canvas can shrink again, so only suppress repeat warnings.
-        const limit = this.device.limits.maxTextureDimension2D;
+        const limit = this.maxTextureDimension2D;
         if (size.width > limit || size.height > limit) {
             if (!this._oversized.has(image)) {
                 this._oversized.add(image);

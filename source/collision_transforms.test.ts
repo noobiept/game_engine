@@ -182,6 +182,43 @@ test("a nested collider follows rotation and scaling without waiting for another
     expect(hit).toHaveBeenCalledTimes(1);
 });
 
+test.each(["CheckAll", "SpatialPartition"])(
+    "%s excludes destroyed children from compound collisions before detachment",
+    async (algorithm) => {
+        await setup(
+            algorithm === "CheckAll" ? new Game.CheckAll() : partition(),
+        );
+        const child = rect(50, 50, 0, 0);
+        const sibling = rect(70, 50, 0, 0);
+        const parent = new Game.Container({
+            children: [child, sibling],
+            category: 1,
+            collidesWith: 2,
+        });
+        const target = rect(50, 50, 2, 0);
+        const hit = vi.fn();
+        parent.addEventListener("collision", hit);
+        Game.addElement([parent, target]);
+        Game.step(1 / 60);
+        expect(hit).toHaveBeenCalledTimes(1);
+        hit.mockClear();
+        Game.addToGameLoop(
+            () => {
+                child.destroy();
+                expect(parent.getAllChildren()).toContain(child);
+                expect(parent.overlaps(target)).toBe(false);
+                expect(parent.toAxisAligned()?.minX).toBe(65);
+            },
+            { interval: false },
+        );
+        Game.step(1 / 60);
+        expect(hit).not.toHaveBeenCalled();
+        target.x = 70;
+        Game.step(1 / 60);
+        expect(hit).toHaveBeenCalledTimes(1);
+    },
+);
+
 test("a compound collider follows its children even when its origin is far away", async () => {
     await setup(partition());
     const first = rect(0, 0, 0, 0);

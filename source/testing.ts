@@ -39,6 +39,39 @@ import { Tween } from "./tween.js";
 let restoreCanvas: (() => void) | null = null;
 let restoreFrames: (() => void) | null = null;
 
+function stubContext(canvas: HTMLCanvasElement) {
+    const opacity: number[] = [];
+    const noop = () => {};
+    // Lighting reads back a color, multiplies opacity and creates a gradient on a second canvas.
+    // Keep the state needed to count lights without rasterizing any pixels.
+    return new Proxy(
+        {
+            canvas,
+            globalAlpha: 1,
+            fillStyle: "#000000",
+            save() {
+                opacity.push(this.globalAlpha);
+            },
+            restore() {
+                this.globalAlpha = opacity.pop() ?? this.globalAlpha;
+            },
+            measureText: (text: string) => ({ width: text.length * 10 }),
+            createRadialGradient: () => ({ addColorStop: noop }),
+            createLinearGradient: () => ({ addColorStop: noop }),
+            getImageData() {
+                return {
+                    data: [0, 0, 0, this.fillStyle === "transparent" ? 0 : 255],
+                };
+            },
+        },
+        {
+            get(target, property) {
+                return Reflect.get(target, property) ?? noop;
+            },
+        },
+    );
+}
+
 /**
  * Give the canvas elements a 2d context that does nothing (jsdom doesn't implement it, so `Game.init()` would reject,
  * and a `Text` would throw).
@@ -53,23 +86,17 @@ export function stubCanvasContext() {
 
     const prototype = HTMLCanvasElement.prototype;
     const original = prototype.getContext;
-    const context = new Proxy(
-        {},
-        {
-            get(_target, property) {
-                if (property === "measureText") {
-                    return (text: string) => ({ width: text.length * 10 });
-                }
+    const contexts = new WeakMap<
+        HTMLCanvasElement,
+        ReturnType<typeof stubContext>
+    >();
 
-                return () => {};
-            },
-            set() {
-                return true;
-            },
-        },
-    );
-
-    prototype.getContext = function () {
+    prototype.getContext = function (this: HTMLCanvasElement) {
+        let context = contexts.get(this);
+        if (!context) {
+            context = stubContext(this);
+            contexts.set(this, context);
+        }
         return context;
     } as unknown as typeof prototype.getContext;
 

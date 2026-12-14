@@ -217,6 +217,7 @@ export interface Renderer extends RendererInfo {
 
 /** The canvas controls the frame and supplies its ambient light once per frame. */
 export interface FrameRenderer extends Renderer {
+    validateSize?(width: number, height: number): void;
     beginFrame(ambientLight: string | null): void;
     endFrame(): void;
 }

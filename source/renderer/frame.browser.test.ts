@@ -79,6 +79,106 @@ test.each(["2d", "webgpu"] as const)(
     },
 );
 
+test.each(["2d", "webgpu"] as const)(
+    "%s dispatches clicks and hover at the drawn position on a CSS-scaled canvas",
+    async (type) => {
+        const canvas = await setup(type);
+        const el = canvas.getHtmlCanvasElement();
+        el.style.width = "32px";
+        el.style.height = "128px";
+        const events: string[] = [];
+        for (const [x, y, color] of [
+            [24, 48, "red"],
+            [48, 24, "blue"],
+        ] as const) {
+            const tile = new Game.Rectangle({
+                x,
+                y,
+                width: 10,
+                height: 10,
+                color,
+            });
+            for (const event of [
+                "mousedown",
+                "mouseup",
+                "click",
+                "mouseover",
+                "mousemove",
+            ] as const) {
+                tile.addEventListener(event, () =>
+                    events.push(event + " " + color),
+                );
+            }
+            canvas.addChild(tile);
+        }
+        canvas.draw();
+        Game.activateMouseMoveEvents(10);
+        const bounds = el.getBoundingClientRect();
+        const position = {
+            clientX: bounds.left + 24,
+            clientY: bounds.top + 48,
+            bubbles: true,
+        };
+        for (const event of ["mousedown", "mouseup", "click", "mousemove"]) {
+            el.dispatchEvent(new MouseEvent(event, position));
+        }
+        await vi.waitFor(() => expect(events.length).toBeGreaterThanOrEqual(5));
+        expect(events).toEqual([
+            "mousedown blue",
+            "mouseup blue",
+            "click blue",
+            "mousemove blue",
+            "mouseover blue",
+        ]);
+    },
+);
+
+test("an oversized WebGPU canvas preserves the game or falls back to Canvas 2D", async () => {
+    const canvas = await setup();
+    const device = (await WebGPUBackend.get())?.device;
+    if (!device) throw new Error("Missing WebGPU device");
+    const width = device.limits.maxTextureDimension2D + 1;
+    const options = { container: document.body, width, height: 16 };
+    expect(() => canvas.updateDimensions(16, width)).toThrow(RangeError);
+    expect(canvas.getHtmlCanvasElement().height).toBe(64);
+    expect(canvas.width).toBe(64);
+    await expect(Game.init({ ...options, renderer: "webgpu" })).rejects.toThrow(
+        RangeError,
+    );
+    expect(Game.getCanvas()).toBe(canvas);
+    frame((r) => r.fillRect(0, 0, 10, 10, "blue"));
+    expect(pixel()).toEqual(blue);
+    await Game.init({ ...options, renderer: "auto" });
+    Game.stopGameLoop();
+    expect(Game.getCanvas().getRenderer().type).toBe("2d");
+    frame((r) => r.fillRect(0, 0, 10, 10, "blue"));
+    expect(pixel()).toEqual(blue);
+});
+
+test("WebGPU matches Canvas 2D for thick, reversed and zero-size outlines", async () => {
+    async function draw(type: Game.RendererType) {
+        await setup(type);
+        frame((r) => {
+            const color = "rgba(255,0,0,0.5)";
+            r.strokeRect(8, 8, 24, 4, color, 12);
+            r.strokeRect(48, 8, 4, 24, color, 12);
+            r.strokeRect(32, 48, -24, -20, color, 4);
+            r.strokeRect(44, 44, 0, 10, color, 4);
+            r.strokeRect(8, 58, 24, 0, color, 4);
+            r.strokeRect(56, 56, 0, 0, color, 4);
+        });
+        const ctx = context(64, 64);
+        ctx.drawImage(Game.getCanvas().getHtmlCanvasElement(), 0, 0);
+        return ctx.getImageData(0, 0, 64, 64).data;
+    }
+    const expected = await draw("2d");
+    const actual = await draw("webgpu");
+    const mismatch = actual.findIndex(
+        (value, i) => Math.abs(value - expected[i]) > 2,
+    );
+    expect(mismatch).toBe(-1);
+});
+
 test("a cross-origin draw2D image cannot break subsequent WebGPU frames", async () => {
     // Load a local asset through the other loopback hostname, without CORS.
     const url = new URL("/examples/assets/images/one.png", location.href);

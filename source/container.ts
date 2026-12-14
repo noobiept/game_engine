@@ -521,6 +521,9 @@ export class Container extends Element {
         let maxY = -Infinity;
 
         for (const child of this._children) {
+            if (child._destroyed) {
+                continue;
+            }
             const rect = child.toAxisAligned();
             if (rect) {
                 minX = Math.min(minX, rect.minX);
@@ -577,7 +580,12 @@ export class Container extends Element {
         let vertices: NonNullable<ReturnType<Element["getVertices"]>> = [];
 
         for (let a = this._children.length - 1; a >= 0; a--) {
-            const childVertices = this._children[a].getVertices();
+            // Destruction takes effect immediately, even before the end-of-step removal.
+            const child = this._children[a];
+            if (child._destroyed) {
+                continue;
+            }
+            const childVertices = child.getVertices();
 
             if (childVertices) {
                 vertices = vertices.concat(childVertices);

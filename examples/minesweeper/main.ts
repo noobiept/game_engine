@@ -1,5 +1,5 @@
 import * as Utilities from "@drk4/utilities";
-import { Game, exampleRenderer, runOnLoad } from "../shared";
+import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
 import { Square } from "./square";
 
 interface MainState {
@@ -289,13 +289,7 @@ runOnLoad(async function () {
     };
 
     function mouseMove(event: MouseEvent) {
-        const canvasRect = Game.getCanvas()
-            .getHtmlCanvasElement()
-            .getBoundingClientRect();
-
-        const x = event.clientX - canvasRect.left;
-        const y = event.clientY - canvasRect.top;
-
+        const { x, y } = eventPosition(event);
         const position = GRID.toGrid(x, y);
 
         let square;
@@ -332,13 +326,7 @@ runOnLoad(async function () {
 
     function mouseClick(event: MouseEvent) {
         const button = event.button;
-        const canvasRect = Game.getCanvas()
-            .getHtmlCanvasElement()
-            .getBoundingClientRect();
-
-        const x = event.clientX - canvasRect.left;
-        const y = event.clientY - canvasRect.top;
-
+        const { x, y } = eventPosition(event);
         const position = GRID.toGrid(x, y);
 
         let square;

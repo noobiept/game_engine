@@ -19,6 +19,7 @@ let LISTENING = false;
 // that was clicked (`:focus-visible` can't tell them apart: a clicked button matches it once a key is pressed)
 let KEYBOARD_INPUT = false; // the last input was from the keyboard (not a pointer)
 let KEYBOARD_FOCUSED: EventTarget | null = null; // the element that got the focus from the keyboard
+let DIALOG_OPENER: { element: Element; keyboard: boolean } | null = null;
 let REFOCUSING = false; // the window is getting the focus back (and its element too, but not from the keyboard)
 
 // the elements that Enter and Space click (the form fields get all the keys already), but Space doesn't follow a link
@@ -212,14 +213,25 @@ function listen() {
     window.addEventListener("focus", onWindowFocus);
 }
 
+function inDialog(target: EventTarget | null) {
+    return target instanceof Element && target.closest("dialog") !== null;
+}
+
 function onAnyKeyDown(event: KeyboardEvent) {
+    // A new interaction outside a dialog is no longer part of focus restoration.
+    if (DIALOG_OPENER && !inDialog(event.target)) {
+        DIALOG_OPENER = null;
+    }
     // not a shortcut (like `Cmd + Tab` to another window)
     if (!event.metaKey && !event.altKey && !event.ctrlKey) {
         KEYBOARD_INPUT = true;
     }
 }
 
-function onPointerDown() {
+function onPointerDown(event: PointerEvent) {
+    if (DIALOG_OPENER && !inDialog(event.target)) {
+        DIALOG_OPENER = null;
+    }
     KEYBOARD_INPUT = false;
     // a button that was reached with the keyboard and then clicked keeps the focus, but it was clicked
     KEYBOARD_FOCUSED = null;
@@ -234,13 +246,28 @@ function onFocusIn(event: FocusEvent) {
         return;
     }
 
-    // the focus goes into a dialog (the keys that go there are left to it anyway), or back from one that was closed
-    // (the browser gives it back to the element that had it before): that element keeps the way it got the focus, as
-    // a key that closed the dialog didn't move the focus to it
-    if (
-        (target instanceof Element && target.closest("dialog") !== null) ||
-        (from instanceof Element && from.closest("dialog:not([open])") !== null)
-    ) {
+    // Remember the original opener across transitions between dialogs.
+    if (inDialog(target)) {
+        if (from instanceof Element && !inDialog(from)) {
+            DIALOG_OPENER = {
+                element: from,
+                keyboard: from === KEYBOARD_FOCUSED,
+            };
+        }
+        return;
+    }
+
+    // A browser restores focus from a closed dialog. Utilities.Dialog can also
+    // restore it after removing the last dialog, leaving no relatedTarget.
+    const opener = DIALOG_OPENER;
+    DIALOG_OPENER = null;
+    const closed =
+        from instanceof Element && from.closest("dialog:not([open])") !== null;
+    if (opener && target === opener.element && (from === null || closed)) {
+        KEYBOARD_FOCUSED = opener.keyboard ? target : null;
+        return;
+    }
+    if (!opener && closed) {
         return;
     }
 
@@ -326,7 +353,7 @@ function isForTheGame(event: KeyboardEvent) {
             target instanceof HTMLTextAreaElement ||
             target instanceof HTMLSelectElement ||
             target.isContentEditable ||
-            target.closest("dialog") !== null ||
+            inDialog(target) ||
             (target === KEYBOARD_FOCUSED &&
                 ((event.key === "Enter" && target.matches(CLICKED_BY_ENTER)) ||
                     (event.key === " " && target.matches(CLICKED_BY_SPACE)))))
@@ -373,6 +400,7 @@ export function _reset() {
     ALL_KEYBOARDS.clear();
     KEYBOARD_INPUT = false;
     KEYBOARD_FOCUSED = null;
+    DIALOG_OPENER = null;
     REFOCUSING = false;
 }
 

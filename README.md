@@ -237,6 +237,8 @@ explosion.play("boom", { loop: false, destroyOnEnd: true });
 
 Add listeners to any element. The mouse events are `click`, `mousedown`, `mouseup`, `mouseover`, `mouseout`, and `mousemove`.
 
+The engine accounts for CSS scaling on each canvas when it checks which element is under the mouse. `Game.getMousePosition()` still returns client coordinates.
+
 ```ts
 const button = new Game.Rectangle({
     x: 200,
@@ -371,6 +373,8 @@ player.x = START_X;
 player.resetInterpolation();
 ```
 
+Call `Game.setFixedTimestep(null)` to return to one update per frame. If you change the timestep during an update, the loop finishes that step, draws the current state and uses the new timing on the next frame.
+
 What runs outside of the loop doesn't pause with it, like a `setTimeout()` or a timer shown in the page. For those, use game time: `Game.Timeout` (a timeout) and `Game.Stopwatch` (to measure a time, like how long a level took) run on the loop, so they pause with it.
 
 ```ts
@@ -476,6 +480,7 @@ The GPU has no fonts, so WebGPU draws a text with a 2d context, and keeps it on 
 
 With WebGPU:
 
+- The canvas must fit the device's texture limit in both dimensions. If it exceeds that limit, `Game.init()` falls back to Canvas 2D with `"auto"` or rejects with `"webgpu"`. On an existing WebGPU canvas, `updateDimensions()` throws a `RangeError` and preserves the old size.
 - The canvas has no 2d context: `getHtmlCanvasElement().getContext("2d")` gives `null`. Draw on it through the renderer.
 - An image from another site is drawn only if its server allows it ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTML/CORS_enabled_image)), and the image asks for it (`image.crossOrigin = "anonymous"`, before its `src`). Otherwise it's skipped, with a warning. The 2d context draws it, but then the canvas can't be read.
 - This also applies to images drawn inside `draw2D()`. If an image makes a shared texture unreadable, that texture's contents can disappear for one frame. The renderer then isolates custom drawings so a failed upload can't interrupt later frames.
@@ -780,7 +785,7 @@ The [documentation site](https://noobiept.github.io/game_engine/) covers the [en
 ## Release
 
 1. Run the checks (`pnpm run format:check`, `pnpm run typecheck:all`, `pnpm run lint`, `pnpm test`, `pnpm run test:browser`, `pnpm run build`, `pnpm run site` and `pnpm run test:site`), and try the examples (`pnpm run dev`) in the different browsers. The browser tests draw the same scenes with the 2d context and with WebGPU in Chromium, and compare them (install it once with `pnpm exec playwright install --only-shell chromium`).
-2. Update the version in `package.json` and the `CHANGELOG.md`, then commit the source changes.
+2. Update the version in `package.json` and set the version and release date in `CHANGELOG.md`, then commit the source changes.
 3. Tag the commit and push it (`git tag vX.Y.Z` and `git push origin master vX.Y.Z`).
 4. The `release` workflow stages the package on npm (with provenance), then approve it on [npmjs.com](https://www.npmjs.com/package/@drk4/game-engine) to publish it.
 5. The [Documentation workflow](https://github.com/noobiept/game_engine/actions/workflows/docs.yml) deploys the API reference and examples for that tag to GitHub Pages. You can also run it manually from Actions.
