@@ -66,8 +66,11 @@ interface PartitionData {
  */
 export class SpatialPartition implements CollisionDetectionAlgorithm {
     protected _direction = typeof document === "undefined" ? "" : document.dir;
+    /** @internal */
     _grid_size: number;
+    /** @internal */
     _partition_width: number;
+    /** @internal */
     _partition_height: number;
     protected _groups: Map<string, Group>; // the groups of the registered elements that can collide
     protected _elements: Set<Element>; // all the registered elements

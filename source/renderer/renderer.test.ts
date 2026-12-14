@@ -173,6 +173,7 @@ test("a failed canvas context preserves the running game and auto retries on a f
         expect(Game.getCanvas().getRenderer().type).toBe("2d");
         expect(canvas.getHtmlCanvasElement().isConnected).toBe(false);
     } finally {
-        Game._reset();
+        const { resetGame } = await import("../testing");
+        resetGame();
     }
 });

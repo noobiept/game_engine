@@ -47,6 +47,8 @@ pnpm add @drk4/game-engine
 npm install @drk4/game-engine
 ```
 
+For TypeScript projects, use **TypeScript 6** with the DOM library. The engine's declarations use its WebGPU types even when you choose Canvas 2D. The compiler is only needed during development and builds. JavaScript games can use the package directly.
+
 Import the engine from your app code:
 
 ```ts
@@ -476,9 +478,25 @@ With WebGPU:
 
 - The canvas has no 2d context: `getHtmlCanvasElement().getContext("2d")` gives `null`. Draw on it through the renderer.
 - An image from another site is drawn only if its server allows it ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTML/CORS_enabled_image)), and the image asks for it (`image.crossOrigin = "anonymous"`, before its `src`). Otherwise it's skipped, with a warning. The 2d context draws it, but then the canvas can't be read.
+- This also applies to images drawn inside `draw2D()`. If an image makes a shared texture unreadable, that texture's contents can disappear for one frame. The renderer then isolates custom drawings so a failed upload can't interrupt later frames.
 - Paint a source canvas before passing it to `drawImage()`. WebGPU uploads it on its first draw in each frame and again if its size changes. Further paints at the same size appear in the next frame.
 - The full image must fit the device's texture size limit, even for a small crop. WebGPU skips an oversized image and warns once per source. Other draws in the frame continue.
 - If the device is lost, the engine requests a replacement and resumes drawing when it becomes available. If that request fails, the next `Game.init()` with `"webgpu"` or `"auto"` tries again.
+
+### Drawing a frame by hand
+
+`canvas.getRenderer()` returns read-only information about the canvas (`type` and `lightCount`). Each frame, the canvas gives its renderer to the elements' `drawElement()` methods. To draw a frame by hand, pass a synchronous callback to `canvas.draw()`. The canvas clears the previous frame, draws its visible children, runs the callback, then applies lighting and presents the result.
+
+```ts
+const overlay = new Game.Canvas({ width: 400, height: 400 });
+Game.addCanvas(overlay);
+overlay.updateOnLoop = false; // Keep the frame until we draw this canvas again.
+overlay.draw((renderer) => {
+    renderer.fillRect(10, 10, 100, 6, "seagreen");
+});
+```
+
+Use the renderer only during the callback. For something that should appear on every update, use a [custom element](#custom-elements).
 
 ## Lights
 

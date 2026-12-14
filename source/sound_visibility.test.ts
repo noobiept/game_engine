@@ -172,11 +172,12 @@ describe("Sound while the page is hidden", function () {
         expect(ctx.calls).toEqual(["suspend", "resume", "suspend"]);
     });
 
-    test("_reset() (resetGame() in the testing helpers) sets the volume back", async function () {
+    test("resetGame() in the testing helpers sets the volume back", async function () {
         const { Sound } = await initSound();
+        const { resetGame } = await import("./testing");
 
         Sound.setGlobalGain(0.2);
-        Sound._reset();
+        resetGame();
 
         expect(Sound.getGlobalGain()).toBe(1);
     });

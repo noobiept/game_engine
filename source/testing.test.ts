@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, test } from "vitest";
-import * as Game from "./game";
+import * as Game from "./index";
 import { Keyboard } from "./keyboard";
 import { Preload } from "./preload";
 import { GPUDrawing } from "./renderer/gpu_drawing";
@@ -33,6 +33,14 @@ async function startGame() {
 }
 
 describe("@drk4/game-engine/testing", function () {
+    test("internal helpers are absent from the engine's public exports", () => {
+        for (const api of [Game, Game.Sound]) {
+            expect(
+                Object.keys(api).filter((name) => name.startsWith("_")),
+            ).toEqual([]);
+        }
+    });
+
     test("RecordingRenderer records each call with the arguments given, and lists those of one method", function () {
         const renderer = new RecordingRenderer();
         const draw = () => {};

@@ -60,6 +60,60 @@ test("a child moved by its parent collides in the new cell", async () => {
     expect(hit).toHaveBeenCalledTimes(1);
 });
 
+test.each(["element", "container"])(
+    "an offset custom shape locates its %s in the right cell",
+    async (kind) => {
+        class OffsetShape extends Game.Rectangle {
+            offset = 160;
+
+            moveShape(offset: number) {
+                this.offset = offset;
+                this._shapeChanged();
+            }
+
+            override updateVertices(parent = Game.Transform.IDENTITY) {
+                const matrix = this._transformIn(parent);
+                this.vertices = [
+                    [0, 0],
+                    [10, 0],
+                    [10, 10],
+                    [0, 10],
+                ].map(([x, y]) =>
+                    Game.Transform.apply(matrix, x + this.offset, y),
+                );
+            }
+        }
+
+        await setup(partition());
+        const shape = new OffsetShape({ width: 10, height: 10, color: "red" });
+        const collider =
+            kind === "element"
+                ? shape
+                : new Game.Container({ children: shape });
+        collider.category = 1;
+        collider.collidesWith = 2;
+        const parent = new Game.Container({
+            x: 200,
+            y: 10,
+            children: collider,
+        });
+        parent.rotateDegrees(90);
+        const first = rect(195, 175, 2, 0);
+        const second = rect(195, 295, 2, 0);
+        const hits: Game.Element[] = [];
+        collider.addEventListener("collision", ({ collidedWith }) =>
+            hits.push(collidedWith),
+        );
+        Game.addElement([parent, first, second]);
+        Game.step(1 / 60);
+        expect(hits).toEqual([first]);
+        shape.moveShape(280);
+        expect(shape.intersect(195, 295)).toContain(shape);
+        Game.step(1 / 60);
+        expect(hits).toEqual([first, second]);
+    },
+);
+
 test("a left-aligned text collides across cell boundaries", async () => {
     await setup(partition());
     // Both boxes are under 40px across. Their centers are in adjacent cells, their anchors two cells apart.

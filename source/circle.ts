@@ -59,6 +59,14 @@ export class Circle extends Element {
         return this._radius;
     }
 
+    /** @internal */
+    override _collisionCenter() {
+        // A transformed circle stays centered. A subclass can supply a different polygon.
+        return this.updateVertices === Circle.prototype.updateVertices
+            ? this._originOnCanvas()
+            : super._collisionCenter();
+    }
+
     /**
      * Calculate the vertices of this element (a polygon close to the circle, an ellipse when it's scaled differently in
      * x and y).

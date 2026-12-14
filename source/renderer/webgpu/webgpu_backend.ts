@@ -115,6 +115,7 @@ export class WebGPUBackend {
     protected _sampler!: GPUSampler;
     protected _images = new WeakMap<object, CachedImage>();
     protected _failed = new WeakSet<object>(); // the images that can't be uploaded (from another site)
+    protected _warned_taint = false;
     protected _drawings = new WeakSet<GPUDrawing>(); // the `GPUDrawing`s set up with the current device
     protected _indices: GPUBuffer | null = null;
     protected _index_quads = 0; // how many quads the indices are for
@@ -433,6 +434,35 @@ export class WebGPUBackend {
             },
             [width, height],
         );
+    }
+
+    /** A draw2D callback can draw a cross-origin image. Only that upload is recoverable here. */
+    uploadCanvas(
+        source: HTMLCanvasElement,
+        image: GPUImage,
+        width: number,
+        height: number,
+        x = 0,
+        y = 0,
+    ) {
+        try {
+            this.upload(source, image, width, height, x, y);
+            return true;
+        } catch (error) {
+            if (!(
+                error instanceof DOMException && error.name === "SecurityError"
+            )) {
+                throw error;
+            }
+            if (!this._warned_taint) {
+                console.warn(
+                    "WebGPU skipped a draw2D upload. Cross-origin images need CORS.",
+                    error,
+                );
+                this._warned_taint = true;
+            }
+            return false;
+        }
     }
 
     /**

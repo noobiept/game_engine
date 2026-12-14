@@ -27,6 +27,12 @@
     background: #abf8e5;
 }
 
+/* Keep the same space for "10s", "9s" and "›" even when the label wraps. */
+#GemTowerDefense-menu .stats button > span {
+    flex: 0 0 3ch;
+    text-align: end;
+}
+
 #GemTowerDefense-menu .Game-MultipleOptions {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr)) var(--action-width);

@@ -252,11 +252,12 @@ export class Atlas {
      * Copy what was drawn on the pages since the last time to their textures (one copy for each page).
      */
     upload() {
+        let failed: Set<GPUImage> | undefined;
         for (const page of this._pages) {
             const changed = page.changed;
 
             if (changed !== null) {
-                this._gpu.upload(
+                const uploaded = this._gpu.uploadCanvas(
                     page.ctx.canvas,
                     page.image,
                     changed.right - changed.left,
@@ -265,8 +266,17 @@ export class Atlas {
                     changed.top,
                 );
                 page.changed = null;
+                if (!uploaded) {
+                    // Clearing pixels cannot make a tainted canvas readable again.
+                    (failed ??= new Set()).add(page.image);
+                    page.image.texture.destroy();
+                }
             }
         }
+        if (failed) {
+            this._pages = this._pages.filter((page) => !failed.has(page.image));
+        }
+        return failed;
     }
 
     /**

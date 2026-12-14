@@ -67,6 +67,12 @@ jobs:
             - name: Test Canvas 2D and WebGPU in Chromium
               run: pnpm run test:browser
 
+            - name: Build documentation and examples
+              run: pnpm run site
+
+            - name: Check the playground under the GitHub Pages path
+              run: pnpm run test:site
+
             # runs `prepack` (typecheck and build), then uploads to the stage queue,
             # where a maintainer has to approve it (with 2FA) on npmjs.com before it is released
             # `--provenance` makes the job fail instead of silently publishing without it

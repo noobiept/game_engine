@@ -146,6 +146,7 @@ export class Container extends Element {
     /**
      * Detach these children together, going through the children once (the game does it with the elements destroyed in
      * an update, at its end).
+     * @internal
      */
     _removeChildren(elements: ReadonlySet<Element>) {
         const removed = takeOut(this._children, elements);
@@ -217,6 +218,7 @@ export class Container extends Element {
         return false;
     }
 
+    /** @internal */
     override _attach() {
         if (this._attached) {
             return;
@@ -228,12 +230,13 @@ export class Container extends Element {
             child._attach();
         }
 
-        // A compound collider can measure its children's bounds once they're attached.
-        if (this._children.length > 1) {
+        // Even a single child can supply custom vertices that need to be attached first.
+        if (this.category !== 0 && this._children.length > 0) {
             this._shapeChanged();
         }
     }
 
+    /** @internal */
     override _detach() {
         if (!this._attached) {
             return;
@@ -314,6 +317,7 @@ export class Container extends Element {
 
     /**
      * Save the current state of the container and its children, at the start of a step (with a fixed update rate).
+     * @internal
      */
     override _savePrevious() {
         super._savePrevious();
@@ -486,6 +490,7 @@ export class Container extends Element {
         }
     }
 
+    /** @internal */
     override _invalidateTransform() {
         super._invalidateTransform();
         for (const child of this._children) {
@@ -496,20 +501,14 @@ export class Container extends Element {
         }
     }
 
+    /** @internal */
     override _collisionCenter(): { x: number; y: number } {
         // Single-shape containers (such as bullets) need no polygon calculation.
         if (this._children.length === 1) {
             return this._children[0]._collisionCenter();
         }
 
-        const bounds = this.toAxisAligned();
-        if (!bounds) {
-            return super._collisionCenter();
-        }
-        return {
-            x: (bounds.minX + bounds.maxX) / 2,
-            y: (bounds.minY + bounds.maxY) / 2,
-        };
+        return super._collisionCenter();
     }
 
     /**

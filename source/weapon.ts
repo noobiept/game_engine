@@ -67,6 +67,7 @@ export class Weapon {
     }[]; // all the firing intervals
     protected _bullets: Set<Bullet>; // has all the bullets fired by this weapon
     protected _bullet_container: Container | Canvas | null; // where to add the bullet objects
+    /** @internal */
     _destroyed = false;
 
     constructor(args: WeaponArgs) {

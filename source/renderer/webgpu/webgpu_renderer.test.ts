@@ -437,6 +437,38 @@ describe("WebGPURenderer", function () {
         expect(warn).toHaveBeenCalledTimes(1);
     });
 
+    test("a rejected standalone drawing is skipped and can be retried", () => {
+        const paint = vi.fn();
+        const drawing = new Drawing2D(paint);
+        const draw = () => {
+            renderer.beginFrame();
+            renderer.draw2D(0, 0, 600, 10, drawing);
+            renderer.endFrame();
+        };
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        fake.device.queue.copyExternalImageToTexture.mockImplementationOnce(
+            () => {
+                throw new DOMException("tainted", "SecurityError");
+            },
+        );
+        draw();
+        expect(fake.pass.drawIndexed).not.toHaveBeenCalled();
+        draw();
+        expect(paint).toHaveBeenCalledTimes(2);
+        expect(fake.pass.drawIndexed).toHaveBeenCalledTimes(1);
+    });
+
+    test("an unexpected atlas upload error still reaches the caller", () => {
+        renderer.beginFrame();
+        renderer.draw2D(0, 0, 10, 10, () => {});
+        fake.device.queue.copyExternalImageToTexture.mockImplementationOnce(
+            () => {
+                throw new Error("unexpected upload failure");
+            },
+        );
+        expect(() => renderer.endFrame()).toThrow("unexpected upload failure");
+    });
+
     test("a draw2D() function draws on an atlas page with the coordinate system, on the canvas' pixels that its box covers", function () {
         const draw = vi.fn();
 

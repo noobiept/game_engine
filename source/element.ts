@@ -93,10 +93,14 @@ export abstract class Element extends EventDispatcher {
     protected _collides_with: number;
     protected _vertices: Vertices | null;
     protected _vertices_check: number; // the collision check they were calculated for (see `Game._getCheckNumber()`)
+    /** @internal */
     _container: Container | null; // the container this element was added to
+    /** @internal */
     _parent_canvas: Canvas | null; // the canvas this element was added to (directly, not through a container)
+    /** @internal */
     _attached: boolean; // if it's in a canvas (directly or through containers), which is when it takes part in the collision detection
     _has_logic: boolean; // to know if we need to run the .logic() method or not
+    /** @internal */
     _destroyed: boolean; // a reference to this element may be saved in several places, so we need a way to know if its ok to work on the element or not
 
     // the state at the start of the last step, with a fixed update rate (see `Game.setFixedTimestep()`), to draw between the steps
@@ -272,6 +276,7 @@ export abstract class Element extends EventDispatcher {
 
     /**
      * Save the current state, at the start of a step (with a fixed update rate, see `Game.setFixedTimestep()`).
+     * @internal
      */
     _savePrevious() {
         this._has_previous = true;
@@ -363,6 +368,7 @@ export abstract class Element extends EventDispatcher {
 
     /**
      * Calculate the vertices from the current position/scale/rotation of this element, and of the containers it's in.
+     * @internal
      */
     _refreshVertices() {
         this.updateVertices(this._parentTransform());
@@ -387,8 +393,20 @@ export abstract class Element extends EventDispatcher {
         return parent._transformIn(outer);
     }
 
-    /** Center of the box in canvas coordinates for the spatial grid. */
+    /** Center of the box in canvas coordinates for the spatial grid. @internal */
     _collisionCenter(): { x: number; y: number } {
+        // A custom polygon can be anywhere relative to the element's origin.
+        // Keep the cheap center calculation for the built-in rectangular shapes.
+        if (this.updateVertices !== Element.prototype.updateVertices) {
+            const bounds = this.toAxisAligned();
+            if (bounds) {
+                return {
+                    x: (bounds.minX + bounds.maxX) / 2,
+                    y: (bounds.minY + bounds.maxY) / 2,
+                };
+            }
+        }
+
         const x = this._boxOffsetX();
         const y = this._boxOffsetY();
         if (x === 0 && y === 0) {
@@ -587,6 +605,7 @@ export abstract class Element extends EventDispatcher {
 
     /**
      * Does the actual destruction (see `destroy()`). Don't call this directly, use the `destroy()` method instead.
+     * @internal
      */
     _destroyNow() {
         this._destroyed = true;
@@ -608,6 +627,7 @@ export abstract class Element extends EventDispatcher {
      * Take this element out of its container or canvas, if it's in one.
      *
      * @return If it was in a container/canvas.
+     * @internal
      */
     _detachFromParent() {
         if (this._container !== null) {
@@ -623,6 +643,7 @@ export abstract class Element extends EventDispatcher {
 
     /**
      * Called when the element becomes part of a canvas (directly or through containers).
+     * @internal
      */
     _attach() {
         if (!this._attached) {
@@ -635,6 +656,7 @@ export abstract class Element extends EventDispatcher {
 
     /**
      * Called when the element stops being part of a canvas.
+     * @internal
      */
     _detach() {
         if (this._attached) {
@@ -650,6 +672,7 @@ export abstract class Element extends EventDispatcher {
 
     /**
      * Throws if this element can't be added to the given parent (a container or canvas).
+     * @internal
      */
     _checkCanBeAdded() {
         if (this._destroyed) {
@@ -767,12 +790,12 @@ export abstract class Element extends EventDispatcher {
         this._shapeChanged();
     }
 
-    /** A parent's transform also moves its descendants on the canvas. */
+    /** A parent's transform also moves its descendants on the canvas. @internal */
     _invalidateTransform() {
         this._vertices_check = -1;
     }
 
-    /** A shape change can move the center of a compound collider as well. */
+    /** Call this when custom shape data changes, to refresh hit tests and the spatial grid. */
     protected _shapeChanged() {
         this._vertices_check = -1;
         CollisionDetection.updateElement(this);

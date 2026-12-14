@@ -124,7 +124,8 @@ export function resetGame() {
     Game._reset();
     Tween.removeAll();
     Keyboard._reset();
-    Sound._reset();
+    Sound.setPauseWhenHidden(true);
+    Sound.setGlobalGain(1);
 
     for (const id of Object.keys(Preload.DATA)) {
         delete Preload.DATA[id];

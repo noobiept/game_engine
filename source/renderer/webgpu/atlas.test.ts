@@ -111,7 +111,7 @@ describe("Atlas", function () {
                 width,
                 height,
             })),
-            upload: vi.fn(),
+            uploadCanvas: vi.fn(() => true),
         };
 
         return {
@@ -176,8 +176,8 @@ describe("Atlas", function () {
 
         atlas.paint(second);
         atlas.upload();
-        expect(gpu.upload).toHaveBeenCalledTimes(1);
-        expect(gpu.upload).toHaveBeenCalledWith(
+        expect(gpu.uploadCanvas).toHaveBeenCalledTimes(1);
+        expect(gpu.uploadCanvas).toHaveBeenCalledWith(
             ctx.canvas,
             first.page.image,
             20,
@@ -188,11 +188,11 @@ describe("Atlas", function () {
 
         // nothing changed since
         atlas.upload();
-        expect(gpu.upload).toHaveBeenCalledTimes(1);
+        expect(gpu.uploadCanvas).toHaveBeenCalledTimes(1);
 
         atlas.paint(second);
         atlas.upload();
-        expect(gpu.upload).toHaveBeenLastCalledWith(
+        expect(gpu.uploadCanvas).toHaveBeenLastCalledWith(
             ctx.canvas,
             first.page.image,
             20,

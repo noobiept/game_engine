@@ -14,6 +14,15 @@ export type RendererType = "2d" | "webgpu";
  */
 export type RendererOption = RendererType | "auto";
 
+/** Read-only information about the canvas' renderer, available between frames. */
+export interface RendererInfo {
+    /** Which renderer draws this canvas. */
+    readonly type: RendererType;
+
+    /** The number of lights that contributed to the last frame, zero without an ambient light. */
+    readonly lightCount: number;
+}
+
 /**
  * An image a renderer can draw (all or part of it).
  */
@@ -33,8 +42,8 @@ export interface TextStyle {
 }
 
 /**
- * What the elements draw themselves with. Each canvas has its own (`Canvas.getRenderer()`), and the canvas gives it
- * to the elements' `drawElement()`.
+ * The canvas supplies this to `drawElement()` and to the optional callback of `Canvas.draw()`.
+ * Draw synchronously inside those calls. For information between frames, use `Canvas.getRenderer()`.
  *
  * It works like the canvas' 2d context: the positions are in the current coordinate system, which `translate()`,
  * `scale()` and `rotate()` change, and `save()`/`restore()` keep and bring back the coordinate system and the
@@ -59,18 +68,7 @@ export interface TextStyle {
  *
  * Examples -- `custom_element`
  */
-export interface Renderer {
-    /**
-     * Which renderer it is.
-     */
-    readonly type: RendererType;
-
-    /**
-     * How many lights the last frame drew: the `drawLight()` calls that lit it (none on a canvas without an ambient
-     * light, nor the lights without a radius or any light). To see how many lights a game has on the screen.
-     */
-    readonly lightCount: number;
-
+export interface Renderer extends RendererInfo {
     /**
      * Keep the current coordinate system and opacity, to bring them back with `restore()`.
      */
@@ -237,6 +235,7 @@ let BACKEND: RendererBackend = CANVAS_2D;
  * device. It doesn't change the renderer that new canvases get yet: that's `_use()`, once the game is set up with it.
  *
  * @return What to make the renderers with.
+ * @internal
  */
 export async function _setUp(option: RendererOption): Promise<RendererBackend> {
     if (option === "2d") {
@@ -272,6 +271,7 @@ export async function _setUp(option: RendererOption): Promise<RendererBackend> {
 
 /**
  * Make the new canvases' renderers with this.
+ * @internal
  */
 export function _use(backend: RendererBackend) {
     const previous = BACKEND;
@@ -281,6 +281,7 @@ export function _use(backend: RendererBackend) {
 
 /**
  * Go back to the 2d context, as when the engine is loaded.
+ * @internal
  */
 export function _reset() {
     BACKEND = CANVAS_2D;
@@ -288,6 +289,7 @@ export function _reset() {
 
 /**
  * Create the renderer that draws on the given canvas.
+ * @internal
  */
 export function _createRenderer(canvas: HTMLCanvasElement): FrameRenderer {
     if (BACKEND.type === "webgpu") {

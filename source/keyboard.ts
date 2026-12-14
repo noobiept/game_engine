@@ -184,6 +184,7 @@ export class Keyboard<Action extends string> {
 
     /**
      * If the default browser action of a key should be prevented (when it's bound to an action of this object).
+     * @internal
      */
     _preventsDefault(code: string) {
         return this._prevent_default && this.hasKey(code);
@@ -365,6 +366,7 @@ function clearKeys() {
 /**
  * Let go of all the keys, and forget the `Keyboard` objects and how the focus moved (for tests, see `resetGame()` in
  * `@drk4/game-engine/testing`).
+ * @internal
  */
 export function _reset() {
     clearKeys();
@@ -376,6 +378,7 @@ export function _reset() {
 
 /**
  * Called by the game loop at the end of each update (the presses/releases were seen by that update).
+ * @internal
  */
 export function _endUpdate() {
     PRESSED.clear();
@@ -385,6 +388,7 @@ export function _endUpdate() {
 
 /**
  * Called when the game loop pauses (let go of the keys).
+ * @internal
  */
 export function _onLoopPause() {
     clearKeys();
@@ -392,6 +396,7 @@ export function _onLoopPause() {
 
 /**
  * Called when the game loop resumes (the keys pressed while it was paused don't count as pressed).
+ * @internal
  */
 export function _onLoopResume() {
     PRESSED.clear();

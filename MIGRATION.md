@@ -2,7 +2,9 @@
 
 v5 draws through a renderer instead of the canvas' 2d context, so that the engine can draw with WebGPU as well. A game that only uses the engine's elements changes how it starts (step 1). A game with its own elements also changes how they draw (step 2). Every change is listed in the [changelog](CHANGELOG.md).
 
-A game keeps drawing with the 2d context. To draw with WebGPU, see [Renderers](README.md#renderers) once it runs on v5.
+Canvas 2D remains the default. To draw with WebGPU, see [Renderers](README.md#renderers) once the game runs on v5.
+
+TypeScript games need **TypeScript 6** and the DOM library to check v5's declarations, including the WebGPU types used by the public renderer. This applies even if the game always selects Canvas 2D. Upgrade the compiler with `pnpm add -D typescript@^6`. If you added `@webgpu/types` for an older compiler, remove it from the project's global types to avoid duplicate definitions. JavaScript games need no compiler.
 
 Update the engine (it still uses v9 of `@drk4/utilities`):
 
@@ -87,9 +89,47 @@ override updateVertices(parent = Game.Transform.IDENTITY) {
 }
 ```
 
-## 3. `getCanvasContext()` is gone
+If a custom property changes the points, call `this._shapeChanged()` from its setter so hit tests and `SpatialPartition` pick up the change. The grid uses the center of the transformed polygon's bounds. Keep each cell large enough for the whole transformed shape.
 
-`Canvas.getCanvasContext()` is replaced by `getRenderer()`. To measure a text, use the `width` of a `Game.Text`, or a 2d context of your own (`document.createElement("canvas").getContext("2d")`).
+### Move field initializers into the constructor
+
+`Element.category`, `collidesWith`, `scaleX`, `scaleY`, `vertices`, `Text.textAlign` and `Text.textBaseline` are now accessors. Class fields with those names cause TypeScript error TS2610. In JavaScript they can silently shadow the setters, leaving collision groups, hit areas or text measurements out of date.
+
+```ts
+// v4
+class Player extends Game.Rectangle {
+    override collidesWith = 2;
+    override scaleX = -1;
+}
+
+// v5
+class Player extends Game.Rectangle {
+    constructor(args: Game.RectangleArgs) {
+        super({ ...args, collidesWith: 2 });
+        this.scaleX = -1;
+    }
+}
+```
+
+Later assignments such as `player.collidesWith = 4` work normally. For a custom polygon, assign `this.vertices` in `updateVertices()`.
+
+## 3. Replace `getCanvasContext()` calls
+
+For manual drawing, use `canvas.draw(callback)`. It clears the frame, draws the canvas' children and then runs the callback before applying lights. Draw synchronously. For drawing on every frame, use `drawElement()` as in step 2.
+
+```ts
+// v4
+const ctx = canvas.getCanvasContext();
+ctx.fillStyle = "red";
+ctx.fillRect(10, 10, 20, 20);
+
+// v5
+canvas.draw((renderer) => renderer.fillRect(10, 10, 20, 20, "red"));
+```
+
+For a manually updated layer, set `canvas.updateOnLoop = false` so the game loop leaves its frame in place. `canvas.getRenderer()` now reports only `type` and `lightCount`. To measure text, use the `width` of a `Game.Text` or a separate 2D context.
+
+For tests, use `resetGame()` from `@drk4/game-engine/testing`. The engine's internal loop and reset helpers are no longer part of the package API.
 
 ## 4. Check the size of the texts
 

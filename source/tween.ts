@@ -60,6 +60,7 @@ export type TweenStep =
  * Examples -- `2048`, `basic_example`, `clone`, `multiple_canvas`, `tween`, `tween_override`
  */
 export class Tween {
+    /** @internal */
     static _tweens: Tween[] = [];
 
     protected _element: Record<string, any>;

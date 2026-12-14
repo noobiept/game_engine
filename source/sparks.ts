@@ -102,6 +102,7 @@ export class Sparks extends Element {
         }
     }
 
+    /** @internal */
     override _savePrevious() {
         super._savePrevious();
         this._previous_time = this._time;

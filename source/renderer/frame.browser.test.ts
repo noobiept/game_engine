@@ -33,15 +33,7 @@ function context(width: number, height: number) {
 
 // Exercise the public drawing API. Only the canvas starts and finishes the frame.
 function frame(draw: (renderer: Game.Renderer) => void) {
-    const canvas = Game.getCanvas();
-    const element = new Game.Rectangle({ width: 1, height: 1, color: "black" });
-    element.drawElement = draw;
-    canvas.addChild(element);
-    try {
-        canvas.draw();
-    } finally {
-        canvas.removeChild(element);
-    }
+    Game.getCanvas().draw(draw);
 }
 
 // Read RGBA directly, including the alpha of the uncomposited canvas.
@@ -52,6 +44,76 @@ function pixel(x = 4, y = 4) {
 }
 
 const blue = [0, 0, 255, 255];
+
+test.each(["2d", "webgpu"] as const)(
+    "manual %s frames draw on top of children and restore the next frame",
+    async (type) => {
+        const canvas = await setup(type);
+        const info = canvas.getRenderer();
+        expect(info).not.toHaveProperty("fillRect");
+        expect(info).not.toHaveProperty("beginFrame");
+        canvas.ambientLight = "white";
+        canvas.addChild(
+            new Game.Rectangle({
+                x: 16,
+                y: 16,
+                width: 32,
+                height: 32,
+                color: "blue",
+            }),
+        );
+        canvas.draw((renderer) => {
+            renderer.fillRect(0, 0, 10, 10, "red");
+            renderer.drawLight(4, 4, 10, "white", 1, 1);
+            renderer.translate(50, 50);
+        });
+        expect(pixel()).toEqual([255, 0, 0, 255]);
+        expect(pixel(15, 15)).toEqual(blue);
+        expect(info.lightCount).toBe(1);
+        expect(() => canvas.draw(() => canvas.draw())).toThrow(
+            /already drawing/,
+        );
+        canvas.draw();
+        expect(pixel()).toEqual(blue);
+        expect(info.lightCount).toBe(0);
+    },
+);
+
+test("a cross-origin draw2D image cannot break subsequent WebGPU frames", async () => {
+    // Load a local asset through the other loopback hostname, without CORS.
+    const url = new URL("/examples/assets/images/one.png", location.href);
+    url.hostname =
+        location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    const image = new Image();
+    image.src = url.href;
+    await image.decode();
+    await setup();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const paint = vi.fn((ctx: CanvasRenderingContext2D) => {
+        ctx.fillStyle = "lime";
+        ctx.fillRect(0, 0, 10, 10);
+    });
+    const good = new Game.Drawing2D(paint);
+    const bad = (ctx: CanvasRenderingContext2D) => ctx.drawImage(image, 0, 0);
+    const draw = (r: Game.Renderer) => {
+        r.fillRect(0, 0, 64, 64, "blue");
+        r.draw2D(0, 0, 10, 10, good);
+        r.draw2D(0, 0, 10, 10, bad);
+    };
+
+    frame(draw);
+    expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("CORS"),
+        expect.anything(),
+    );
+    expect(pixel(20, 20)).toEqual(blue);
+    // Rebuild the cached drawing and isolate further bad uploads.
+    frame(draw);
+    expect(pixel()).toEqual([0, 255, 0, 255]);
+    expect(paint).toHaveBeenCalledTimes(2);
+    frame((r) => r.fillRect(0, 0, 64, 64, "blue"));
+    expect(pixel()).toEqual(blue);
+});
 
 test.each(["oversized", "resized"])(
     "%s source preserves the other draws in the frame",

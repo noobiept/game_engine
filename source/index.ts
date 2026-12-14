@@ -8,7 +8,33 @@ import * as Sound from "./sound.js";
 import * as Transform from "./transform.js";
 import * as Vector from "./vector.js";
 
-export * from "./game.js";
+export {
+    type GameEvents,
+    type GameLoopOptions,
+    type InitArgs,
+    activateMouseMoveEvents,
+    addCanvas,
+    addElement,
+    addEventListener,
+    addToGameLoop,
+    disableMouseMoveEvents,
+    getCanvas,
+    getCanvasContainer,
+    getFixedTimestep,
+    getMousePosition,
+    init,
+    isGameLoopRunning,
+    removeAllCallbacks,
+    removeElement,
+    removeEventListener,
+    removeFromGameLoop,
+    setFixedTimestep,
+    setFps,
+    setMaxDeltaTime,
+    startGameLoop,
+    step,
+    stopGameLoop,
+} from "./game.js";
 export * from "./event_dispatcher.js";
 export * from "./element.js";
 export * from "./canvas.js";
@@ -17,6 +43,7 @@ export { GPUDrawing, type GPUDrawingTarget } from "./renderer/gpu_drawing.js";
 export type {
     Renderer,
     RendererImage,
+    RendererInfo,
     RendererOption,
     RendererType,
     TextStyle,

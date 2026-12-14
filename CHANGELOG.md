@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Releases before `3.0.0` are not tracked here. To update a game from v3 to v4,
+Releases before `3.0.0` are not tracked here. To update a game from v3 or v4,
 see the [migration guide](MIGRATION.md). From v2, go through the **Breaking**
 entries of 3.0.0 first.
 
@@ -25,7 +25,7 @@ they draw, and `Game.init()` has to be awaited: see the
 ### Changed
 
 - **Breaking**: the elements draw themselves with a renderer
-  (`Game.Renderer`), which each canvas has (`getRenderer()`), instead of the
+  (`Game.Renderer`) supplied by the canvas instead of the
   canvas' 2d context. `drawElement()`, `draw()` and `_applyTransform()` take
   it. It fills and outlines rectangles, fills circles, draws images (or a part
   of them), text and lights (`drawLight()`), and has `save()`, `restore()`, `translate()`, `scale()`,
@@ -33,7 +33,16 @@ they draw, and `Game.init()` has to be awaited: see the
   opacity. For the rest (paths, gradients), `draw2D()` gives the 2d context,
   to draw in a box (what's outside it is cut off), and `drawGPU()` draws what
   the game renders on the GPU itself.
-- **Breaking**: `Canvas.getCanvasContext()` is replaced by `getRenderer()`.
+- **Breaking**: use `canvas.draw(renderer => ...)` for manual drawing after
+  the children. `Canvas.getCanvasContext()` is gone. `getRenderer()` returns
+  read-only `RendererInfo` with the renderer type and the last frame's light count.
+- **Breaking**: the declarations require TypeScript 6 with DOM types, including
+  for Canvas 2D. JavaScript games need no compiler.
+- **Breaking**: subclasses that declare fields for `category`, `collidesWith`,
+  `scaleX`, `scaleY`, `vertices`, `textAlign` or `textBaseline` should initialize
+  them in the constructor so the new accessors run.
+- **Breaking**: internal loop and reset helpers are no longer exported. Tests
+  can use `resetGame()` from `@drk4/game-engine/testing`.
 - **Breaking**: `Game.init()` returns a promise, and sets up the game once it
   resolves (never right away), so wait for it before adding elements. It
   keeps the previous game if the renderer or canvas context can't be set up.
@@ -165,6 +174,12 @@ they draw, and `Game.init()` has to be awaited: see the
 
 ### Fixed
 
+- WebGPU recovers when a cross-origin image in `draw2D()` makes an atlas
+  page unreadable. Subsequent frames isolate custom drawings.
+- `SpatialPartition` tracks the bounds of offset custom polygons, including
+  those inside transformed containers.
+- The Gem Tower Defense countdown keeps the controls in place on narrow
+  screens when a wave starts.
 - TypeScript projects using `NodeNext` or `Node16` can resolve the declarations
   for `@drk4/game-engine` and `@drk4/game-engine/testing`. Relative imports in
   the declarations now include the file extension.

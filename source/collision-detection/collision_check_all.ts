@@ -32,6 +32,7 @@ interface CheckAllData {
  * bullets of a group with each other) aren't compared at all.
  */
 export class CheckAll implements CollisionDetectionAlgorithm {
+    /** @internal */
     _elements: Set<Element>; // all the registered elements
     protected _groups: Map<string, Group>; // the ones that can collide, by their category and collidesWith
 

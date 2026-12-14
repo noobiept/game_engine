@@ -6,6 +6,7 @@
     "includeVersion": true,
     "readme": "README.md",
     "excludePrivate": true,
+    "excludeInternal": true,
     "excludeProtected": true,
     "intentionallyNotExported": [
         "EventListener",

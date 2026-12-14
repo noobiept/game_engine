@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Bitmap } from "./bitmap";
 import { Canvas } from "./canvas";
-import type { FrameRenderer } from "./renderer/renderer";
+import { Canvas2DRenderer } from "./renderer/canvas_2d_renderer";
 import { Circle } from "./circle";
 import { Container } from "./container";
 import { Rectangle } from "./rectangle";
@@ -217,7 +217,7 @@ describe("how the elements draw themselves", function () {
         const shown = new Circle({ x: 1, y: 2, radius: 3, color: "red" });
         const hidden = new Circle({ x: 4, y: 5, radius: 6, color: "red" });
 
-        const frame = canvas.getRenderer() as FrameRenderer;
+        const frame = Canvas2DRenderer.prototype;
         const begin = vi.spyOn(frame, "beginFrame");
         const end = vi.spyOn(frame, "endFrame");
         const circle = vi.spyOn(frame, "fillCircle");

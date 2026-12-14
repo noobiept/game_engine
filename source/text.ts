@@ -144,6 +144,7 @@ export class Text extends Element {
 
     /**
      * Also cancels the `timeout` (if the text is destroyed before it).
+     * @internal
      */
     override _destroyNow() {
         if (this._timeout_handle) {

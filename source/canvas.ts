@@ -4,6 +4,7 @@ import {
     _createRenderer,
     type FrameRenderer,
     type Renderer,
+    type RendererInfo,
 } from "./renderer/renderer.js";
 import * as Utilities from "@drk4/utilities";
 
@@ -45,8 +46,11 @@ export interface CanvasArgs {
  * Examples -- `multiple_canvas`
  */
 export class Canvas {
+    /** @internal */
     _canvas: HTMLCanvasElement;
-    protected _renderer: FrameRenderer;
+    private readonly _renderer: FrameRenderer;
+    private readonly _info: RendererInfo;
+    private _drawing = false;
 
     protected _width: number;
     protected _height: number;
@@ -59,7 +63,14 @@ export class Canvas {
     constructor(args: CanvasArgs) {
         this._canvas = document.createElement("canvas");
         this._canvas.className = "Game-Canvas";
-        this._renderer = _createRenderer(this._canvas);
+        const renderer = _createRenderer(this._canvas);
+        this._renderer = renderer;
+        this._info = Object.freeze({
+            type: renderer.type,
+            get lightCount() {
+                return renderer.lightCount;
+            },
+        });
 
         this._canvas.width = this._width = args.width;
         this._canvas.height = this._height = args.height;
@@ -151,6 +162,7 @@ export class Canvas {
     /**
      * Detach these elements together, going through the children once (the game does it with the elements destroyed
      * in an update, at its end).
+     * @internal
      */
     _removeChildren(elements: ReadonlySet<Element>) {
         for (const element of takeOut(this._children, elements)) {
@@ -262,6 +274,7 @@ export class Canvas {
     /**
      * Save the current state of the elements, at the start of a step (with a fixed update rate, see
      * `Game.setFixedTimestep()`), to draw them between the last two steps.
+     * @internal
      */
     _savePrevious() {
         for (const element of this._children) {
@@ -270,23 +283,41 @@ export class Canvas {
     }
 
     /**
-     * Draw all the elements added to the canvas.
+     * Clear the canvas and draw its visible elements. An optional callback draws on top of them,
+     * before lighting and presentation. Draw synchronously and use the renderer only during the callback.
+     * Set `updateOnLoop = false` to keep a manually drawn frame until the next call.
      */
-    draw() {
+    draw(afterChildren?: (renderer: Renderer) => void) {
+        if (this._drawing) {
+            throw new Error("This canvas is already drawing a frame.");
+        }
         const renderer = this._renderer;
         const length = this._children.length;
+        this._drawing = true;
 
-        renderer.beginFrame(this.ambientLight);
+        try {
+            renderer.beginFrame(this.ambientLight);
 
-        for (let a = 0; a < length; a++) {
-            const element = this._children[a];
+            for (let a = 0; a < length; a++) {
+                const element = this._children[a];
 
-            if (element.visible) {
-                element.draw(renderer);
+                if (element.visible) {
+                    element.draw(renderer);
+                }
             }
-        }
 
-        renderer.endFrame();
+            if (afterChildren) {
+                renderer.save();
+                try {
+                    afterChildren(renderer);
+                } finally {
+                    renderer.restore();
+                }
+            }
+            renderer.endFrame();
+        } finally {
+            this._drawing = false;
+        }
     }
 
     /**
@@ -377,10 +408,10 @@ export class Canvas {
     }
 
     /**
-     * @return What draws on this canvas (it's given to the elements' `drawElement()`).
+     * @return The renderer type and a live count of the last frame's lights. Use `draw()` to draw a frame.
      */
-    getRenderer(): Renderer {
-        return this._renderer;
+    getRenderer(): RendererInfo {
+        return this._info;
     }
 
     /**

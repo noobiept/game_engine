@@ -202,6 +202,7 @@ function teardown() {
 /**
  * Leave the game as if the engine was just loaded: no canvas, game loop, callbacks or loop event listeners, and the
  * default settings. For tests, see `resetGame()` in `@drk4/game-engine/testing`.
+ * @internal
  */
 export function _reset() {
     // no `pause` event for this
@@ -452,6 +453,7 @@ export function getFixedTimestep() {
 /**
  * Where the drawing is between the last two steps of the logic (see `setFixedTimestep()`): `0` is the state of the
  * previous step, `1` the last one (always `1` outside of the drawing, or without a fixed timestep).
+ * @internal
  */
 export function _getRenderAlpha() {
     return RENDER_ALPHA;
@@ -460,6 +462,7 @@ export function _getRenderAlpha() {
 /**
  * The number of the last collision check (it goes up right before each one, and isn't reset). The elements keep the
  * number their vertices were calculated with, so they're recalculated on demand after the logic runs.
+ * @internal
  */
 export function _getCheckNumber() {
     return CHECK_NUMBER;
@@ -582,6 +585,7 @@ export function removeElement(element: Element | readonly Element[]) {
  * The elements passed to this function, will only be destroyed after (at the end of the current game loop update, or once the
  * current code finishes when the game loop isn't running).
  * Don't call this directly, use the `Element.destroy()` method instead.
+ * @internal
  */
 export function _safeDestroy(element: Element) {
     TO_BE_DESTROYED.push(element);
@@ -699,6 +703,7 @@ export function removeFromGameLoop(callback: (deltaTime: number) => any) {
 
 /**
  * Tells if a callback is in the game loop (it was added, and wasn't removed or called as a timeout).
+ * @internal
  */
 export function _hasCallback(callback: (deltaTime: number) => any) {
     return CALLBACKS.some(

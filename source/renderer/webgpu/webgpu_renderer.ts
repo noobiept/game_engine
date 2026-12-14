@@ -139,6 +139,7 @@ export class WebGPURenderer implements FrameRenderer {
     protected _uniforms!: GPUBuffer;
     protected _uniform_group!: GPUBindGroup;
     protected _atlas: Atlas | null = null; // made with the first text or drawing
+    protected _isolate_drawings = false; // after a tainted page, keep callbacks off the shared text atlas
     protected _transient: AtlasRegion[] = []; // the parts of the atlas with the `draw2D()` functions of this frame
     protected _scratch: GPUImage[] = []; // the textures of the `draw2D()` functions too big for the atlas, reused in each frame
     protected _scratch_used = 0;
@@ -257,7 +258,15 @@ export class WebGPURenderer implements FrameRenderer {
         const batch = this._batch;
 
         // what was drawn on the atlas in this frame
-        this._atlas?.upload();
+        const failed = this._atlas?.upload();
+        if (failed) {
+            this._isolate_drawings = true;
+            for (const [key, raster] of this._kept) {
+                if (failed.has(raster.image)) {
+                    this._kept.delete(key);
+                }
+            }
+        }
         device.queue.writeBuffer(
             this._uniforms,
             0,
@@ -330,7 +339,10 @@ export class WebGPURenderer implements FrameRenderer {
             pass.setIndexBuffer(gpu.indices(batch.quadCount), "uint32");
 
             for (const draw of batch.draws) {
-                if (drawings.skipped?.has(draw.texture)) {
+                if (
+                    failed?.has(draw.texture) ||
+                    drawings.skipped?.has(draw.texture)
+                ) {
                     continue;
                 }
                 pass.setBindGroup(1, draw.texture.bindGroup);
@@ -823,6 +835,7 @@ export class WebGPURenderer implements FrameRenderer {
             const margin = TEXT_MARGIN * Math.max(1, 1 / scale);
             const drawn = this._rasterize(
                 device,
+                "text",
                 box.left - margin,
                 box.top - margin,
                 box.right - box.left + margin * 2,
@@ -833,6 +846,9 @@ export class WebGPURenderer implements FrameRenderer {
                 d,
                 (ctx) => drawTextLines(ctx, 0, 0, lines, style),
             );
+            if (!drawn) {
+                return;
+            }
 
             raster = { ...drawn, onCanvas: true, frame: this._frame };
             this._kept.set(key, raster);
@@ -890,6 +906,7 @@ export class WebGPURenderer implements FrameRenderer {
         if (raster === undefined) {
             const drawn = this._rasterize(
                 device,
+                "drawing",
                 x,
                 y,
                 width,
@@ -903,6 +920,9 @@ export class WebGPURenderer implements FrameRenderer {
                     draw.draw(ctx);
                 },
             );
+            if (!drawn) {
+                return;
+            }
 
             raster = {
                 ...drawn,
@@ -1062,6 +1082,7 @@ export class WebGPURenderer implements FrameRenderer {
      */
     protected _rasterize(
         device: GPUDevice,
+        kind: "text" | "drawing",
         x: number,
         y: number,
         width: number,
@@ -1111,7 +1132,7 @@ export class WebGPURenderer implements FrameRenderer {
             device,
             pixelsWidth,
             pixelsHeight,
-            true,
+            kind,
             (ctx, originX, originY) => {
                 ctx.setTransform(
                     a * fit,
@@ -1125,6 +1146,9 @@ export class WebGPURenderer implements FrameRenderer {
                 draw(ctx);
             },
         );
+        if (!painted) {
+            return null;
+        }
 
         return {
             ...painted,
@@ -1220,7 +1244,7 @@ export class WebGPURenderer implements FrameRenderer {
             device,
             pixelsWidth,
             pixelsHeight,
-            false,
+            "transient",
             (ctx, originX, originY) => {
                 ctx.setTransform(
                     t.a,
@@ -1236,6 +1260,9 @@ export class WebGPURenderer implements FrameRenderer {
                 draw(ctx);
             },
         );
+        if (!painted) {
+            return;
+        }
 
         this._batch.add(
             painted.image,
@@ -1256,20 +1283,21 @@ export class WebGPURenderer implements FrameRenderer {
      * Draw pixels with the 2d context, in a part of the atlas (copied to the GPU at the end of the frame), or in a
      * texture of their own if they don't fit (copied now).
      *
-     * @param keep If they're kept (a text or a `Drawing2D`), or only for this frame (a `draw2D()` function).
+     * @param kind Text and Drawing2D are cached. A callback is transient, for this frame only.
      * @param paint Draws them with the context, with their top-left corner at the given position.
      */
     protected _paint(
         device: GPUDevice,
         pixelsWidth: number,
         pixelsHeight: number,
-        keep: boolean,
+        kind: "text" | "drawing" | "transient",
         paint: (
             ctx: CanvasRenderingContext2D,
             originX: number,
             originY: number,
         ) => void,
-    ): Painted {
+    ): Painted | null {
+        const keep = kind !== "transient";
         const maxSize = device.limits.maxTextureDimension2D;
         const atlas = (this._atlas ??= new Atlas(
             this._gpu,
@@ -1278,7 +1306,10 @@ export class WebGPURenderer implements FrameRenderer {
         ));
 
         // with a transparent pixel around them, so that the pixels next to them aren't blended in their edges
-        const region = atlas.allocate(pixelsWidth + 2, pixelsHeight + 2);
+        const region =
+            this._isolate_drawings && kind !== "text"
+                ? null
+                : atlas.allocate(pixelsWidth + 2, pixelsHeight + 2);
         let image: GPUImage;
         let x = 0;
         let y = 0;
@@ -1316,7 +1347,13 @@ export class WebGPURenderer implements FrameRenderer {
             canvas.width = width;
             canvas.height = height;
             paint(ctx, 0, 0);
-            this._gpu.upload(canvas, image, canvas.width, canvas.height);
+            if (!this._gpu.uploadCanvas(canvas, image, width, height)) {
+                // Never draw or cache stale pixels from a previously used texture.
+                if (keep) {
+                    this._free.push({ image, frame: this._frame });
+                }
+                return null;
+            }
         }
 
         return {
