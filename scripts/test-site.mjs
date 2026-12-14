@@ -421,6 +421,7 @@ async function checkGemMenu(page) {
     await clickTile(3);
     await clickTile(1);
     assert.match(await menu.textContent(), /Grades must match/);
+    await check();
     await page.keyboard.press("Escape");
     assert.equal(await blue.getAttribute("aria-pressed"), "true");
     await menu.getByRole("slider").press("End");

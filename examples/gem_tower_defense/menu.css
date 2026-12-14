@@ -114,6 +114,8 @@
 
 @media (max-width: 360px) {
     #GemTowerDefense-menu .help {
+        /* Either the heading or the hint can wrap. Reserve two lines for each. */
+        grid-template-rows: 1fr 1fr;
         min-height: 5.6em;
     }
 }
