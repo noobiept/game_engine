@@ -58,13 +58,31 @@
             }
 
             nav {
-                display: grid;
-                gap: 6px;
                 flex: 1 1 auto;
-                grid-auto-rows: max-content;
                 min-height: 0;
                 overflow-y: auto;
                 padding-right: 2px;
+            }
+
+            nav section {
+                display: grid;
+                gap: 6px;
+            }
+
+            nav section + section {
+                margin-top: 14px;
+                border-top: 1px solid #d7dee2;
+                padding-top: 16px;
+            }
+
+            nav h2 {
+                grid-column: 1 / -1;
+                padding: 0 11px;
+                color: #4d5b63;
+                font-size: 12px;
+                font-weight: 600;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
             }
 
             button {
@@ -162,18 +180,26 @@
             @media (max-width: 760px) {
                 .app {
                     grid-template-columns: 1fr;
-                    grid-template-rows: minmax(150px, auto) 1fr;
+                    grid-template-rows: max(150px, 34vh) 1fr;
                 }
 
                 aside {
                     border-right: 0;
                     border-bottom: 1px solid #d7dee2;
-                    max-height: 34vh;
                     padding: 14px;
                 }
 
-                nav {
+                h1 {
+                    margin-bottom: 10px;
+                }
+
+                nav section {
                     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+                }
+
+                header {
+                    gap: 8px;
+                    padding-inline: 12px;
                 }
             }
         </style>
@@ -182,7 +208,14 @@
         <div class="app">
             <aside>
                 <h1>Game Engine Examples</h1>
-                <nav id="examples"></nav>
+                <nav id="examples" aria-label="Examples">
+                    <section id="games" aria-labelledby="games-title">
+                        <h2 id="games-title">Games &amp; Showcases</h2>
+                    </section>
+                    <section id="features" aria-labelledby="features-title">
+                        <h2 id="features-title">Feature Examples</h2>
+                    </section>
+                </nav>
             </aside>
             <main>
                 <header>
@@ -216,28 +249,31 @@
                 return `./examples/runner.html?module=${encodeURIComponent(path)}${renderer}`;
             }
 
-            const examples = [
-                ["Basic", "/examples/basic_example/basic_example.ts"],
-                ["Grid", "/examples/grid/grid.ts"],
-                [
-                    "Collision Filters",
-                    "/examples/collision_detection/collision_detection.ts",
-                ],
-                [
-                    "Transformed Collisions",
-                    "/examples/collision_detection2/collision_detection2.ts",
-                ],
-                [
-                    "Spatial Partition",
-                    "/examples/collision_spatial_partition/collision_spatial_partititon.ts",
-                ],
-                ["Bullets", "/examples/bullets/bullets.ts"],
-                ["Bullet Hell", "/examples/bullet_hell/bullet_hell.ts"],
-                ["Clone", "/examples/clone/clone.ts"],
-                ["Dungeon", "/examples/dungeon/dungeon.ts"],
+            const rippleGarden = [
+                "Ripple Garden",
+                "/examples/ripple_garden/ripple_garden.ts",
+            ];
+            const games = [
                 [
                     "Gem Tower Defense",
                     "/examples/gem_tower_defense/gem_tower_defense.ts",
+                ],
+                rippleGarden,
+                ["Dungeon", "/examples/dungeon/dungeon.ts"],
+                ["Bullet Hell", "/examples/bullet_hell/bullet_hell.ts"],
+                ["Tower Defense", "/examples/tower_defense/tower_defense.ts"],
+                ["Minesweeper", "/examples/minesweeper/main.ts"],
+                ["Snake", "/examples/snake/main.ts"],
+                ["2048", "/examples/2048/main.ts"],
+                ["Game of Life", "/examples/game_of_life/main.ts"],
+            ];
+            const features = [
+                ["Basic", "/examples/basic_example/basic_example.ts"],
+                ["Bullets", "/examples/bullets/bullets.ts"],
+                ["Clone", "/examples/clone/clone.ts"],
+                [
+                    "Collision Filters",
+                    "/examples/collision_detection/collision_detection.ts",
                 ],
                 [
                     "Custom Element",
@@ -248,9 +284,8 @@
                     "/examples/game_loop_callbacks/game_loop_callbacks.ts",
                 ],
                 ["Game Menu", "/examples/game_menu/game_menu.ts"],
-                ["Game of Life", "/examples/game_of_life/main.ts"],
+                ["Grid", "/examples/grid/grid.ts"],
                 ["Message", "/examples/message/message.ts"],
-                ["Minesweeper", "/examples/minesweeper/main.ts"],
                 ["Mouse Move", "/examples/mouse_move/mouse_move.ts"],
                 [
                     "Multiple Canvas",
@@ -262,23 +297,28 @@
                 ],
                 ["Preload", "/examples/preload/preload.ts"],
                 ["Preload Error", "/examples/preload_error/preload_error.ts"],
-                ["Ripple Garden", "/examples/ripple_garden/ripple_garden.ts"],
-                ["Snake", "/examples/snake/main.ts"],
                 ["Sound", "/examples/sound/sound.ts"],
+                [
+                    "Spatial Partition",
+                    "/examples/collision_spatial_partition/collision_spatial_partititon.ts",
+                ],
                 ["Sprite", "/examples/sprite/sprite.ts"],
                 [
                     "Sprite Animation",
                     "/examples/sprite_animation/sprite_animation.ts",
                 ],
-                ["Tower Defense", "/examples/tower_defense/tower_defense.ts"],
+                [
+                    "Transformed Collisions",
+                    "/examples/collision_detection2/collision_detection2.ts",
+                ],
                 ["Tween", "/examples/tween/tween.ts"],
                 [
                     "Tween Override",
                     "/examples/tween_override/tween_override.ts",
                 ],
                 ["Z-Order", "/examples/z_order/z_order.ts"],
-                ["2048", "/examples/2048/main.ts"],
             ];
+            const examples = [...games, ...features];
 
             const nav = document.querySelector("#examples");
             const preview = document.querySelector("#preview");
@@ -286,7 +326,7 @@
             const open = document.querySelector("#open");
             const rendererSelect = document.querySelector("#renderer");
             const status = document.querySelector("#status");
-            let current = examples[0][1];
+            let current = rippleGarden[1];
 
             function showStatus(text, error) {
                 status.textContent = text;
@@ -295,7 +335,7 @@
 
             function select(path) {
                 const example =
-                    examples.find((item) => item[1] === path) || examples[0];
+                    examples.find((item) => item[1] === path) || rippleGarden;
                 const url = getExampleUrl(example[1]);
                 const renderer =
                     rendererSelect.value === "2d"
@@ -321,14 +361,19 @@
                 }
             }
 
-            for (const [name, path] of examples) {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.textContent = name;
-                button.dataset.path = path;
-                button.addEventListener("click", () => select(path));
-                nav.appendChild(button);
+            function addExamples(section, items) {
+                for (const [name, path] of items) {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.textContent = name;
+                    button.dataset.path = path;
+                    button.addEventListener("click", () => select(path));
+                    section.appendChild(button);
+                }
             }
+
+            addExamples(document.querySelector("#games"), games);
+            addExamples(document.querySelector("#features"), features);
 
             // the example says which renderer draws it (or why it couldn't start)
             window.addEventListener("message", (event) => {
@@ -362,7 +407,10 @@
                 rendererSelect.value = initialRenderer;
             }
 
-            select(location.hash.slice(1) || examples[0][1]);
+            select(location.hash.slice(1));
+            nav.querySelector('[aria-current="page"]').scrollIntoView({
+                block: "nearest",
+            });
         </script>
     </body>
 </html>

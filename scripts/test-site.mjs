@@ -16,12 +16,19 @@ try {
     const page = await browser.newPage();
     const base = server.resolvedUrls.local[0];
     await page.goto(base + "playground/");
-    const examples = await page.locator("nav button").all();
-    assert.ok(examples.length > 0, "No examples in the playground");
+    const games = page.getByRole("region", { name: "Games & Showcases" });
+    const features = page.getByRole("region", { name: "Feature Examples" });
+    const current = 'button[aria-current="page"]';
+    assert.equal(await games.locator(current).innerText(), "Ripple Garden");
+    const names = await features.getByRole("button").allTextContents();
+    assert.equal(names[0], "Basic");
+    assert.deepEqual(names, [...names].sort());
 
+    const examples = await page.locator("nav button").all();
     for (const button of examples) {
         const name = await button.innerText();
         await button.click();
+        assert.equal(await page.locator(current).innerText(), name);
         const status = page.locator("#status");
         await status.waitFor({ state: "visible", timeout: 10000 });
         assert.equal(
@@ -36,6 +43,23 @@ try {
             .waitFor({ timeout: 10000 });
     }
     console.log(`Started all ${examples.length} examples on the static site.`);
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    const path = "/examples/collision_detection2/collision_detection2.ts";
+    await page.goto(`${base}playground/?renderer=auto#${path}`);
+    const selected = features.locator(current);
+    assert.equal(await selected.innerText(), "Transformed Collisions");
+    const nav = await page.locator("nav").boundingBox();
+    const button = await selected.boundingBox();
+    assert.ok(
+        button.y >= nav.y && button.y + button.height <= nav.y + nav.height + 1,
+    );
+    assert.ok(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    const open = new URL(await page.locator("#open").evaluate((el) => el.href));
+    assert.equal(open.searchParams.get("module"), path);
+    assert.equal(open.searchParams.get("renderer"), "auto");
 
     const run = (name, entry = name) =>
         page.goto(

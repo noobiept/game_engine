@@ -164,6 +164,8 @@ they draw, and `Game.init()` has to be awaited: see the
   from one to the next). Every bolt, hit, spark and chain is a light that
   comes and goes (`Flash` and `Sparks`), so a busy wave has hundreds of them:
   change the sparks per hit to compare the renderers.
+- The playground opens Ripple Garden by default. The sidebar groups the
+  examples under Games & Showcases and Feature Examples.
 - The examples page has a switch for the renderer (the 2D canvas, WebGPU or
   auto), and shows which one draws the example, or why it didn't start. The
   `bullet_hell` example fires up to 50,000 bullets, and shows the time the
