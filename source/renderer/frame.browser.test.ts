@@ -155,6 +155,52 @@ test("an oversized WebGPU canvas preserves the game or falls back to Canvas 2D",
     expect(pixel()).toEqual(blue);
 });
 
+test.each(["2d", "webgpu"] as const)(
+    "%s isolates rectangle strokes from custom drawing and outlined text",
+    async (type) => {
+        const canvas = await setup(type);
+        canvas.updateDimensions(160, 64);
+
+        function capture(withRect: boolean) {
+            let lineWidth = 0;
+            let strokeStyle: CanvasRenderingContext2D["strokeStyle"] = "";
+            canvas.draw((r) => {
+                if (withRect) {
+                    r.strokeRect(8, 8, 14, 14, "white", 8);
+                }
+                r.draw2D(0, 40, 5, 5, (ctx) => {
+                    lineWidth = ctx.lineWidth;
+                    strokeStyle = ctx.strokeStyle;
+                });
+                r.drawText(40, 8, ["Score"], {
+                    color: "white",
+                    font: "32px monospace",
+                    fill: false,
+                    textAlign: "left",
+                    textBaseline: "top",
+                    lineHeight: 36,
+                });
+            });
+            // Compare only the text, against the same renderer without the rectangle.
+            const ctx = context(160, 64);
+            ctx.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
+            const pixels = ctx.getImageData(32, 0, 128, 64).data;
+            return { lineWidth, strokeStyle, pixels };
+        }
+
+        const baseline = capture(false);
+        expect(baseline.lineWidth).toBe(1);
+        expect(baseline.pixels.some((value) => value > 0)).toBe(true);
+        const afterRect = capture(true);
+        expect.soft(afterRect.lineWidth).toBe(baseline.lineWidth);
+        expect.soft(afterRect.strokeStyle).toBe(baseline.strokeStyle);
+        const mismatch = afterRect.pixels.findIndex(
+            (value, i) => value !== baseline.pixels[i],
+        );
+        expect(mismatch).toBe(-1);
+    },
+);
+
 test("WebGPU matches Canvas 2D for thick, reversed and zero-size outlines", async () => {
     async function draw(type: Game.RendererType) {
         await setup(type);

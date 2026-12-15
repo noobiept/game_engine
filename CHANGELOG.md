@@ -11,6 +11,14 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Canvas 2D, `strokeRect()` now restores the previous stroke width and
+  color. A thick rectangle outline could also thicken outlined text and
+  affect custom `draw2D()` calls in the same frame.
+- `Sparks.clone()` copies the original burst and restarts it without
+  consuming random numbers.
+
 ## [5.0.0] - 2026-12-15
 
 The elements draw through a renderer instead of the canvas' 2d context, and

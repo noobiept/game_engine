@@ -4,6 +4,8 @@ import * as Game from "./game.js";
 import type { Renderer } from "./renderer/renderer.js";
 import { hasReached } from "./time.js";
 
+const CLONE_FROM = Symbol("cloneFrom");
+
 export interface SparksArgs extends ElementArgs {
     count: number; // how many sparks
     color?: string; // the sparks' color (a CSS color, `"#ffd27a"` by default)
@@ -15,6 +17,8 @@ export interface SparksArgs extends ElementArgs {
     intensity?: number; // how bright their lights are (`1.2` by default)
     /** A generator from `seededRandom()` or a function like `Math.random` (the default). */
     random?: Utilities.SeededRandom | (() => number);
+    /** @internal */
+    [CLONE_FROM]?: Sparks;
 }
 
 /**
@@ -47,20 +51,13 @@ export class Sparks extends Element {
     readonly light: number;
     readonly intensity: number;
 
-    protected _sparks: number[] = []; // for each spark: its direction (x and y), its distance, and its duration
+    protected _sparks: number[]; // for each spark: its direction (x and y), its distance, and its duration
     protected _duration = 0; // of the longest spark
     protected _time = 0;
     protected _previous_time = 0;
 
     constructor(args: SparksArgs) {
         super(args);
-
-        const random =
-            typeof args.random === "function"
-                ? args.random
-                : (args.random?.next ?? Math.random);
-        const distance = args.distance ?? 40;
-        const duration = args.duration ?? 0.7;
 
         this.count = Math.max(0, Math.floor(args.count));
         this.color = args.color ?? "#ffd27a";
@@ -70,6 +67,21 @@ export class Sparks extends Element {
         this.intensity = args.intensity ?? 1.2;
         this._has_logic = true;
 
+        const original = args[CLONE_FROM];
+        if (original) {
+            this._sparks = original._sparks.slice();
+            this._duration = original._duration;
+            return;
+        }
+
+        const random =
+            typeof args.random === "function"
+                ? args.random
+                : (args.random?.next ?? Math.random);
+        const distance = args.distance ?? 40;
+        const duration = args.duration ?? 0.7;
+
+        this._sparks = [];
         for (let a = 0; a < this.count; a++) {
             const angle = random() * 2 * Math.PI;
             const sparkDuration = duration * (0.5 + 0.5 * random());
@@ -167,10 +179,9 @@ export class Sparks extends Element {
             size: this.size,
             light: this.light,
             intensity: this.intensity,
+            [CLONE_FROM]: this,
         });
 
-        sparks._sparks = this._sparks.slice();
-        sparks._duration = this._duration;
         this._copyPropertiesTo(sparks);
 
         return sparks;

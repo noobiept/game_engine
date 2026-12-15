@@ -251,9 +251,16 @@ export class Canvas2DRenderer implements FrameRenderer {
         color: string,
         lineWidth = 1,
     ) {
-        this._ctx.lineWidth = lineWidth;
-        this._ctx.strokeStyle = color;
-        this._ctx.strokeRect(x, y, width, height);
+        const ctx = this._ctx;
+
+        ctx.save();
+        try {
+            ctx.lineWidth = lineWidth;
+            ctx.strokeStyle = color;
+            ctx.strokeRect(x, y, width, height);
+        } finally {
+            ctx.restore();
+        }
     }
 
     fillCircle(x: number, y: number, radius: number, color: string) {

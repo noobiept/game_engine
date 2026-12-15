@@ -107,12 +107,16 @@ describe("Canvas2DRenderer", function () {
         expect(log).toEqual([
             ["fillStyle =", "red"],
             ["fillRect", 1, 2, 3, 4],
+            ["save"],
             ["lineWidth =", 1],
             ["strokeStyle =", "blue"],
             ["strokeRect", 5, 6, 7, 8],
+            ["restore"],
+            ["save"],
             ["lineWidth =", 3],
             ["strokeStyle =", "green"],
             ["strokeRect", 5, 6, 7, 8],
+            ["restore"],
         ]);
     });
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { seededRandom } from "@drk4/utilities";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Canvas } from "./canvas";
 import { Rectangle } from "./rectangle";
@@ -189,6 +190,22 @@ describe("Sparks", function () {
         expect(sparks.intersect(50, 50)).toEqual([]);
     });
 
+    test("cloning consumes no random numbers", function () {
+        const random = seededRandom(17);
+        const sparks = new Sparks({ count: 6, random });
+        const state = random.getState();
+        const globalRandom = vi.spyOn(Math, "random");
+
+        const clone = sparks.clone();
+
+        expect(globalRandom).not.toHaveBeenCalled();
+        expect(random.getState()).toBe(state);
+        expect(clone["_sparks"]).not.toBe(sparks["_sparks"]);
+        sparks.logic(0.1);
+        clone.logic(0.1);
+        expect(drawn(clone)).toEqual(drawn(sparks));
+    });
+
     test("a clone has the same sparks, from the start", function () {
         const sparks = new Sparks({
             x: 10,
@@ -199,8 +216,12 @@ describe("Sparks", function () {
             size: 2,
             light: 10,
             intensity: 1.5,
+            duration: 2,
+            random: numbers(0, 0.5, 1), // each lasts 1.5 seconds
         });
 
+        sparks.opacity = 0.5;
+        sparks.scaleX = 2;
         sparks.logic(0.1);
 
         const clone = sparks.clone();
@@ -215,10 +236,18 @@ describe("Sparks", function () {
             size: 2,
             light: 10,
             intensity: 1.5,
+            opacity: 0.5,
+            scaleX: 2,
         });
         expect(drawn(clone)).not.toEqual(drawn(sparks)); // at the start
 
         clone.logic(0.1);
         expect(drawn(clone)).toEqual(drawn(sparks));
+
+        clone.logic(1.39);
+        expect(clone.isDestroyed()).toBe(false);
+        clone.logic(0.01);
+        expect(clone.isDestroyed()).toBe(true);
+        expect(sparks.isDestroyed()).toBe(false);
     });
 });
