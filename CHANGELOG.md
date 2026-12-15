@@ -11,6 +11,8 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-15
+
 ### Added
 
 - `renderer.strokeCircle(x, y, radius, color, lineWidth)` centers the outline
@@ -850,7 +852,8 @@ pass of breaking API-consistency cleanups.
 - A suspended `AudioContext` is now resumed automatically when a sound starts,
   so audio becomes audible after the first user interaction.
 
-[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.0.0...HEAD
+[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.1.0...HEAD
+[5.1.0]: https://github.com/noobiept/game_engine/releases/tag/v5.1.0
 [5.0.0]: https://github.com/noobiept/game_engine/releases/tag/v5.0.0
 [4.5.0]: https://github.com/noobiept/game_engine/releases/tag/v4.5.0
 [4.4.0]: https://github.com/noobiept/game_engine/releases/tag/v4.4.0
