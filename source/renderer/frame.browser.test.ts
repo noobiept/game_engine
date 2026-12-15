@@ -168,6 +168,10 @@ test("WebGPU matches Canvas 2D for thick, reversed and zero-size outlines", asyn
             r.strokeRect(56, 56, 0, 0, color, 4);
         });
         const ctx = context(64, 64);
+        // Compare visible colors. At a nearly transparent edge, a single
+        // alpha step can change the unpremultiplied red channel by 255.
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, 64, 64);
         ctx.drawImage(Game.getCanvas().getHtmlCanvasElement(), 0, 0);
         return ctx.getImageData(0, 0, 64, 64).data;
     }
@@ -176,7 +180,13 @@ test("WebGPU matches Canvas 2D for thick, reversed and zero-size outlines", asyn
     const mismatch = actual.findIndex(
         (value, i) => Math.abs(value - expected[i]) > 2,
     );
-    expect(mismatch).toBe(-1);
+    const index = Math.floor(mismatch / 4);
+    const rgba = (data: Uint8ClampedArray) =>
+        data.slice(index * 4, index * 4 + 4).join(", ");
+    expect(
+        mismatch,
+        `Pixel (${index % 64}, ${Math.floor(index / 64)}) differs. WebGPU [${rgba(actual)}], Canvas 2D [${rgba(expected)}]`,
+    ).toBe(-1);
 });
 
 test("a cross-origin draw2D image cannot break subsequent WebGPU frames", async () => {

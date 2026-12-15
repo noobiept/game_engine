@@ -335,6 +335,29 @@ describe("WebGPURenderer", function () {
         ]);
     });
 
+    test("thick, reversed and zero-size outlines cover each point once", function () {
+        renderer.beginFrame();
+        const color = "rgba(255,0,0,0.5)";
+        renderer.strokeRect(8, 8, 24, 4, color, 12);
+        renderer.strokeRect(48, 8, 4, 24, color, 12);
+        renderer.strokeRect(32, 48, -24, -20, color, 4);
+        renderer.strokeRect(44, 44, 0, 10, color, 4);
+        renderer.strokeRect(8, 58, 24, 0, color, 4);
+        renderer.strokeRect(56, 56, 0, 0, color, 4);
+        renderer.endFrame();
+
+        expect(drawnQuads().map(bounds)).toEqual([
+            [2, 2, 38, 18],
+            [42, 2, 58, 38],
+            [6, 26, 34, 30],
+            [6, 46, 34, 50],
+            [6, 30, 10, 46],
+            [30, 30, 34, 46],
+            [42, 44, 46, 54],
+            [8, 56, 32, 60],
+        ]);
+    });
+
     test("a circle is a quad a pixel bigger, marked as a circle (none without a radius)", function () {
         renderer.beginFrame();
         renderer.fillCircle(50, 50, 10, "#0000ff");
