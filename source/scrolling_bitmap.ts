@@ -188,6 +188,7 @@ export class ScrollingBitmap extends Bitmap {
             );
         }
 
+        this._drawLight(renderer);
         renderer.restore();
     }
 
@@ -229,6 +230,7 @@ export class ScrollingBitmap extends Bitmap {
             );
         }
 
+        this._drawLight(renderer);
         renderer.restore();
     }
 
@@ -256,6 +258,7 @@ export class ScrollingBitmap extends Bitmap {
             x: this.x,
             y: this.y,
             image: this._image,
+            light: this.light,
             direction: this._direction,
             step: this._step,
             interval: this._interval,

@@ -18,6 +18,7 @@ function normalizeChildren(args: (Element | readonly Element[])[]): Element[] {
 
 export interface ContainerArgs extends ElementArgs {
     children?: Element | readonly Element[];
+    paused?: boolean;
 }
 
 /**
@@ -47,12 +48,18 @@ export interface ContainerArgs extends ElementArgs {
  * Examples -- `basic_example`, `clone`, `minesweeper`
  */
 export class Container extends Element {
+    /**
+     * Skip child logic while continuing to draw and dispatch events. Resuming uses only the next step's time.
+     * Collisions, separately scheduled callbacks and tweens still run.
+     */
+    paused: boolean;
     protected _children: Element[];
     protected _size_changed = false; // children were added/removed since the size was calculated
 
     constructor(args?: ContainerArgs) {
         super(args);
 
+        this.paused = args?.paused ?? false;
         this._children = [];
         this._has_logic = true;
 
@@ -541,6 +548,10 @@ export class Container extends Element {
      * @param deltaTime Time elapsed since the last update.
      */
     override logic(deltaTime: number) {
+        if (this.paused) {
+            return;
+        }
+
         // go through a copy, since the logic code can add/remove elements
         const children = this._children.slice();
 
@@ -612,6 +623,7 @@ export class Container extends Element {
             x: this.x,
             y: this.y,
             children: children,
+            paused: this.paused,
         });
         this._copyPropertiesTo(container);
 

@@ -237,7 +237,7 @@ explosion.play("boom", { loop: false, destroyOnEnd: true });
 
 Add listeners to any element. The mouse events are `click`, `mousedown`, `mouseup`, `mouseover`, `mouseout`, and `mousemove`.
 
-The engine accounts for CSS scaling on each canvas when it checks which element is under the mouse. `Game.getMousePosition()` still returns client coordinates.
+For drags, use `canvas.clientToCanvas(event.clientX, event.clientY)` with a mouse or pointer event. It uses the same offset and CSS scale as clicks and hover, even if the canvas stretches more on one axis. An axis with no layout size uses one canvas pixel per client pixel. Coordinates can extend outside the canvas. `Game.getMousePosition()` still returns client coordinates.
 
 ```ts
 const button = new Game.Rectangle({
@@ -324,6 +324,10 @@ The ease function (the third argument of `to()`) changes the speed along the way
 Try [Tween Override](https://noobiept.github.io/game_engine/playground/#/examples/tween_override/tween_override.ts) in the playground. Click a track to interrupt a four-second slide with a half-second move. Green cancels both the slide and the pulse. Blue cancels only the slide. Red keeps both tweens running, so it jumps back to where the original slide has reached when the short move ends.
 
 ## Game loop
+
+Set `effects.paused = true` on a `Game.Container` to freeze its children's updates while keeping the scene visible and controls responsive. Set it to `false` to resume from the next step. No time accumulates, and nested containers keep their own pause settings. You can also start with `new Game.Container({ paused: true })`.
+
+This flag only skips the child updates inside `Container.logic()`. An override's own code still runs when the container receives an update. Collision checks, input, tweens, and separately scheduled callbacks continue. To freeze a timer with its element, advance a `Game.Cooldown` in the child's `logic()`.
 
 Run your own logic on the loop with `Game.addToGameLoop()`. The callback receives `deltaTime`, the number of seconds since the last update. By default it runs every tick; pass a `delay` in seconds to run on an interval.
 
@@ -490,7 +494,7 @@ With WebGPU:
 
 ### Drawing a frame by hand
 
-`canvas.getRenderer()` returns read-only information about the canvas (`type` and `lightCount`). Each frame, the canvas gives its renderer to the elements' `drawElement()` methods. To draw a frame by hand, pass a synchronous callback to `canvas.draw()`. The canvas clears the previous frame, draws its visible children, runs the callback, then applies lighting and presents the result.
+`canvas.getRenderer()` returns read-only information about the canvas (`type`, `lightCount`, and optional frame statistics). Each frame, the canvas gives its renderer to the elements' `drawElement()` methods. To draw a frame by hand, pass a synchronous callback to `canvas.draw()`. The canvas clears the previous frame, draws its visible children, runs the callback, then applies lighting and presents the result.
 
 ```ts
 const overlay = new Game.Canvas({ width: 400, height: 400 });
@@ -498,12 +502,45 @@ Game.addCanvas(overlay);
 overlay.updateOnLoop = false; // Keep the frame until we draw this canvas again.
 overlay.draw((renderer) => {
     renderer.fillRect(10, 10, 100, 6, "seagreen");
+    renderer.strokeCircle(100, 100, 50, "navy", 3);
+    renderer.strokeCircle(100, 100, 50, "white", 1.5);
 });
 ```
 
+Both rings follow the same 50-pixel radius. The stroke extends half its width on either side, and scales with the circle. Omit the width for a one-pixel stroke.
+
 Use the renderer only during the callback. For something that should appear on every update, use a [custom element](#custom-elements).
 
+### Outlined text
+
+Set `strokeColor` to outline each line just before filling it. `strokeWidth` defaults to one pixel. With `fill: false`, the renderer draws only the outline, using `color` when `strokeColor` is omitted. A non-positive width turns off the stroke. The outline extends outside the text's layout and hit box. These options also work in `renderer.drawText()`.
+
+```ts
+Game.addElement(
+    new Game.Text({
+        x: 200,
+        y: 120,
+        text: "Wave complete\nScore 1200",
+        textAlign: "center",
+        fontSize: 28,
+        color: "white",
+        strokeColor: "#18293e",
+        strokeWidth: 5,
+    }),
+);
+```
+
+### Frame statistics
+
+Set `canvas.collectStats = true` to count work on that canvas starting with the next frame. After drawing, read `canvas.getRenderer().stats`. Each completed frame replaces the previous snapshot with a new read-only one. Counters start at zero each frame. The result is `null` before the first measured frame and after a frame with collection off (the default).
+
+- `drawCalls` counts Canvas 2D paint operations or WebGPU draw commands after batching, including lighting. On Canvas 2D a `draw2D()` callback counts once. Commands inside a game's GPU render pass are outside the count.
+- `textureUploads` counts successful WebGPU uploads of images, standalone rasters and changed atlas pages. Multiple drawings on one page can share an upload.
+- `drawingCacheHits`, `drawingCacheMisses`, `textCacheHits` and `textCacheMisses` count WebGPU raster lookups for `Drawing2D` objects and text. Plain callbacks bypass the cache. Canvas 2D reports zero uploads and cache lookups.
+
 ## Lights
+
+Set `canvas.backgroundColor` to a CSS color to paint the whole canvas before its children. Lighting applies to the background too. With `null` (the default), unpainted pixels stay transparent on an unlit canvas and black on a lit one. You can pass `backgroundColor`, `ambientLight` and `collectStats` to `Game.init()` or `new Game.Canvas()`.
 
 The canvas reads `canvas.ambientLight` at the start of each frame. A change made while drawing takes effect on the next frame. Custom elements can add lights with `renderer.drawLight()` and read the last frame's `renderer.lightCount`.
 
@@ -555,6 +592,8 @@ Game.addElement(
 ```
 
 A `Sparks` element draws all of its sparks itself (they aren't elements), so a burst is cheap. Each spark flies in a random direction, from a third of its `distance` to all of it, and lasts from half of its `duration` to all of it. Its `random` option accepts a function such as `Math.random` (the default) or a generator from the utilities' `seededRandom(42)` for reproducible bursts.
+
+A `Bitmap`, `Sprite` or `ScrollingBitmap` can carry a centered light. For example, set `sprite.light = { radius: 24, color: "orange", intensity: 1, falloff: 1.5 }` or pass `light` at construction. It follows the interpolated transform, opacity and visibility of the image. Set `sprite.light = null` to switch it off. Removing the image also removes its light.
 
 To see how many lights a game draws, the renderer has the count of the last frame: `Game.getCanvas().getRenderer().lightCount`.
 

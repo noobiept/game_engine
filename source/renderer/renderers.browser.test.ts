@@ -629,6 +629,44 @@ describe("the 2d context and WebGPU draw the same", function () {
         }, EXACT);
     });
 
+    test("multiline text and outline-only text redraw after stroke width and color changes", async () => {
+        await expectSameWithBoth(() => {
+            const text = new Game.Text({
+                x: 100,
+                y: 52,
+                text: "Score\n100",
+                textAlign: "center",
+                textBaseline: "middle",
+                fontSize: 28,
+                color: "gold",
+                strokeColor: "red",
+                strokeWidth: 2,
+            });
+            text.scaleX = 1.5;
+            text.opacity = 0.6;
+            Game.addElement(text);
+            return () => {
+                text.strokeWidth = 14;
+            };
+        }, EXACT);
+
+        await expectSameWithBoth(() => {
+            const text = new Game.Text({
+                x: 20,
+                y: 40,
+                text: "Score",
+                fontSize: 32,
+                fill: false,
+                strokeColor: "red",
+                strokeWidth: 5,
+            });
+            Game.addElement(text);
+            return () => {
+                text.strokeColor = "blue";
+            };
+        }, EXACT);
+    });
+
     test("texts: turned", async function () {
         await expectSameWithBoth(function () {
             const turned = new Game.Text({

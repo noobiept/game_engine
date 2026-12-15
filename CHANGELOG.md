@@ -11,6 +11,26 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+### Added
+
+- `renderer.strokeCircle(x, y, radius, color, lineWidth)` centers the outline
+  on the radius. It supports fractional widths and defaults to one pixel.
+  WebGPU batches rings with other shapes. `RecordingRenderer` records them.
+- `Text` and `renderer.drawText()` accept `strokeColor` and `strokeWidth`.
+  Each line can have both an outline and a fill. `fill: false` still draws
+  only the outline.
+- `canvas.clientToCanvas(clientX, clientY)` converts pointer positions with
+  the same offset and CSS scaling as click and hover events.
+- `container.paused` skips child updates without accumulating time. Drawing,
+  input, collision checks and separately scheduled tweens continue.
+- `canvas.backgroundColor` fills the canvas before its children and lighting.
+  `Game.init()` also accepts the canvas options, including `ambientLight`.
+- `Bitmap`, `Sprite` and `ScrollingBitmap` accept an optional centered `light`
+  that follows the image's transform, visibility and opacity.
+- Set `canvas.collectStats = true` to read draw calls, WebGPU uploads and
+  cache hits and misses from `canvas.getRenderer().stats` after each frame.
+  See the [migration guide](MIGRATION.md) for custom renderer implementations.
+
 ### Fixed
 
 - On Canvas 2D, `strokeRect()` now restores the previous stroke width and

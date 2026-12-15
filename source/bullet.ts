@@ -123,6 +123,7 @@ export class Bullet extends Container {
             x: this.x,
             y: this.y,
             children: children,
+            paused: this.paused,
             movementSpeed: this.movement?.movementSpeed ?? 0,
             damage: this.damage,
         });

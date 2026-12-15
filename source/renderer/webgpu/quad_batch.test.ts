@@ -20,7 +20,7 @@ function vertices(batch: QuadBatch<unknown>) {
             color: uints[index + 4],
             localX: floats[index + 5],
             localY: floats[index + 6],
-            circle: uints[index + 7],
+            inner: floats[index + 7],
         });
     }
 
@@ -36,10 +36,10 @@ describe("QuadBatch", function () {
         expect(batch.quadCount).toBe(1);
         expect(batch.byteLength).toBe(4 * VERTEX_SIZE);
         expect(vertices(batch)).toEqual([
-            expect.objectContaining({ x: 10, y: 20, color: 7, circle: 0 }),
-            expect.objectContaining({ x: 40, y: 20, color: 7, circle: 0 }),
-            expect.objectContaining({ x: 40, y: 60, color: 7, circle: 0 }),
-            expect.objectContaining({ x: 10, y: 60, color: 7, circle: 0 }),
+            expect.objectContaining({ x: 10, y: 20, color: 7, inner: -1 }),
+            expect.objectContaining({ x: 40, y: 20, color: 7, inner: -1 }),
+            expect.objectContaining({ x: 40, y: 60, color: 7, inner: -1 }),
+            expect.objectContaining({ x: 10, y: 60, color: 7, inner: -1 }),
         ]);
         expect(vertices(batch).map((vertex) => [vertex.u, vertex.v])).toEqual(
             [
@@ -86,13 +86,13 @@ describe("QuadBatch", function () {
             vertices(batch).map((vertex) => [
                 vertex.localX,
                 vertex.localY,
-                vertex.circle,
+                vertex.inner,
             ]),
         ).toEqual([
-            [-1.5, -1.5, 1],
-            [1.5, -1.5, 1],
-            [1.5, 1.5, 1],
-            [-1.5, 1.5, 1],
+            [-1.5, -1.5, 0],
+            [1.5, -1.5, 0],
+            [1.5, 1.5, 0],
+            [-1.5, 1.5, 0],
         ]);
     });
 

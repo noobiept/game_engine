@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as Game from "./game";
+import { Container } from "./container";
 import { Rectangle } from "./rectangle";
 import { Tween } from "./tween";
 import {
@@ -417,6 +418,52 @@ describe("Game loop events (pause/resume)", function () {
 });
 
 describe("Game.step()", function () {
+    test("initial canvas options and statistics apply at frame boundaries", async () => {
+        await Game.init({
+            container: document.body,
+            width: 50,
+            height: 50,
+            collectStats: true,
+            backgroundColor: "white",
+            ambientLight: "black",
+        });
+        Game.stopGameLoop();
+        const canvas = Game.getCanvas();
+        const info = canvas.getRenderer();
+        canvas.draw((r) => r.strokeCircle(4, 4, 4, "#ffffff"));
+        expect(info.stats?.drawCalls).toBe(6);
+        const previous = info.stats;
+        expect(() =>
+            canvas.draw(() => {
+                throw new Error("stop");
+            }),
+        ).toThrow("stop");
+        expect(info.stats).toBe(previous);
+        canvas.draw(() => {
+            canvas.collectStats = false;
+        });
+        expect(info.stats?.drawCalls).toBe(5);
+        canvas.draw();
+        expect(info.stats).toBeNull();
+    });
+
+    test("paused containers still participate in tweens and collision checks", () => {
+        Game.stopGameLoop();
+        const args = { width: 10, height: 10, color: "red", y: 25 };
+        const child = new Rectangle({ ...args, category: 1, collidesWith: 2 });
+        const wall = new Rectangle({ ...args, x: 50, category: 2 });
+        const hit = vi.fn();
+        child.addEventListener("collision", hit);
+        Game.addElement([
+            new Container({ paused: true, children: child }),
+            wall,
+        ]);
+        new Tween(child).to({ x: 50 }, 1).start();
+        Game.step(1);
+        expect(child.x).toBe(50);
+        expect(hit).toHaveBeenCalledOnce();
+    });
+
     test("updates the game once by hand (the callbacks, tweens and logic)", function () {
         Game.stopGameLoop();
 

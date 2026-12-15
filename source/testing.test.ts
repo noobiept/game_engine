@@ -70,6 +70,16 @@ describe("@drk4/game-engine/testing", function () {
         expect(renderer.callsTo("fillRect")).toEqual([]);
     });
 
+    test("RecordingRenderer records rings with default and fractional widths", () => {
+        const renderer = new RecordingRenderer();
+        renderer.strokeCircle(1, 2, 3, "red");
+        renderer.strokeCircle(4, 5, 6, "blue", 1.5);
+        expect(renderer.callsTo("strokeCircle")).toEqual([
+            [1, 2, 3, "red"],
+            [4, 5, 6, "blue", 1.5],
+        ]);
+    });
+
     test("RecordingRenderer's lightCount is how many times drawLight() was called", function () {
         const renderer = new RecordingRenderer();
 

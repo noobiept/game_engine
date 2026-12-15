@@ -121,6 +121,63 @@ describe("how the elements draw themselves", function () {
         ]);
     });
 
+    test("bitmap lights share the image transform and are cloned independently", () => {
+        const image = makeImage(40, 20);
+        const light = {
+            radius: 10,
+            color: "lime",
+            intensity: 0.75,
+            falloff: 0,
+        };
+        const bitmap = new Bitmap({ image, light, x: 12, y: 13 });
+        bitmap.opacity = 0.5;
+        bitmap.scaleX = -2;
+        const clone = bitmap.clone();
+        expect(clone.light).toEqual(light);
+        expect(clone.light).not.toBe(bitmap.light);
+        bitmap.light = null;
+        clone.draw(renderer);
+        expect(renderer.calls.map((call) => call.method)).toEqual([
+            "save",
+            "multiplyOpacity",
+            "translate",
+            "rotate",
+            "scale",
+            "drawImage",
+            "drawLight",
+            "restore",
+        ]);
+        expect(renderer.callsTo("multiplyOpacity")).toEqual([[0.5]]);
+        expect(renderer.callsTo("scale")).toEqual([[-2, 1]]);
+        bitmap.draw(renderer);
+        expect(renderer.callsTo("drawLight")).toEqual([
+            [0, 0, 10, "lime", 0.75, 0],
+        ]);
+    });
+
+    test("sprites and split scrolling images keep one centered light when cloned", () => {
+        const args = { image: makeImage(40, 20), light: { radius: 12 } };
+        const sprite = new Sprite({ ...args, frameWidth: 10, frameHeight: 10 });
+        sprite.clone().draw(renderer);
+        for (const direction of [
+            ScrollingBitmapArgs.Direction.left,
+            ScrollingBitmapArgs.Direction.top,
+        ]) {
+            const scrolling = new ScrollingBitmap({
+                ...args,
+                step: 4,
+                direction,
+                interval: 0.1,
+            });
+            scrolling.logic(0.1);
+            scrolling.clone().draw(renderer);
+        }
+        expect(renderer.callsTo("drawImage")).toHaveLength(5);
+        expect(renderer.callsTo("drawLight")).toEqual(
+            Array(3).fill([0, 0, 12, "white", 1, 2]),
+        );
+    });
+
     test("a scrolling bitmap draws its image in two parts, split where it scrolled to", function () {
         const image = makeImage(40, 20);
         const horizontal = new ScrollingBitmap({
@@ -189,6 +246,25 @@ describe("how the elements draw themselves", function () {
                 ],
             }),
         );
+    });
+
+    test("a text clone preserves its outline without changing the layout box", () => {
+        const text = new Text({
+            text: "Score",
+            color: "white",
+            strokeColor: "black",
+            strokeWidth: 3,
+        });
+        const clone = text.clone();
+        text.strokeWidth = 12;
+        expect(clone.width).toBe(text.width);
+        clone.draw(renderer);
+        expect(renderer.callsTo("drawText")[0][3]).toMatchObject({
+            color: "white",
+            fill: true,
+            strokeColor: "black",
+            strokeWidth: 3,
+        });
     });
 
     test("a container draws its visible children inside its own coordinate system", function () {

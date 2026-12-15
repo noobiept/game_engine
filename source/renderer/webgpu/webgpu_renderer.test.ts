@@ -128,7 +128,7 @@ function drawnQuads() {
                 v: floats[index + 3],
                 alpha: uints[index + 4] >>> 24,
                 local: floats[index + 5],
-                circle: uints[index + 7],
+                inner: floats[index + 7],
             });
         }
 
@@ -369,7 +369,23 @@ describe("WebGPURenderer", function () {
         expect(quads).toHaveLength(1);
         expect(bounds(quads[0])).toEqual([39, 39, 61, 61]);
         expect(quads[0][2].local).toBeCloseTo(1.1);
-        expect(quads[0][0].circle).toBe(1);
+        expect(quads[0][0].inner).toBe(0);
+    });
+
+    test("rings batch with disks and rectangles, with their hole relative to the outer radius", () => {
+        renderer.beginFrame();
+        renderer.strokeCircle(50, 50, 10, "#0000ff");
+        renderer.strokeCircle(50, 50, 10, "#0000ff", 1.5);
+        renderer.strokeCircle(50, 50, 10, "#0000ff", 24);
+        renderer.fillCircle(20, 20, 10, "#0000ff");
+        renderer.fillRect(10, 20, 30, 40, "#ff0000");
+        renderer.endFrame();
+        const quads = drawnQuads();
+        expect(bounds(quads[0])).toEqual([38.5, 38.5, 61.5, 61.5]);
+        expect(quads[0][0].inner).toBeCloseTo(9.5 / 10.5);
+        expect(quads[1][0].inner).toBeCloseTo(9.25 / 10.75);
+        expect(quads[2][0].inner).toBe(0);
+        expect(fake.pass.drawIndexed).toHaveBeenCalledExactlyOnceWith(30, 1, 0);
     });
 
     test("an image is uploaded once, and drawn from the part of it that's asked for", function () {

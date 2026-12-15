@@ -1,4 +1,4 @@
-import { Game, exampleRenderer, runOnLoad } from "../shared";
+import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
 import { flash } from "./effects";
 import { GEMS, type GemColor, Tower } from "./gems";
 import { EXIT, Field, isBuildable, SPAWN } from "./map";
@@ -251,15 +251,9 @@ function onClick(event: MouseEvent) {
     }
 
     // The board scales down with the example's iframe.
-    const bounds = Game.getCanvas()
-        .getHtmlCanvasElement()
-        .getBoundingClientRect();
-    const column = Math.floor(
-        ((event.clientX - bounds.left) / bounds.width) * COLUMNS,
-    );
-    const line = Math.floor(
-        ((event.clientY - bounds.top) / bounds.height) * ROWS,
-    );
+    const { x, y } = eventPosition(event);
+    const column = Math.floor(x / TILE);
+    const line = Math.floor(y / TILE);
 
     if (column < 0 || column >= COLUMNS || line < 0 || line >= ROWS) {
         return;

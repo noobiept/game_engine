@@ -44,13 +44,7 @@ export function runOnLoad(callback: () => void | Promise<void>) {
  * including when CSS scales it down to fit a narrow screen.
  */
 export function eventPosition(event: MouseEvent) {
-    const canvas = Game.getCanvas().getHtmlCanvasElement();
-    const rect = canvas.getBoundingClientRect();
-
-    return {
-        x: ((event.clientX - rect.left) * canvas.width) / rect.width,
-        y: ((event.clientY - rect.top) * canvas.height) / rect.height,
-    };
+    return Game.getCanvas().clientToCanvas(event.clientX, event.clientY);
 }
 
 /**

@@ -19,7 +19,7 @@ struct VertexInput {
     @location(1) uv: vec2<f32>,
     @location(2) color: vec4<f32>,
     @location(3) local: vec2<f32>, // the position in the circle (1 is its edge)
-    @location(4) circle: u32, // 1 for a circle
+    @location(4) inner: f32, // negative for a rectangle, zero for a disk, positive for a ring
 };
 
 struct VertexOutput {
@@ -27,7 +27,7 @@ struct VertexOutput {
     @location(0) uv: vec2<f32>,
     @location(1) color: vec4<f32>,
     @location(2) local: vec2<f32>,
-    @location(3) @interpolate(flat) circle: u32,
+    @location(3) @interpolate(flat) inner: f32,
 };
 
 @vertex
@@ -39,7 +39,7 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
     output.uv = input.uv;
     output.color = input.color;
     output.local = input.local;
-    output.circle = input.circle;
+    output.inner = input.inner;
 
     return output;
 }
@@ -50,10 +50,17 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4<f32> {
 
     // a circle's edge fades out over a pixel, like the 2d context's antialiasing
     let distance = length(input.local);
-    let pixel = fwidth(distance);
-    let inside = 1.0 - smoothstep(1.0 - pixel * 0.5, 1.0 + pixel * 0.5, distance);
-
-    return color * select(1.0, inside, input.circle == 1u);
+    let halfPixel = max(0.5 * fwidth(distance), 0.000001);
+    if (input.inner < 0.0) {
+        return color;
+    }
+    let outer = 1.0 - smoothstep(1.0 - halfPixel, 1.0 + halfPixel, distance);
+    if (input.inner == 0.0) {
+        return color * outer;
+    }
+    // Subtract coverage of the hole so even a subpixel ring fades at both edges.
+    let hole = 1.0 - smoothstep(input.inner - halfPixel, input.inner + halfPixel, distance);
+    return color * (outer - hole);
 }
 `;
 

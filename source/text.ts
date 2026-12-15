@@ -43,6 +43,8 @@ export interface TextArgs extends ElementArgs {
     textBaseline?: CanvasTextBaseline;
     fill?: boolean;
     color?: string;
+    strokeColor?: string;
+    strokeWidth?: number;
 }
 
 /**
@@ -71,6 +73,10 @@ export class Text extends Element {
     protected _resolved_align?: CanvasTextAlign;
     fill: boolean; // fill or stroke text
     color: string;
+    /** Draw an outline before the fill. With `fill: false`, defaults to the text color. */
+    strokeColor?: string;
+    /** Width of the outline in local pixels (1 by default). The outline doesn't change the text's layout box. */
+    strokeWidth?: number;
 
     protected _text = "";
     protected _font_family = "monospace";
@@ -128,6 +134,8 @@ export class Text extends Element {
 
         this.color = args.color;
         this.fill = args.fill;
+        this.strokeColor = args.strokeColor;
+        this.strokeWidth = args.strokeWidth;
         this._timeout = args.timeout;
 
         if (Utilities.isNumber(args.timeout) && args.timeout > 0) {
@@ -166,6 +174,8 @@ export class Text extends Element {
         renderer.drawText(0, 0, this._lines, {
             font: this._font,
             color: this.color,
+            strokeColor: this.strokeColor,
+            strokeWidth: this.strokeWidth,
             fill: this.fill,
             textAlign: this.textAlign,
             textBaseline: this._text_baseline,
@@ -327,6 +337,8 @@ export class Text extends Element {
             textBaseline: this.textBaseline,
             fill: this.fill,
             color: this.color,
+            strokeColor: this.strokeColor,
+            strokeWidth: this.strokeWidth,
         });
         this._copyPropertiesTo(element);
 

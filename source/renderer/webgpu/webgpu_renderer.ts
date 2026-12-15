@@ -1,8 +1,13 @@
-import { drawTextLines } from "../canvas_2d_renderer.js";
+import { drawTextLines, textStrokeWidth } from "../canvas_2d_renderer.js";
 import { resolveTextAlign } from "../text_align.js";
 import type { Drawing2D } from "../drawing_2d.js";
 import type { GPUDrawing, GPUDrawingTarget } from "../gpu_drawing.js";
-import type { FrameRenderer, RendererImage, TextStyle } from "../renderer.js";
+import type {
+    FrameRenderer,
+    FrameStats,
+    RendererImage,
+    TextStyle,
+} from "../renderer.js";
 import { Atlas, type AtlasRegion } from "./atlas.js";
 import { type Color, packColor, parseColor, WHITE } from "./color.js";
 import { QuadBatch, type Transform } from "./quad_batch.js";
@@ -125,6 +130,8 @@ function clip(
 export class WebGPURenderer implements FrameRenderer {
     readonly type = "webgpu";
     lightCount = 0;
+    stats: Readonly<FrameStats> | null = null;
+    frameStats: FrameStats | null = null;
 
     protected _canvas: HTMLCanvasElement;
     protected _gpu: WebGPUBackend;
@@ -268,7 +275,7 @@ export class WebGPURenderer implements FrameRenderer {
         const batch = this._batch;
 
         // what was drawn on the atlas in this frame
-        const failed = this._atlas?.upload();
+        const failed = this._atlas?.upload(this.frameStats);
         if (failed) {
             this._isolate_drawings = true;
             for (const [key, raster] of this._kept) {
@@ -357,6 +364,7 @@ export class WebGPURenderer implements FrameRenderer {
                 }
                 pass.setBindGroup(1, draw.texture.bindGroup);
                 pass.drawIndexed(draw.quadCount * 6, 1, draw.firstQuad * 6);
+                if (this.frameStats) this.frameStats.drawCalls++;
             }
         }
 
@@ -553,6 +561,7 @@ export class WebGPURenderer implements FrameRenderer {
             lightPass.setBindGroup(0, this._uniform_group);
             lightPass.setVertexBuffer(0, buffer);
             lightPass.draw(data.length / LIGHT_VERTEX_FLOATS);
+            if (this.frameStats) this.frameStats.drawCalls++;
         }
 
         lightPass.end();
@@ -571,6 +580,7 @@ export class WebGPURenderer implements FrameRenderer {
         composite.setPipeline(gpu.compositePipeline);
         composite.setBindGroup(0, group);
         composite.draw(3);
+        if (this.frameStats) this.frameStats.drawCalls++;
         composite.end();
     }
 
@@ -729,6 +739,35 @@ export class WebGPURenderer implements FrameRenderer {
             return;
         }
 
+        this._circle(x, y, radius, color, 0);
+    }
+
+    strokeCircle(
+        x: number,
+        y: number,
+        radius: number,
+        color: string,
+        lineWidth = 1,
+    ) {
+        if (
+            !this._drawing ||
+            !(radius > 0 && lineWidth > 0) ||
+            !Number.isFinite(radius + lineWidth)
+        ) {
+            return;
+        }
+
+        const half = lineWidth / 2;
+        this._circle(x, y, radius + half, color, Math.max(0, radius - half));
+    }
+
+    private _circle(
+        x: number,
+        y: number,
+        radius: number,
+        color: string,
+        innerRadius: number,
+    ) {
         // the quad goes a pixel past the circle, for its smooth edge
         const extent = 1 + 1 / radius;
         const size = radius * extent;
@@ -746,6 +785,7 @@ export class WebGPURenderer implements FrameRenderer {
             1,
             packColor(parseColor(color), this._opacity),
             extent,
+            innerRadius / radius,
         );
     }
 
@@ -773,7 +813,7 @@ export class WebGPURenderer implements FrameRenderer {
             return;
         }
 
-        const texture = this._gpu.image(image, this._retired);
+        const texture = this._gpu.image(image, this._retired, this.frameStats);
 
         if (texture === null) {
             return;
@@ -843,6 +883,10 @@ export class WebGPURenderer implements FrameRenderer {
             return; // flattened (scaled down to nothing)
         }
 
+        const stroke = textStrokeWidth(style);
+        // The fill overlaps the outline. Apply opacity to each pass, as on Canvas 2D.
+        const combined = style.fill && stroke > 0;
+        const paintOpacity = combined ? this._opacity : 1;
         // the style can't have a new line, so the key of each text is different
         const key = [
             "text",
@@ -853,6 +897,9 @@ export class WebGPURenderer implements FrameRenderer {
             style.font,
             style.color,
             style.fill,
+            style.strokeColor,
+            style.strokeWidth,
+            paintOpacity,
             resolveTextAlign(style.textAlign), // "start" changes with the page's direction
             style.textBaseline,
             style.lineHeight,
@@ -861,14 +908,15 @@ export class WebGPURenderer implements FrameRenderer {
         let raster = this._kept.get(key);
 
         if (raster === undefined) {
+            if (this.frameStats) this.frameStats.textCacheMisses++;
             const box = this._measureText(lines, style);
 
             if (box === null) {
                 return;
             }
 
-            // at least `TEXT_MARGIN` pixels, and the outline (which is scaled) needs as much
-            const margin = TEXT_MARGIN * Math.max(1, 1 / scale);
+            // The round stroke extends half its width beyond the measured glyphs, before transforms.
+            const margin = TEXT_MARGIN * Math.max(1, 1 / scale) + stroke / 2;
             const drawn = this._rasterize(
                 device,
                 "text",
@@ -880,7 +928,10 @@ export class WebGPURenderer implements FrameRenderer {
                 b,
                 c,
                 d,
-                (ctx) => drawTextLines(ctx, 0, 0, lines, style),
+                (ctx) => {
+                    ctx.globalAlpha = paintOpacity;
+                    drawTextLines(ctx, 0, 0, lines, style);
+                },
             );
             if (!drawn) {
                 return;
@@ -888,9 +939,11 @@ export class WebGPURenderer implements FrameRenderer {
 
             raster = { ...drawn, onCanvas: true, frame: this._frame };
             this._kept.set(key, raster);
+        } else if (this.frameStats) {
+            this.frameStats.textCacheHits++;
         }
 
-        this._drawRaster(raster, x, y);
+        this._drawRaster(raster, x, y, combined ? 1 : this._opacity);
     }
 
     draw2D(
@@ -940,6 +993,7 @@ export class WebGPURenderer implements FrameRenderer {
         let raster = this._kept.get(key);
 
         if (raster === undefined) {
+            if (this.frameStats) this.frameStats.drawingCacheMisses++;
             const drawn = this._rasterize(
                 device,
                 "drawing",
@@ -970,6 +1024,8 @@ export class WebGPURenderer implements FrameRenderer {
                 frame: this._frame,
             };
             this._kept.set(key, raster);
+        } else if (this.frameStats) {
+            this.frameStats.drawingCacheHits++;
         }
 
         this._drawRaster(raster, 0, 0);
@@ -1198,7 +1254,7 @@ export class WebGPURenderer implements FrameRenderer {
     /**
      * Draw a kept text or `Drawing2D`, at the given position (in the coordinate system).
      */
-    protected _drawRaster(raster: Raster, x: number, y: number) {
+    protected _drawRaster(raster: Raster, x: number, y: number, opacity = 1) {
         const t = this._transform;
         let transform = t;
 
@@ -1223,7 +1279,7 @@ export class WebGPURenderer implements FrameRenderer {
             raster.v0,
             raster.u1,
             raster.v1,
-            packColor(WHITE, raster.onCanvas ? this._opacity : 1),
+            packColor(WHITE, opacity),
         );
     }
 
@@ -1390,6 +1446,7 @@ export class WebGPURenderer implements FrameRenderer {
                 }
                 return null;
             }
+            if (this.frameStats) this.frameStats.textureUploads++;
         }
 
         return {

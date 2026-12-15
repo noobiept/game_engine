@@ -1,6 +1,11 @@
 import type { Drawing2D } from "./drawing_2d.js";
 import type { GPUDrawing } from "./gpu_drawing.js";
-import type { FrameRenderer, RendererImage, TextStyle } from "./renderer.js";
+import type {
+    FrameRenderer,
+    FrameStats,
+    RendererImage,
+    TextStyle,
+} from "./renderer.js";
 import { parseColor } from "./webgpu/color.js";
 import { resolveTextAlign } from "./text_align.js";
 
@@ -24,6 +29,19 @@ function rgb(red: number, green: number, blue: number) {
     return `rgb(${channel(red)}, ${channel(green)}, ${channel(blue)})`;
 }
 
+/** Width of the outline to draw, or zero for fill only. */
+export function textStrokeWidth(style: TextStyle) {
+    const width = style.strokeWidth ?? 1;
+    if (
+        (style.fill && style.strokeColor === undefined) ||
+        !Number.isFinite(width) ||
+        width <= 0
+    ) {
+        return 0;
+    }
+    return width;
+}
+
 /**
  * Draw lines of text with a 2d context, the first one at the given position, and each one below the other.
  */
@@ -38,19 +56,30 @@ export function drawTextLines(
     ctx.textAlign = resolveTextAlign(style.textAlign);
     ctx.textBaseline = style.textBaseline;
 
+    const stroke = textStrokeWidth(style);
     if (style.fill) {
         ctx.fillStyle = style.color;
-    } else {
-        ctx.strokeStyle = style.color;
+    }
+    if (stroke) {
+        ctx.strokeStyle = style.strokeColor ?? style.color;
+        ctx.lineWidth = stroke;
+        if (
+            style.strokeColor !== undefined ||
+            style.strokeWidth !== undefined
+        ) {
+            // Keep the default join for 5.0 outline-only text. Round new strokes to bound their raster padding.
+            ctx.lineJoin = "round";
+        }
     }
 
     for (let a = 0; a < lines.length; a++) {
         const lineY = y + a * style.lineHeight;
 
+        if (stroke) {
+            ctx.strokeText(lines[a], x, lineY);
+        }
         if (style.fill) {
             ctx.fillText(lines[a], x, lineY);
-        } else {
-            ctx.strokeText(lines[a], x, lineY);
         }
     }
 }
@@ -64,6 +93,8 @@ export function drawTextLines(
 export class Canvas2DRenderer implements FrameRenderer {
     readonly type = "2d";
     lightCount = 0;
+    stats: Readonly<FrameStats> | null = null;
+    frameStats: FrameStats | null = null;
     protected _canvas: HTMLCanvasElement;
     protected _ctx: CanvasRenderingContext2D;
     protected _light_map: CanvasRenderingContext2D | null = null; // made when the canvas is lit
@@ -115,6 +146,8 @@ export class Canvas2DRenderer implements FrameRenderer {
         }
 
         this._lit = false;
+        // Two ambient fills, one fill per light and two passes to composite the scene.
+        if (this.frameStats) this.frameStats.drawCalls += this.lightCount + 4;
 
         const ctx = this._ctx;
         const width = this._canvas.width;
@@ -241,6 +274,7 @@ export class Canvas2DRenderer implements FrameRenderer {
     ) {
         this._ctx.fillStyle = color;
         this._ctx.fillRect(x, y, width, height);
+        if (this.frameStats) this.frameStats.drawCalls++;
     }
 
     strokeRect(
@@ -258,6 +292,7 @@ export class Canvas2DRenderer implements FrameRenderer {
             ctx.lineWidth = lineWidth;
             ctx.strokeStyle = color;
             ctx.strokeRect(x, y, width, height);
+            if (this.frameStats) this.frameStats.drawCalls++;
         } finally {
             ctx.restore();
         }
@@ -270,6 +305,35 @@ export class Canvas2DRenderer implements FrameRenderer {
         ctx.arc(x, y, radius, 0, 2 * Math.PI);
         ctx.fillStyle = color;
         ctx.fill();
+        if (this.frameStats) this.frameStats.drawCalls++;
+    }
+
+    strokeCircle(
+        x: number,
+        y: number,
+        radius: number,
+        color: string,
+        lineWidth = 1,
+    ) {
+        if (
+            !(radius > 0 && lineWidth > 0) ||
+            !Number.isFinite(radius + lineWidth)
+        ) {
+            return;
+        }
+
+        const ctx = this._ctx;
+        ctx.save();
+        try {
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, 2 * Math.PI);
+            ctx.lineWidth = lineWidth;
+            ctx.strokeStyle = color;
+            ctx.stroke();
+            if (this.frameStats) this.frameStats.drawCalls++;
+        } finally {
+            ctx.restore();
+        }
     }
 
     drawImage(
@@ -283,6 +347,7 @@ export class Canvas2DRenderer implements FrameRenderer {
         width: number,
         height: number,
     ) {
+        if (this.frameStats) this.frameStats.drawCalls++;
         this._ctx.drawImage(
             image,
             sourceX,
@@ -297,7 +362,18 @@ export class Canvas2DRenderer implements FrameRenderer {
     }
 
     drawText(x: number, y: number, lines: readonly string[], style: TextStyle) {
-        drawTextLines(this._ctx, x, y, lines, style);
+        const ctx = this._ctx;
+        ctx.save();
+        try {
+            drawTextLines(ctx, x, y, lines, style);
+            if (this.frameStats) {
+                this.frameStats.drawCalls +=
+                    lines.length *
+                    (Number(style.fill) + Number(textStrokeWidth(style) > 0));
+            }
+        } finally {
+            ctx.restore();
+        }
     }
 
     draw2D(
@@ -318,6 +394,7 @@ export class Canvas2DRenderer implements FrameRenderer {
         ctx.beginPath();
 
         try {
+            if (this.frameStats) this.frameStats.drawCalls++;
             if (typeof draw === "function") {
                 draw(ctx);
             } else {

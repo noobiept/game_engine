@@ -90,12 +90,9 @@ const CALLBACKS: Callback[] = [];
 const TO_BE_DESTROYED: Element[] = [];
 let DESTROY_SCHEDULED = false;
 
-export interface InitArgs {
+export interface InitArgs extends CanvasArgs {
     container: HTMLElement; // the canvas is appended to this html element
-    width: number; // canvas width
-    height: number; // canvas height
     collision?: CollisionDetectionAlgorithm; // collision detection algorithm (default: the 'CheckAll' algorithm)
-    label?: string; // what the game is, for screen readers, like 'Minesweeper board' (the canvas is an image named after it)
     renderer?: RendererOption; // what draws the game: `"2d"` (the default), `"webgpu"`, or `"auto"` (WebGPU when the browser has it, the 2d context otherwise)
 }
 
@@ -125,19 +122,14 @@ export async function init(args: InitArgs) {
     }
 
     // A canvas that failed to configure WebGPU can't be reused for a 2D context.
-    const options = {
-        width: args.width,
-        height: args.height,
-        label: args.label,
-    };
     let canvas: Canvas;
     try {
-        canvas = prepareCanvas(options, renderer);
+        canvas = prepareCanvas(args, renderer);
     } catch (error) {
         if (args.renderer !== "auto" || renderer.type !== "webgpu") {
             throw error;
         }
-        canvas = prepareCanvas(options, { type: "2d" });
+        canvas = prepareCanvas(args, { type: "2d" });
     }
 
     if (INITIALIZED) {
@@ -752,7 +744,7 @@ function mouseMoveEvents() {
         const canvas = ALL_CANVAS[a];
 
         if (canvas.eventsEnabled) {
-            const { x, y } = canvas._clientToCanvas(MOUSE_X, MOUSE_Y);
+            const { x, y } = canvas.clientToCanvas(MOUSE_X, MOUSE_Y);
             const elements = canvas.getChildrenIn(x, y);
 
             // found some elements that are under the x/y position

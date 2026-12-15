@@ -14,6 +14,22 @@ export type RendererType = "2d" | "webgpu";
  */
 export type RendererOption = RendererType | "auto";
 
+/** Work done by the engine for one canvas in one frame. */
+export interface FrameStats {
+    /** Canvas paint operations (each draw2D counts once), or WebGPU draw commands after batching, including lighting. */
+    drawCalls: number;
+    /** Successful image, atlas page and standalone canvas uploads to WebGPU. */
+    textureUploads: number;
+    /** Reused Drawing2D rasters on WebGPU. */
+    drawingCacheHits: number;
+    /** Drawing2D rasters requested from the cache but not found. */
+    drawingCacheMisses: number;
+    /** Reused text rasters on WebGPU. */
+    textCacheHits: number;
+    /** Text rasters requested from the cache but not found. */
+    textCacheMisses: number;
+}
+
 /** Read-only information about the canvas' renderer, available between frames. */
 export interface RendererInfo {
     /** Which renderer draws this canvas. */
@@ -21,6 +37,9 @@ export interface RendererInfo {
 
     /** The number of lights that contributed to the last frame, zero without an ambient light. */
     readonly lightCount: number;
+
+    /** Last completed frame's counters, or null when collection was off. See Canvas.collectStats. */
+    readonly stats: Readonly<FrameStats> | null;
 }
 
 /**
@@ -36,6 +55,10 @@ export interface TextStyle {
     font: string; // a CSS font, like `"20px monospace"`
     color: string; // a CSS color
     fill: boolean; // fill the text, or only draw its outline
+    /** Outline each line before filling it. With `fill: false`, defaults to `color`. */
+    strokeColor?: string;
+    /** Width in local pixels (1 by default). Non-positive widths disable the outline. */
+    strokeWidth?: number;
     textAlign: CanvasTextAlign;
     textBaseline: CanvasTextBaseline;
     lineHeight: number; // the distance between the lines, in pixels
@@ -132,6 +155,18 @@ export interface Renderer extends RendererInfo {
     fillCircle(x: number, y: number, radius: number, color: string): void;
 
     /**
+     * Draw a ring centered on the given radius. Its width (one pixel by default) scales with the circle.
+     * Non-positive radii and widths draw nothing.
+     */
+    strokeCircle(
+        x: number,
+        y: number,
+        radius: number,
+        color: string,
+        lineWidth?: number,
+    ): void;
+
+    /**
      * Draw a part of an image (the source rectangle) in the destination rectangle, scaled to fit it.
      * A source rectangle that extends past the image clips the corresponding part of the destination.
      * WebGPU snapshots a source canvas on its first draw each frame and again on resize. Finish painting
@@ -217,6 +252,8 @@ export interface Renderer extends RendererInfo {
 
 /** The canvas controls the frame and supplies its ambient light once per frame. */
 export interface FrameRenderer extends Renderer {
+    stats: Readonly<FrameStats> | null;
+    frameStats: FrameStats | null;
     validateSize?(width: number, height: number): void;
     beginFrame(ambientLight: string | null): void;
     endFrame(): void;

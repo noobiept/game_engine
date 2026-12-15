@@ -282,6 +282,7 @@ export class Sprite extends Bitmap {
             x: this.x,
             y: this.y,
             image: this.image,
+            light: this.light,
             frameWidth: this._width,
             frameHeight: this._height,
             animations: copyAnimations(this._animations),

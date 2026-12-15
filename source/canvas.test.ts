@@ -33,6 +33,43 @@ afterEach(function () {
 });
 
 describe("Canvas", function () {
+    test("client coordinates fall back to natural pixels on each axis without layout", () => {
+        const element = canvas.getHtmlCanvasElement();
+        const bounds = vi.spyOn(element, "getBoundingClientRect");
+        bounds.mockReturnValue(new DOMRect(10, 20, 0, 50));
+        expect(canvas.clientToCanvas(8, 35)).toEqual({ x: -2, y: 30 });
+        bounds.mockReturnValue(new DOMRect(10, 20, 400, 0));
+        expect(canvas.clientToCanvas(85, 35)).toEqual({ x: 37.5, y: 15 });
+    });
+
+    test("nested pauses skip logic independently while drawing and clicks continue", () => {
+        const button = makeRect(20, 20);
+        const other = makeRect(80, 20);
+        button._has_logic = other._has_logic = true;
+        const update = vi.spyOn(button, "logic");
+        const otherUpdate = vi.spyOn(other, "logic");
+        const paint = vi.spyOn(button, "drawElement");
+        const clicked = vi.fn();
+        button.addEventListener("click", clicked);
+        const inner = new Container({ children: button, paused: true });
+        const outer = new Container({ children: [inner, other], paused: true });
+        canvas.addChild(outer);
+        expect(outer.clone().paused).toBe(true);
+        canvas.logic(5);
+        canvas.draw();
+        click(canvas, 20, 20);
+        expect(paint).toHaveBeenCalledOnce();
+        expect(clicked).toHaveBeenCalledOnce();
+        expect(otherUpdate).not.toHaveBeenCalled();
+        outer.paused = false;
+        canvas.logic(0.1);
+        expect(otherUpdate).toHaveBeenCalledExactlyOnceWith(0.1);
+        expect(update).not.toHaveBeenCalled();
+        inner.paused = false;
+        canvas.logic(0.2);
+        expect(update).toHaveBeenCalledExactlyOnceWith(0.2);
+    });
+
     test("a canvas with a label is an image named after it, for screen readers (one without is left out)", function () {
         const labelled = new Canvas({
             width: 10,

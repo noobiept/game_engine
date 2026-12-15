@@ -1,8 +1,16 @@
 import { Element, ElementArgs } from "./element.js";
 import type { Renderer } from "./renderer/renderer.js";
+import type { LightArgs } from "./light.js";
+
+/** A light at the center of an image, with the same defaults as a Light. */
+export type BitmapLight = Pick<
+    LightArgs,
+    "radius" | "color" | "intensity" | "falloff"
+>;
 
 export interface BitmapArgs extends ElementArgs {
     image: HTMLImageElement;
+    light?: BitmapLight | null;
 }
 
 /**
@@ -15,11 +23,13 @@ export interface BitmapArgs extends ElementArgs {
  *             y: 20,
  *             image: Game.Preload.requireImage( 'id' )
  *         });
- *     Game.addElement( image );
+ *     Game.addElement( bitmap );
  *
  * Examples -- `clone`, `minesweeper`, `multiple_canvas`, `preload`
  */
 export class Bitmap extends Element {
+    /** Follows the image's transform, including interpolation and opacity. Set to `null` to turn it off. */
+    light: BitmapLight | null;
     protected _image!: HTMLImageElement;
     protected _source_x: number;
     protected _source_y: number;
@@ -27,6 +37,7 @@ export class Bitmap extends Element {
     constructor(args: BitmapArgs) {
         super(args);
 
+        this.light = args.light ? { ...args.light } : null;
         this.image = args.image;
         this._source_x = 0;
         this._source_y = 0;
@@ -46,7 +57,22 @@ export class Bitmap extends Element {
             this._width,
             this._height,
         );
+        this._drawLight(renderer);
         renderer.restore();
+    }
+
+    protected _drawLight(renderer: Renderer) {
+        const light = this.light;
+        if (light) {
+            renderer.drawLight(
+                0,
+                0,
+                light.radius,
+                light.color ?? "white",
+                light.intensity ?? 1,
+                light.falloff ?? 2,
+            );
+        }
     }
 
     clone() {
@@ -54,6 +80,7 @@ export class Bitmap extends Element {
             x: this.x,
             y: this.y,
             image: this._image,
+            light: this.light,
         });
         this._copyPropertiesTo(element);
 

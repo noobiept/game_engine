@@ -131,6 +131,34 @@ describe("Canvas2DRenderer", function () {
         ]);
     });
 
+    test("the fill follows the outline of each line at the same position", () => {
+        const style: TextStyle = {
+            font: "24px serif",
+            color: "white",
+            fill: true,
+            strokeColor: "blue",
+            strokeWidth: 4.5,
+            textAlign: "center",
+            textBaseline: "middle",
+            lineHeight: 29,
+        };
+        renderer.drawText(20, 30, ["A", "B"], style);
+        expect(log).toContainEqual(["lineWidth =", 4.5]);
+        expect(log).toContainEqual(["strokeStyle =", "blue"]);
+        expect(log).toContainEqual(["fillStyle =", "white"]);
+        expect(log.slice(-5)).toEqual([
+            ["strokeText", "A", 20, 30],
+            ["fillText", "A", 20, 30],
+            ["strokeText", "B", 20, 59],
+            ["fillText", "B", 20, 59],
+            ["restore"],
+        ]);
+        log.length = 0;
+        renderer.drawText(1, 2, ["C"], { ...style, strokeWidth: 0 });
+        expect(log).not.toContainEqual(["strokeText", "C", 1, 2]);
+        expect(log).toContainEqual(["fillText", "C", 1, 2]);
+    });
+
     test("an image is drawn from its source rectangle to the destination one", function () {
         const image = new Image();
 
@@ -153,17 +181,22 @@ describe("Canvas2DRenderer", function () {
         renderer.drawText(0, 0, ["three"], { ...style, fill: false });
 
         expect(log).toEqual([
+            ["save"],
             ["font =", "20px serif"],
             ["textAlign =", "center"],
             ["textBaseline =", "middle"],
             ["fillStyle =", "white"],
             ["fillText", "one", 10, 5],
             ["fillText", "two", 10, 30],
+            ["restore"],
+            ["save"],
             ["font =", "20px serif"],
             ["textAlign =", "center"],
             ["textBaseline =", "middle"],
             ["strokeStyle =", "white"],
+            ["lineWidth =", 1],
             ["strokeText", "three", 0, 0],
+            ["restore"],
         ]);
     });
 

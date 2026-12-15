@@ -197,6 +197,7 @@ export class RecordingRenderer implements Renderer {
      * Every call, in order (only with the arguments that were given).
      */
     readonly calls: RecordedCall[] = [];
+    readonly stats = null;
 
     /**
      * @param type The renderer it says it is (for an element that draws differently with each one).
@@ -258,6 +259,10 @@ export class RecordingRenderer implements Renderer {
 
     fillCircle(...args: Parameters<Renderer["fillCircle"]>) {
         this.calls.push({ method: "fillCircle", args });
+    }
+
+    strokeCircle(...args: Parameters<Renderer["strokeCircle"]>) {
+        this.calls.push({ method: "strokeCircle", args });
     }
 
     drawImage(...args: Parameters<Renderer["drawImage"]>) {

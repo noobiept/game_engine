@@ -84,6 +84,9 @@ test.each(["2d", "webgpu"] as const)(
     async (type) => {
         const canvas = await setup(type);
         const el = canvas.getHtmlCanvasElement();
+        el.style.position = "absolute";
+        el.style.left = "53px";
+        el.style.top = "17px";
         el.style.width = "32px";
         el.style.height = "128px";
         const events: string[] = [];
@@ -119,10 +122,19 @@ test.each(["2d", "webgpu"] as const)(
             clientY: bounds.top + 48,
             bubbles: true,
         };
+        const dragged: { x: number; y: number }[] = [];
+        el.addEventListener("mousemove", (event) => {
+            dragged.push(canvas.clientToCanvas(event.clientX, event.clientY));
+        });
         for (const event of ["mousedown", "mouseup", "click", "mousemove"]) {
             el.dispatchEvent(new MouseEvent(event, position));
         }
         await vi.waitFor(() => expect(events.length).toBeGreaterThanOrEqual(5));
+        expect(dragged).toEqual([{ x: 48, y: 24 }]);
+        expect(Game.getMousePosition()).toEqual({
+            x: position.clientX,
+            y: position.clientY,
+        });
         expect(events).toEqual([
             "mousedown blue",
             "mouseup blue",
@@ -463,5 +475,154 @@ test.each(["2d", "webgpu"] as const)(
         Game.step(1);
         expect(canvas.getRenderer().lightCount).toBe(1);
         expect(pixel()).toEqual(baseline);
+    },
+);
+
+test.each(["2d", "webgpu"] as const)(
+    "%s centers fractional strokes on a scaled circle at the current opacity",
+    async (type) => {
+        const canvas = await setup(type);
+        canvas.draw((r) => {
+            r.translate(32, 32);
+            r.scale(2, 1.5);
+            r.multiplyOpacity(0.5);
+            r.strokeCircle(0, 0, 10, "red", 1.5);
+            r.strokeCircle(0, 0, 5, "white", 0);
+            r.strokeCircle(0, 0, 0, "white", 10);
+            r.draw2D(0, 0, 1, 1, (ctx) => expect(ctx.lineWidth).toBe(1));
+        });
+        const ctx = context(64, 64);
+        ctx.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
+        const data = ctx.getImageData(0, 0, 64, 64).data;
+        const alpha = (x: number, y: number) => data[4 * (64 * y + x) + 3];
+        expect(alpha(32, 32)).toBe(0);
+        expect(alpha(42, 32)).toBe(0);
+        // Measure both edges, including the partly covered pixels.
+        for (const [dx, dy, scale] of [
+            [1, 0, 2],
+            [0, 1, 1.5],
+        ]) {
+            let coverage = 0;
+            let moment = 0;
+            for (let i = 0; i < 32; i++) {
+                const a = alpha(32 + i * dx, 32 + i * dy);
+                coverage += a;
+                moment += (i + 0.5) * a;
+            }
+            expect(Math.abs(moment / coverage - 10 * scale)).toBeLessThan(0.35);
+            expect(Math.abs(coverage / 128 - 1.5 * scale)).toBeLessThan(0.4);
+        }
+        canvas.draw((r) => r.strokeCircle(4, 4, 2, "blue", 6));
+        expect(pixel()).toEqual(blue);
+    },
+);
+
+test.each(["2d", "webgpu"] as const)(
+    "%s lights the background and follows a bitmap's transform, visibility and lifetime",
+    async (type) => {
+        const canvas = await setup(type);
+        canvas.draw();
+        expect(pixel()).toEqual([0, 0, 0, 0]);
+        canvas.ambientLight = "black";
+        canvas.draw();
+        expect(pixel()).toEqual([0, 0, 0, 255]);
+        canvas.backgroundColor = "white";
+        canvas.collectStats = true;
+        const image = new Image();
+        image.src = context(2, 2).canvas.toDataURL();
+        await image.decode();
+        const bitmap = new Game.Bitmap({
+            image,
+            x: 24,
+            y: 24,
+            light: { radius: 10, color: "red", falloff: 0 },
+        });
+        bitmap.scaleX = 2;
+        bitmap.opacity = 0.5;
+        canvas.addChild(bitmap);
+        canvas.draw();
+        expect(canvas.getRenderer().lightCount).toBe(1);
+        expect(canvas.getRenderer().stats?.drawCalls).toBe(
+            type === "webgpu" ? 4 : 7,
+        );
+        expect(pixel(39, 24)[0]).toBeCloseTo(128, -1);
+        expect(pixel(24, 39)).toEqual([0, 0, 0, 255]);
+        bitmap.visible = false;
+        canvas.draw();
+        expect(canvas.getRenderer().lightCount).toBe(0);
+        expect(pixel(24, 24)).toEqual([0, 0, 0, 255]);
+        bitmap.visible = true;
+        bitmap.destroy();
+        Game.step(0);
+        expect(canvas.getRenderer().lightCount).toBe(0);
+        canvas.ambientLight = null;
+        canvas.draw((r) => r.fillRect(0, 0, 10, 10, "blue"));
+        expect(pixel()).toEqual(blue);
+        expect(pixel(30, 30)).toEqual([255, 255, 255, 255]);
+        canvas.backgroundColor = null;
+        canvas.draw();
+        expect(pixel()).toEqual([0, 0, 0, 0]);
+    },
+);
+
+test.each(["2d", "webgpu"] as const)(
+    "%s reports per-frame work only when requested",
+    async (type) => {
+        const canvas = await setup(type);
+        const info = canvas.getRenderer();
+        const drawing = new Game.Drawing2D((ctx) => ctx.fillRect(0, 0, 4, 4));
+        const source = context(8, 8).canvas;
+        const draw = (r: Game.Renderer) => {
+            r.fillRect(0, 0, 10, 10, "red");
+            r.strokeCircle(12, 12, 8, "white");
+            r.draw2D(0, 0, 4, 4, drawing);
+            r.draw2D(0, 0, 4, 4, drawing);
+            r.drawText(20, 20, ["OK"], {
+                color: "white",
+                fill: true,
+                strokeColor: "blue",
+                font: "10px serif",
+                textAlign: "left",
+                textBaseline: "top",
+                lineHeight: 10,
+            });
+            r.drawImage(source, 0, 0, 8, 8, 0, 0, 8, 8);
+            r.drawImage(source, 0, 0, 8, 8, 8, 8, 8, 8);
+        };
+        canvas.draw();
+        expect(info.stats).toBeNull();
+        canvas.collectStats = true;
+        canvas.draw((r) => {
+            draw(r);
+            expect(info.stats).toBeNull();
+        });
+        const first = info.stats;
+        const gpu = type === "webgpu";
+        expect(first).toEqual({
+            drawCalls: gpu ? 3 : 8,
+            textureUploads: gpu ? 2 : 0,
+            drawingCacheHits: gpu ? 1 : 0,
+            drawingCacheMisses: gpu ? 1 : 0,
+            textCacheHits: 0,
+            textCacheMisses: gpu ? 1 : 0,
+        });
+        expect(Object.isFrozen(first)).toBe(true);
+        canvas.draw(draw);
+        expect(info.stats).toMatchObject({
+            textureUploads: gpu ? 1 : 0,
+            drawingCacheHits: gpu ? 2 : 0,
+            drawingCacheMisses: 0,
+            textCacheHits: gpu ? 1 : 0,
+            textCacheMisses: 0,
+        });
+        expect(first?.textureUploads).toBe(gpu ? 2 : 0);
+        drawing.redraw();
+        canvas.draw(draw);
+        expect(info.stats?.drawingCacheMisses).toBe(gpu ? 1 : 0);
+        canvas.draw();
+        expect(info.stats?.drawCalls).toBe(0);
+        canvas.collectStats = false;
+        canvas.draw(draw);
+        expect(info.stats).toBeNull();
     },
 );

@@ -1,3 +1,7 @@
+# Updating from 5.0 to 5.1
+
+Games using the built-in renderers can opt into the [new drawing options and frame statistics](README.md#drawing-a-frame-by-hand). If you implement `Game.Renderer` yourself, add `strokeCircle(x, y, radius, color, lineWidth = 1)` and a read-only `stats` property. A renderer without counters can return `null`. The engine's `RecordingRenderer` includes both.
+
 # Migrating from v4 to v5
 
 v5 draws through a renderer instead of the canvas' 2d context, so that the engine can draw with WebGPU as well. A game that only uses the engine's elements changes how it starts (step 1). A game with its own elements also changes how they draw (step 2). Every change is listed in the [changelog](CHANGELOG.md).
@@ -36,15 +40,16 @@ The compiler doesn't report a missing `await`. ESLint's [`no-floating-promises`]
 
 `drawElement()`, `draw()` and `_applyTransform()` take a `Game.Renderer` instead of a `CanvasRenderingContext2D`, so the compiler reports each element that overrides them. The renderer works like the 2d context for the coordinate system, and draws what the engine's elements draw:
 
-| v4 (the 2d context)                                         | v5 (the renderer)                                       |
-| ----------------------------------------------------------- | ------------------------------------------------------- |
-| `save()`, `restore()`, `translate()`, `scale()`, `rotate()` | the same                                                |
-| `ctx.globalAlpha *= opacity`                                | `renderer.multiplyOpacity(opacity)`                     |
-| `ctx.fillStyle = color; ctx.fillRect(x, y, w, h)`           | `renderer.fillRect(x, y, w, h, color)`                  |
-| `ctx.strokeStyle = color; ctx.strokeRect(x, y, w, h)`       | `renderer.strokeRect(x, y, w, h, color, lineWidth)`     |
-| `ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fill()`         | `renderer.fillCircle(x, y, radius, color)`              |
-| `ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h)`          | `renderer.drawImage(image, sx, sy, sw, sh, x, y, w, h)` |
-| `ctx.fillText(text, x, y)`, `ctx.strokeText()`              | `renderer.drawText(x, y, lines, style)`                 |
+| v4 (the 2d context)                                         | v5 (the renderer)                                              |
+| ----------------------------------------------------------- | -------------------------------------------------------------- |
+| `save()`, `restore()`, `translate()`, `scale()`, `rotate()` | the same                                                       |
+| `ctx.globalAlpha *= opacity`                                | `renderer.multiplyOpacity(opacity)`                            |
+| `ctx.fillStyle = color; ctx.fillRect(x, y, w, h)`           | `renderer.fillRect(x, y, w, h, color)`                         |
+| `ctx.strokeStyle = color; ctx.strokeRect(x, y, w, h)`       | `renderer.strokeRect(x, y, w, h, color, lineWidth)`            |
+| `ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fill()`         | `renderer.fillCircle(x, y, radius, color)`                     |
+| `ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.stroke()`       | `renderer.strokeCircle(x, y, radius, color, lineWidth)` (5.1+) |
+| `ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h)`          | `renderer.drawImage(image, sx, sy, sw, sh, x, y, w, h)`        |
+| `ctx.fillText(text, x, y)`, `ctx.strokeText()`              | `renderer.drawText(x, y, lines, style)`                        |
 
 The canvas manages the frame and reads `canvas.ambientLight` once at its start. Custom elements contribute lights through `renderer.drawLight()`. The current opacity applies to each paint inside `draw2D()`.
 

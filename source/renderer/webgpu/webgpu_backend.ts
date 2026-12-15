@@ -1,5 +1,5 @@
 import type { GPUDrawing } from "../gpu_drawing.js";
-import type { RendererImage } from "../renderer.js";
+import type { FrameStats, RendererImage } from "../renderer.js";
 import { quadIndices, VERTEX_SIZE } from "./quad_batch.js";
 import { COMPOSITE_SHADER, LIGHT_SHADER, SHADER } from "./shader.js";
 
@@ -226,7 +226,11 @@ export class WebGPUBackend {
                                 offset: 20,
                                 format: "float32x2",
                             },
-                            { shaderLocation: 4, offset: 28, format: "uint32" },
+                            {
+                                shaderLocation: 4,
+                                offset: 28,
+                                format: "float32",
+                            },
                         ],
                     },
                 ],
@@ -473,7 +477,11 @@ export class WebGPUBackend {
      *
      * @return `null` while it isn't loaded, or when it can't be uploaded (an image from another site, without CORS).
      */
-    image(image: RendererImage, retired: GPUTexture[]): GPUImage | null {
+    image(
+        image: RendererImage,
+        retired: GPUTexture[],
+        stats?: FrameStats | null,
+    ): GPUImage | null {
         if (this.device === null || this._failed.has(image)) {
             return null;
         }
@@ -534,6 +542,7 @@ export class WebGPUBackend {
 
         try {
             this.upload(image, cached);
+            if (stats) stats.textureUploads++;
         } catch (error) {
             this._failed.add(image);
             this._images.delete(image);

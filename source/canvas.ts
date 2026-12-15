@@ -24,6 +24,9 @@ export interface CanvasArgs {
     width: number;
     height: number;
     label?: string; // what the canvas shows, for screen readers (it's an image named after it, `role="img"`)
+    /** Optional CSS color painted behind the children, before lighting. */
+    backgroundColor?: string | null;
+    collectStats?: boolean;
     ambientLight?: string | null; // lights the canvas (see `ambientLight`): `null` by default
 }
 
@@ -69,6 +72,9 @@ export class Canvas {
         this._renderer = renderer;
         this._info = Object.freeze({
             type: renderer.type,
+            get stats() {
+                return renderer.stats;
+            },
             get lightCount() {
                 return renderer.lightCount;
             },
@@ -89,6 +95,8 @@ export class Canvas {
         this.updateOnLoop = true;
 
         this.ambientLight = args.ambientLight ?? null;
+        this.backgroundColor = args.backgroundColor ?? null;
+        this.collectStats = args.collectStats ?? false;
     }
 
     /**
@@ -98,6 +106,12 @@ export class Canvas {
      * too, so the canvas isn't transparent: draw what isn't lit (a menu, the score) on another canvas, on top of it.
      */
     ambientLight: string | null;
+
+    /** A CSS color behind the children, lit along with them. With `null` (the default), leave the canvas clear. */
+    backgroundColor: string | null;
+
+    /** Count renderer work starting with the next frame. Read the result from `getRenderer().stats`. Off by default. */
+    collectStats: boolean;
 
     /**
      * Add elements to this canvas (drawn on top of the current elements).
@@ -298,7 +312,28 @@ export class Canvas {
         this._drawing = true;
 
         try {
+            if (this.collectStats) {
+                renderer.frameStats = {
+                    drawCalls: 0,
+                    textureUploads: 0,
+                    drawingCacheHits: 0,
+                    drawingCacheMisses: 0,
+                    textCacheHits: 0,
+                    textCacheMisses: 0,
+                };
+            }
             renderer.beginFrame(this.ambientLight);
+            if (this.backgroundColor !== null) {
+                renderer.save();
+                renderer.fillRect(
+                    0,
+                    0,
+                    this.width,
+                    this.height,
+                    this.backgroundColor,
+                );
+                renderer.restore();
+            }
 
             for (let a = 0; a < length; a++) {
                 const element = this._children[a];
@@ -317,13 +352,19 @@ export class Canvas {
                 }
             }
             renderer.endFrame();
+            renderer.stats =
+                renderer.frameStats && Object.freeze(renderer.frameStats);
         } finally {
+            renderer.frameStats = null;
             this._drawing = false;
         }
     }
 
-    /** Convert client pixels to drawing coordinates, including when CSS scales this layer. @internal */
-    _clientToCanvas(clientX: number, clientY: number) {
+    /**
+     * Convert a mouse or pointer event's client coordinates into this canvas' drawing coordinates.
+     * Accounts for the canvas' offset and CSS scale on each axis. With no layout, one client pixel is one canvas pixel.
+     */
+    clientToCanvas(clientX: number, clientY: number) {
         const rect = this._canvas.getBoundingClientRect();
         // A canvas without layout (for example in jsdom) uses its natural size.
         return {
@@ -344,7 +385,7 @@ export class Canvas {
     mouseClickEvents(event: MouseEvent) {
         // go through a copy, since the listeners can add/remove elements
         const elements = this._children.slice();
-        const { x, y } = this._clientToCanvas(event.clientX, event.clientY);
+        const { x, y } = this.clientToCanvas(event.clientX, event.clientY);
 
         // find the element on the x/y position
         for (let a = elements.length - 1; a >= 0; a--) {
@@ -423,7 +464,7 @@ export class Canvas {
     }
 
     /**
-     * @return The renderer type and a live count of the last frame's lights. Use `draw()` to draw a frame.
+     * @return The renderer type, light count and optional statistics from the last frame. Use `draw()` to draw a frame.
      */
     getRenderer(): RendererInfo {
         return this._info;

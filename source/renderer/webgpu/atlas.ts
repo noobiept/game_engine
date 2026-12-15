@@ -1,3 +1,4 @@
+import type { FrameStats } from "../renderer.js";
 import type { GPUImage, WebGPUBackend } from "./webgpu_backend.js";
 
 const SHELF_STEP = 8; // the heights of the shelves are a multiple of this, so that a shelf fits several
@@ -251,7 +252,7 @@ export class Atlas {
     /**
      * Copy what was drawn on the pages since the last time to their textures (one copy for each page).
      */
-    upload() {
+    upload(stats?: FrameStats | null) {
         let failed: Set<GPUImage> | undefined;
         for (const page of this._pages) {
             const changed = page.changed;
@@ -270,6 +271,8 @@ export class Atlas {
                     // Clearing pixels cannot make a tainted canvas readable again.
                     (failed ??= new Set()).add(page.image);
                     page.image.texture.destroy();
+                } else if (stats) {
+                    stats.textureUploads++;
                 }
             }
         }

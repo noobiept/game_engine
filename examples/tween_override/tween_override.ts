@@ -1,4 +1,4 @@
-import { Game, exampleRenderer, runOnLoad } from "../shared";
+import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
 import "./tween_override.css";
 
 const WIDTH = 520;
@@ -79,8 +79,7 @@ runOnLoad(async function () {
     }
 
     canvas.addEventListener("click", (event) => {
-        const bounds = canvas.getBoundingClientRect();
-        const x = ((event.clientX - bounds.left) * WIDTH) / bounds.width;
+        const { x } = eventPosition(event);
         interrupt(Math.max(LEFT, Math.min(RIGHT, x)));
     });
 

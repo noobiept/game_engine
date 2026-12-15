@@ -1,7 +1,7 @@
 /**
  * The bytes of a vertex: its position on the canvas (2 floats, in pixels), its texture coordinates (2 floats), its
- * color (4 bytes, premultiplied by its alpha), its position in a circle (2 floats, 1 is the edge), and whether it's a
- * circle (an unsigned integer).
+ * color (4 bytes, premultiplied by its alpha), its position in a circle (2 floats, 1 is the edge), and the inner radius
+ * relative to the outer one (one float, negative for a rectangle).
  */
 export const VERTEX_SIZE = 32;
 
@@ -69,6 +69,7 @@ export class QuadBatch<Texture> {
      * @param color A packed color (see `packColor()`).
      * @param circle For a circle, where the quad's edges are in it (`1` is the circle's edge, so a bit more than that
      *               to fit its smooth edge). `0` for any other quad.
+     * @param innerRadius The fraction of the radius left empty at the center of a ring.
      */
     add(
         texture: Texture,
@@ -83,6 +84,7 @@ export class QuadBatch<Texture> {
         v1: number,
         color: number,
         circle = 0,
+        innerRadius = 0,
     ) {
         if ((this.quadCount + 1) * QUAD_VALUES * 4 > this.data.byteLength) {
             this._grow();
@@ -102,18 +104,18 @@ export class QuadBatch<Texture> {
 
         const right = x + width;
         const bottom = y + height;
-        const isCircle = circle > 0 ? 1 : 0;
+        const inner = circle > 0 ? innerRadius : -1;
         let index = this.quadCount * QUAD_VALUES;
 
         // prettier-ignore
         {
-            this._vertex(index, transform, x, y, u0, v0, color, -circle, -circle, isCircle);
+            this._vertex(index, transform, x, y, u0, v0, color, -circle, -circle, inner);
             index += VERTEX_VALUES;
-            this._vertex(index, transform, right, y, u1, v0, color, circle, -circle, isCircle);
+            this._vertex(index, transform, right, y, u1, v0, color, circle, -circle, inner);
             index += VERTEX_VALUES;
-            this._vertex(index, transform, right, bottom, u1, v1, color, circle, circle, isCircle);
+            this._vertex(index, transform, right, bottom, u1, v1, color, circle, circle, inner);
             index += VERTEX_VALUES;
-            this._vertex(index, transform, x, bottom, u0, v1, color, -circle, circle, isCircle);
+            this._vertex(index, transform, x, bottom, u0, v1, color, -circle, circle, inner);
         }
 
         this.quadCount++;
@@ -129,7 +131,7 @@ export class QuadBatch<Texture> {
         color: number,
         localX: number,
         localY: number,
-        isCircle: number,
+        inner: number,
     ) {
         const floats = this._floats;
 
@@ -140,7 +142,7 @@ export class QuadBatch<Texture> {
         this._uints[index + 4] = color;
         floats[index + 5] = localX;
         floats[index + 6] = localY;
-        this._uints[index + 7] = isCircle;
+        floats[index + 7] = inner;
     }
 
     /**
