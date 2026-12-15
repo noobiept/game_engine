@@ -11,7 +11,7 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
-## [5.0.0] - Unreleased
+## [5.0.0] - 2026-12-15
 
 The elements draw through a renderer instead of the canvas' 2d context, and
 the game can draw with WebGPU (`Game.init({ renderer: "webgpu" })`, or
