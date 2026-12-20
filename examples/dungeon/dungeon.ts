@@ -1,5 +1,6 @@
 import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { showLightingMenu } from "../lighting_menu";
+import { Velocity } from "./velocity";
 import "./menu.css";
 
 // A dark dungeon, lit with lights (`Game.Light`): the rogue carries a torch (move it with the arrows, or WASD), and
@@ -477,6 +478,10 @@ class Rogue extends Game.Container {
 
     static readonly SPEED = 110; // pixels per second
     static readonly HALF_SIZE = 9; // of the box that's kept off the walls
+    private readonly velocity = new Velocity({
+        speed: Rogue.SPEED,
+        deceleration: Rogue.SPEED ** 2 / (2 * 7), // brake over seven pixels
+    });
 
     constructor(x: number, y: number) {
         super({ x, y });
@@ -503,30 +508,27 @@ class Rogue extends Game.Container {
         super.logic(deltaTime);
 
         const keys = this._keys;
-        let dx = Number(keys.isHeld("right")) - Number(keys.isHeld("left"));
-        let dy = Number(keys.isHeld("down")) - Number(keys.isHeld("up"));
-
-        if (dx !== 0 && dy !== 0) {
-            dx *= Math.SQRT1_2;
-            dy *= Math.SQRT1_2;
-        }
+        const { x, y } = this.velocity.update(
+            Number(keys.isHeld("right")) - Number(keys.isHeld("left")),
+            Number(keys.isHeld("down")) - Number(keys.isHeld("up")),
+            deltaTime,
+        );
 
         // each way on its own, so that it slides along a wall
-        const step = Rogue.SPEED * deltaTime;
+        if (x && this._fits(this.x + x, this.y)) this.x += x;
+        if (y && this._fits(this.x, this.y + y)) this.y += y;
 
-        if (this._fits(this.x + dx * step, this.y)) {
-            this.x += dx * step;
+        // Animate the movement that made it past the walls, including the glide.
+        if (!this.deltaX && !this.deltaY) {
+            this.velocity.stop();
+            this._play("idle");
+            return;
         }
 
-        if (this._fits(this.x, this.y + dy * step)) {
-            this.y += dy * step;
+        if (this.deltaX) {
+            this._facing = this.deltaX < 0 ? "left" : "right";
         }
-
-        if (dx !== 0) {
-            this._facing = dx < 0 ? "left" : "right";
-        }
-
-        this._play(dx !== 0 || dy !== 0 ? "walk" : "idle");
+        this._play("walk");
     }
 
     /**

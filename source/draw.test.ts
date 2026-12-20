@@ -178,6 +178,66 @@ describe("how the elements draw themselves", function () {
         );
     });
 
+    test("offsets are local to each image and a clone can aim its own light", () => {
+        const image = makeImage(40, 20);
+        const light = { radius: 8, offsetX: 11, offsetY: -2 };
+        for (const original of [
+            new Bitmap({ image, light }),
+            new Sprite({ image, light, frameWidth: 10, frameHeight: 10 }),
+            new ScrollingBitmap({
+                image,
+                light,
+                step: 4,
+                direction: ScrollingBitmapArgs.Direction.left,
+            }),
+        ]) {
+            const clone = original.clone();
+            if (!clone.light) throw new Error("Missing light");
+            clone.light.offsetX = -7;
+            original.draw(renderer);
+            clone.draw(renderer);
+        }
+        expect(renderer.callsTo("drawLight")).toEqual(
+            Array(3)
+                .fill([
+                    [11, -2, 8, "white", 1, 2],
+                    [-7, -2, 8, "white", 1, 2],
+                ])
+                .flat(),
+        );
+    });
+
+    test("a stretched beam leaves the image and its collision shape alone", () => {
+        const car = new Bitmap({
+            image: makeImage(40, 20),
+            light: { radius: 24, offsetX: 31, scaleX: 1.6, scaleY: 0.75 },
+        });
+        const target = new Rectangle({
+            x: 31,
+            width: 2,
+            height: 2,
+            color: "red",
+        });
+        car.draw(renderer);
+        expect(renderer.callsTo("translate")).toEqual([
+            [0, 0],
+            [31, 0],
+        ]);
+        expect(renderer.callsTo("scale")).toEqual([
+            [1, 1],
+            [1.6, 0.75],
+        ]);
+        expect(renderer.callsTo("drawLight")).toEqual([
+            [0, 0, 24, "white", 1, 2],
+        ]);
+        expect(car.overlaps(target)).toBe(false);
+        target.x = 19;
+        expect(car.overlaps(target)).toBe(true);
+        car.light = { radius: 24, scaleX: 0 };
+        car.draw(renderer);
+        expect(renderer.callsTo("drawLight")).toHaveLength(1);
+    });
+
     test("a scrolling bitmap draws its image in two parts, split where it scrolled to", function () {
         const image = makeImage(40, 20);
         const horizontal = new ScrollingBitmap({

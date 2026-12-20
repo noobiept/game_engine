@@ -518,6 +518,55 @@ test.each(["2d", "webgpu"] as const)(
 );
 
 test.each(["2d", "webgpu"] as const)(
+    "%s rotates and mirrors an offset beam without stretching its offset",
+    async (type) => {
+        const canvas = await setup(type);
+        canvas.backgroundColor = "white";
+        canvas.ambientLight = "black";
+        const image = new Image();
+        image.src = context(4, 4).canvas.toDataURL();
+        await image.decode();
+        const bitmap = new Game.Bitmap({
+            x: 32,
+            y: 42,
+            image,
+            light: {
+                radius: 4,
+                offsetX: 18,
+                offsetY: 6,
+                scaleX: 2,
+                color: "blue",
+                falloff: 0,
+            },
+        });
+        bitmap.scaleX = -1;
+        bitmap.rotation = Math.PI / 2;
+        canvas.addChild(bitmap);
+        canvas.draw();
+        // (-18, 6) rotates to (-6, -18). The long axis is now vertical.
+        expect(pixel(26, 24)).toEqual(blue);
+        expect(pixel(26, 30)).toEqual(blue);
+        expect(pixel(32, 24)).toEqual([0, 0, 0, 255]);
+        expect(pixel(32, 42)).toEqual([0, 0, 0, 255]);
+        // The round beam takes the direct drawLight path with the same center.
+        bitmap.light = {
+            radius: 4,
+            offsetX: 18,
+            offsetY: 6,
+            color: "blue",
+            falloff: 0,
+        };
+        canvas.draw();
+        expect(pixel(26, 24)).toEqual(blue);
+        expect(pixel(26, 30)).toEqual([0, 0, 0, 255]);
+        bitmap.light = null;
+        canvas.draw();
+        expect(canvas.getRenderer().lightCount).toBe(0);
+        expect(pixel(26, 24)).toEqual([0, 0, 0, 255]);
+    },
+);
+
+test.each(["2d", "webgpu"] as const)(
     "%s lights the background and follows a bitmap's transform, visibility and lifetime",
     async (type) => {
         const canvas = await setup(type);

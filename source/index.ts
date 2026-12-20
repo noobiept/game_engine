@@ -65,6 +65,7 @@ export * from "./sprite.js";
 export * from "./text.js";
 export * from "./tween.js";
 export * from "./bullet.js";
+export * from "./collision-detection/pixel_mask.js";
 export * from "./weapon.js";
 export * from "./cooldown.js";
 export * from "./game_time.js";

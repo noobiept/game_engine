@@ -11,6 +11,19 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+### Added
+
+- Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
+  and `scaleY`. A sprite can carry a stretched beam without a second tween.
+- `Element.deltaX` and `deltaY` report local movement during the current
+  logic step in variable, fixed and manual updates. `resetInterpolation()`
+  clears both when an element teleports.
+- `overlapsPixels()` checks cached image frames and custom `MaskedElement`
+  poses at native size, including translated and horizontally mirrored
+  containers. Existing collision checks and events are unchanged.
+- The Dungeon example uses an experimental velocity helper for gradual
+  braking and animates the rogue based on actual movement.
+
 ## [5.1.0] - 2026-12-15
 
 ### Added

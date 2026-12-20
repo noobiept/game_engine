@@ -379,6 +379,18 @@ player.resetInterpolation();
 
 Call `Game.setFixedTimestep(null)` to return to one update per frame. If you change the timestep during an update, the loop finishes that step, draws the current state and uses the new timing on the next frame.
 
+`element.deltaX` and `element.deltaY` give the signed change in local position since the start of the logic step. Use them after movement, for example in a character's `logic()` after callbacks and tweens have run.
+
+```ts
+const distance = Math.hypot(player.deltaX, player.deltaY);
+if (player.deltaX) player.scaleX = Math.sign(player.deltaX);
+if (distance > 0) advanceWalkCycle(distance);
+```
+
+Each variable update, fixed step and manual `Game.step()` starts a fresh measurement on canvases updated by the loop. Moving a parent leaves its children's local deltas unchanged. Drawing and repeated reads preserve the values. Both are zero before the first step and after `resetInterpolation()` until the next step.
+
+The [Dungeon example](examples/dungeon/dungeon.ts) uses these deltas to keep the walk animation going while the player slows down and switch to idle against a wall. Its [experimental velocity helper](examples/dungeon/velocity.ts) accepts separate acceleration and braking rates. To stop over seven pixels from full speed, set `deceleration` to `speed ** 2 / (2 * 7)`. Call `stop()` to cancel movement immediately.
+
 What runs outside of the loop doesn't pause with it, like a `setTimeout()` or a timer shown in the page. For those, use game time: `Game.Timeout` (a timeout) and `Game.Stopwatch` (to measure a time, like how long a level took) run on the loop, so they pause with it.
 
 ```ts
@@ -456,6 +468,23 @@ await Game.init({
 Choose the grid size so that a cell is at least as wide and tall as the largest collider after scaling and rotation. In this example, each cell is 40 × 40 pixels. The grid uses the center of each shape on the canvas, including its parent transforms and text alignment.
 
 In [Spatial Partition](https://noobiept.github.io/game_engine/playground/#/examples/collision_spatial_partition/collision_spatial_partititon.ts), pause the blue square in a corner and switch between `SpatialPartition` and `CheckAll`. With one target per cell, the first checks four pairs and the second checks all 16. Both find the same collisions. In [Transformed Collisions](https://noobiept.github.io/game_engine/playground/#/examples/collision_detection2/collision_detection2.ts), move the blue block along the edges of the rotated shape to see how its parent’s scale affects contact.
+
+### Pixel masks
+
+Use `Game.overlapsPixels(player, car)` when transparent corners should be safe. Pass a `Bitmap` or `Sprite` on either side to use the current image frame. The first time the boxes intersect, the engine reads the frame's alpha and caches it by image and source rectangle. Any alpha above zero counts. Use loaded, static images that the browser allows the canvas to read.
+
+For custom art, scrolled images or images that restrict pixel access, supply a `Game.MaskedElement` on either side. Prepare a `Uint8Array` or `Uint8ClampedArray` per pose, one byte per pixel in rows from the top left. Zero is empty. This lets you include a painted outline and leave out a shadow.
+
+```ts
+const pose: Game.MaskedElement = {
+    element: player,
+    mask: currentPose.mask, // player.width * player.height bytes
+    mirrorX: facingLeft, // only for a flip applied inside drawElement()
+};
+if (Game.overlapsPixels(pose, car)) loseLife();
+```
+
+Each mask is centered on the element's position. The helper applies parent translations and horizontal flips (`scaleX = -1`), then rounds each top-left corner independently to canvas pixels. It checks the current logic positions, regardless of draw interpolation, opacity or lighting. Rotations, other scales and invalid mask dimensions throw. Destroyed elements always miss. This check leaves `overlaps()`, collision events and categories unchanged.
 
 ## Renderers
 
@@ -593,7 +622,19 @@ Game.addElement(
 
 A `Sparks` element draws all of its sparks itself (they aren't elements), so a burst is cheap. Each spark flies in a random direction, from a third of its `distance` to all of it, and lasts from half of its `duration` to all of it. Its `random` option accepts a function such as `Math.random` (the default) or a generator from the utilities' `seededRandom(42)` for reproducible bursts.
 
-A `Bitmap`, `Sprite` or `ScrollingBitmap` can carry a centered light. For example, set `sprite.light = { radius: 24, color: "orange", intensity: 1, falloff: 1.5 }` or pass `light` at construction. It follows the interpolated transform, opacity and visibility of the image. Set `sprite.light = null` to switch it off. Removing the image also removes its light.
+A `Bitmap`, `Sprite` or `ScrollingBitmap` can carry a light. Pass `light` at construction or set it later. Offsets start at the center of the image or frame and use local pixels. For a right-facing car, this puts the center of a wide beam 11 pixels beyond the front bumper.
+
+```ts
+car.light = {
+    radius: 24,
+    color: "#ffe5a3",
+    intensity: 0.95,
+    offsetX: car.width / 2 + 11,
+    scaleX: 1.6,
+};
+```
+
+`offsetX` and `offsetY` default to zero. The light's `scaleX` and `scaleY` default to one and stretch the beam around its own center, leaving its offset and the image's collision shape unchanged. The beam follows the image's interpolated transform, opacity and visibility. Set `car.light = null` to switch it off. Removing the image also removes its light.
 
 To see how many lights a game draws, the renderer has the count of the last frame: `Game.getCanvas().getRenderer().lightCount`.
 

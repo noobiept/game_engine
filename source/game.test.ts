@@ -23,6 +23,7 @@ beforeEach(async function () {
 
 afterEach(function () {
     Game.stopGameLoop();
+    Game.setFixedTimestep(null);
     Game.setFps(Infinity);
     Game.setMaxDeltaTime(0.25);
     Game.disableMouseMoveEvents();
@@ -30,6 +31,84 @@ afterEach(function () {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+});
+
+describe("local movement per logic step", () => {
+    function makeChild() {
+        const child = new Rectangle({ width: 4, height: 4, color: "red" });
+        const parent = new Container({ children: [child] });
+        Game.addElement(parent);
+        return { child, parent };
+    }
+
+    test("variable updates include direct moves and tweens but ignore parent motion", () => {
+        const { child, parent } = makeChild();
+        child.x = 10;
+        expect(child.deltaX).toBe(0);
+        const seen: number[][] = [];
+        child._has_logic = true;
+        child.logic = () => seen.push([child.deltaX, child.deltaY]);
+        Game.addToGameLoop(() => parent.addToPosition(2, 1));
+        Game.addToGameLoop(() => child.addToPosition(-3, 0), {
+            interval: false,
+        });
+        new Tween(child).to({ y: 8 }, 0.2).start();
+
+        driver.frame(100);
+        expect([child.deltaX, child.deltaY]).toEqual([-3, 4]);
+        driver.frame(100);
+        driver.frame(100);
+        expect(seen).toEqual([
+            [-3, 4],
+            [0, 4],
+            [0, 0],
+        ]);
+        expect([parent.deltaX, parent.deltaY]).toEqual([2, 1]);
+    });
+
+    test("manual steps start fresh and a teleport clears both axes", () => {
+        const { child } = makeChild();
+        Game.stopGameLoop();
+        Game.addToGameLoop(
+            () => {
+                child.left += 3;
+                expect(child.deltaX).toBe(3);
+                child.addToPosition(1, -2);
+            },
+            { interval: false },
+        );
+        Game.step(0.1);
+        expect([child.deltaX, child.deltaY]).toEqual([4, -2]);
+        child.setPosition(200, 100);
+        child.resetInterpolation();
+        expect([child.deltaX, child.deltaY]).toEqual([0, 0]);
+        Game.step(0.1);
+        expect([child.deltaX, child.deltaY]).toEqual([0, 0]);
+    });
+
+    test("fixed updates keep only the last step across interpolated draws", () => {
+        const { child } = makeChild();
+        Game.setFixedTimestep(0.05);
+        let step = 0;
+        Game.addToGameLoop(() => child.addToPosition(++step, -1));
+        driver.frame(110);
+        expect([child.x, child.deltaX, child.deltaY]).toEqual([3, 2, -1]);
+        driver.frame(10);
+        expect([child.x, child.deltaX, child.deltaY]).toEqual([3, 2, -1]);
+    });
+
+    test("switching timing mid-step preserves that step and subsequent variable deltas", () => {
+        const { child } = makeChild();
+        Game.setFixedTimestep(0.01);
+        Game.addToGameLoop(() => {
+            child.x += 3;
+            if (Game.getFixedTimestep()) Game.setFixedTimestep(null);
+        });
+        for (let i = 0; i < 3; i++) {
+            driver.frame(10);
+            expect(child.deltaX).toBe(3);
+        }
+    });
 });
 
 /**

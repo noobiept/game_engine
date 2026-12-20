@@ -218,6 +218,20 @@ describe("Game.setFixedTimestep()", function () {
         expect(drawn.map((draw) => draw.x)).toEqual([500, 500]);
     });
 
+    test("resuming after a manual step keeps its position and deltas until the next fixed step", () => {
+        const rect = new Rectangle({ width: 10, height: 10, color: "red" });
+        Game.addElement(rect);
+        Game.setFixedTimestep(0.05);
+        Game.addToGameLoop(() => (rect.x += 10));
+        driver.frame(55);
+        Game.stopGameLoop();
+        Game.step(0.05);
+        Game.startGameLoop();
+        driver.frame(5);
+        expect(drawn.slice(-2).map((draw) => draw.x)).toEqual([20, 20]);
+        expect(rect.deltaX).toBe(10);
+    });
+
     test("the drawing doesn't jump back when the loop resumes", function () {
         const rect = new Rectangle({ width: 10, height: 10, color: "red" });
 

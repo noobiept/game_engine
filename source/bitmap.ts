@@ -2,11 +2,20 @@ import { Element, ElementArgs } from "./element.js";
 import type { Renderer } from "./renderer/renderer.js";
 import type { LightArgs } from "./light.js";
 
-/** A light at the center of an image, with the same defaults as a Light. */
+/** A light positioned relative to the center of the image or sprite frame. */
 export type BitmapLight = Pick<
     LightArgs,
     "radius" | "color" | "intensity" | "falloff"
->;
+> & {
+    /** Horizontal offset in local pixels, positive to the right (default 0). */
+    offsetX?: number;
+    /** Vertical offset in local pixels, positive down (default 0). */
+    offsetY?: number;
+    /** Stretch the light around its own center along the image's x axis (default 1). */
+    scaleX?: number;
+    /** Stretch the light around its own center along the image's y axis (default 1). */
+    scaleY?: number;
+};
 
 export interface BitmapArgs extends ElementArgs {
     image: HTMLImageElement;
@@ -63,16 +72,27 @@ export class Bitmap extends Element {
 
     protected _drawLight(renderer: Renderer) {
         const light = this.light;
-        if (light) {
-            renderer.drawLight(
-                0,
-                0,
-                light.radius,
-                light.color ?? "white",
-                light.intensity ?? 1,
-                light.falloff ?? 2,
-            );
+        if (!light) return;
+
+        const { offsetX = 0, offsetY = 0, scaleX = 1, scaleY = 1 } = light;
+        if (scaleX === 0 || scaleY === 0) return;
+
+        const stretched = scaleX !== 1 || scaleY !== 1;
+        if (stretched) {
+            // Stretch around the light's center, leaving the offset unchanged.
+            renderer.save();
+            renderer.translate(offsetX, offsetY);
+            renderer.scale(scaleX, scaleY);
         }
+        renderer.drawLight(
+            stretched ? 0 : offsetX,
+            stretched ? 0 : offsetY,
+            light.radius,
+            light.color ?? "white",
+            light.intensity ?? 1,
+            light.falloff ?? 2,
+        );
+        if (stretched) renderer.restore();
     }
 
     clone() {
@@ -85,6 +105,11 @@ export class Bitmap extends Element {
         this._copyPropertiesTo(element);
 
         return element;
+    }
+
+    /** Top left of the current frame in the source image. @internal */
+    _sourceOrigin() {
+        return { x: this._source_x, y: this._source_y };
     }
 
     get image() {

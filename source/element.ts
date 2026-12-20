@@ -103,7 +103,7 @@ export abstract class Element extends EventDispatcher {
     /** @internal */
     _destroyed: boolean; // a reference to this element may be saved in several places, so we need a way to know if its ok to work on the element or not
 
-    // the state at the start of the last step, with a fixed update rate (see `Game.setFixedTimestep()`), to draw between the steps
+    // State at the start of the logic step, also used to interpolate fixed steps.
     protected _has_previous: boolean;
     protected _previous_x: number;
     protected _previous_y: number;
@@ -275,7 +275,7 @@ export abstract class Element extends EventDispatcher {
     }
 
     /**
-     * Save the current state, at the start of a step (with a fixed update rate, see `Game.setFixedTimestep()`).
+     * Save the current state at the start of a logic step.
      * @internal
      */
     _savePrevious() {
@@ -292,10 +292,23 @@ export abstract class Element extends EventDispatcher {
      * With a fixed update rate (see `Game.setFixedTimestep()`), the elements are drawn between where they were in
      * the last two steps, so they move smoothly. After moving an element to a new place at once (a respawn, or
      * starting a level), call this to draw it right there, instead of moving there smoothly during the next step.
-     * Elements are reset when they're added to a container/canvas.
+     * This also clears deltaX and deltaY until the next step. Elements are reset when added to a container/canvas.
      */
     resetInterpolation() {
         this._has_previous = false;
+    }
+
+    /**
+     * Signed change in local x since the current logic step began, in pixels.
+     * Zero before the first step and after resetInterpolation(). Reading it or drawing a frame leaves it unchanged.
+     */
+    get deltaX() {
+        return this._has_previous ? this._x - this._previous_x : 0;
+    }
+
+    /** Signed change in local y during this logic step, in pixels. See deltaX. */
+    get deltaY() {
+        return this._has_previous ? this._y - this._previous_y : 0;
     }
 
     /**

@@ -74,6 +74,7 @@ let STOPPED_BY_USER = false; // if the loop was stopped with `stopGameLoop()` (s
 const FRAME_TOLERANCE = 2; // how early (in milliseconds) an animation frame can be and still update (the frame times jitter a bit)
 let FIXED_TIMESTEP: number | null = null; // the time (in seconds) of each step of the logic with a fixed update rate (`null` updates once per frame)
 let ACCUMULATOR = 0; // with a fixed update rate, the time that passed but wasn't stepped yet (in seconds)
+let CAN_INTERPOLATE = false; // a fixed step has run since the last timing change
 let RENDER_ALPHA = 1; // where the drawing is between the last two steps (0 is the previous one, 1 the last one)
 let CHECK_NUMBER = 0; // goes up before each collision check (the vertices calculated before it are out of date)
 const STEP_TOLERANCE = 1e-6; // a step is due when the time is this close to it (in seconds), so a rounding error doesn't leave it for the next frame
@@ -222,6 +223,7 @@ export function _reset() {
     NEXT_UPDATE_TIME = 0;
     FIXED_TIMESTEP = null;
     ACCUMULATOR = 0;
+    CAN_INTERPOLATE = false;
     RENDER_ALPHA = 1;
     TO_BE_DESTROYED.length = 0;
     MOUSE_X = -1;
@@ -431,8 +433,8 @@ export function setFixedTimestep(seconds: number | null) {
     FIXED_TIMESTEP = seconds;
     ACCUMULATOR = 0;
 
-    // draw the elements where they are until the next step (their saved state can be from long ago)
-    savePrevious();
+    // Draw the current state until a new fixed step, without overwriting this step's movement.
+    CAN_INTERPOLATE = false;
 }
 
 /**
@@ -826,7 +828,7 @@ function loop(now: number) {
             );
         }
         ACCUMULATOR = Math.max(remaining, 0);
-        savePrevious();
+        CAN_INTERPOLATE = true;
         updateLogic(timestep);
 
         // An update can change or disable fixed timing. The setter reset the
@@ -837,7 +839,7 @@ function loop(now: number) {
         }
     }
 
-    draw(ACCUMULATOR / timestep);
+    draw(CAN_INTERPOLATE ? ACCUMULATOR / timestep : 1);
 }
 
 /**
@@ -865,8 +867,6 @@ export function step(deltaTime: number) {
         );
     }
 
-    // like a step of the loop with a fixed timestep (so the drawing between steps starts from here)
-    savePrevious();
     update(deltaTime);
 }
 
@@ -876,6 +876,8 @@ export function step(deltaTime: number) {
  * @param deltaTime Time elapsed since the last update (in seconds).
  */
 function update(deltaTime: number) {
+    // A manual step is already presented in full if the fixed loop resumes.
+    CAN_INTERPOLATE = false;
     updateLogic(deltaTime);
     draw(1);
 }
@@ -898,20 +900,16 @@ function canvasToUpdate() {
 }
 
 /**
- * Save the state of the elements at the start of a step (with a fixed update rate), to draw between the steps.
- */
-function savePrevious() {
-    for (const canvas of canvasToUpdate()) {
-        canvas._savePrevious();
-    }
-}
-
-/**
  * Updates the game logic: the game loop callbacks, the tweens, the logic of the elements and the collision detection.
  *
  * @param deltaTime Time elapsed since the last update (in seconds).
  */
 function updateLogic(deltaTime: number) {
+    // One snapshot per logic step, before any callbacks or tweens can move the elements.
+    for (const canvas of canvasToUpdate()) {
+        canvas._savePrevious();
+    }
+
     // call any function added to the game loop
     callbacks(deltaTime);
 

@@ -23,7 +23,31 @@ new Game.Text({
     strokeColor: "white",
     strokeWidth: 2,
 });
-new Game.Bitmap({ image: new Image(), light: { radius: 16 } });
+const light: Game.BitmapLight = {
+    radius: 16,
+    offsetX: 12,
+    offsetY: -4,
+    scaleX: 1.6,
+    scaleY: 0.8,
+};
+const bitmap = new Game.Bitmap({ image: new Image(), light });
+const distance: number = Math.hypot(bitmap.deltaX, bitmap.deltaY);
+// @ts-expect-error Movement deltas are read-only.
+bitmap.deltaX = distance;
+// @ts-expect-error Movement deltas are read-only.
+bitmap.deltaY = distance;
+const sprite = new Game.Sprite({
+    image: new Image(),
+    frameWidth: 2,
+    frameHeight: 1,
+});
+const pose: Game.MaskedElement = {
+    element: sprite,
+    mask: new Uint8Array([1, 0]),
+    mirrorX: true,
+};
+const hit: boolean = Game.overlapsPixels(pose, bitmap);
+Game.overlapsPixels(bitmap, sprite);
 new Game.Container({ paused: true }).paused = false;
 // @ts-expect-error Only draw within a frame.
 info.fillRect(0, 0, 10, 10, "red");

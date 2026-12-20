@@ -288,8 +288,7 @@ export class Canvas {
     }
 
     /**
-     * Save the current state of the elements, at the start of a step (with a fixed update rate, see
-     * `Game.setFixedTimestep()`), to draw them between the last two steps.
+     * Save the current state of the elements at the start of a logic step.
      * @internal
      */
     _savePrevious() {

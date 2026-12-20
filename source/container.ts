@@ -323,7 +323,7 @@ export class Container extends Element {
     }
 
     /**
-     * Save the current state of the container and its children, at the start of a step (with a fixed update rate).
+     * Save the current state of the container and its children at the start of a logic step.
      * @internal
      */
     override _savePrevious() {
