@@ -1,4 +1,4 @@
-import { Container, InputBuffer, Rectangle } from "../../source/index";
+import { Clock, Container, InputBuffer, Rectangle } from "../../source/index";
 
 // One update is one frame of combat, including the windup, contact and recovery.
 export const FPS = 60;
@@ -290,7 +290,11 @@ export class Round {
     private opponent = new Opponent("Normal");
     timed = true;
     time = ROUND_TIME;
-    freeze = 0;
+    private readonly clock = new Clock();
+
+    get freeze() {
+        return Math.round(this.clock.frozenFor * FPS);
+    }
 
     constructor(name: Name) {
         this.player = new Fighter(name, 1);
@@ -315,10 +319,7 @@ export class Round {
     step(input: Input, cpuInput?: Input): Hit[] {
         if (this.finished) return [];
         if (input.attack) this.player.bufferAttack(input.attack);
-        if (this.freeze) {
-            this.freeze--;
-            return [];
-        }
+        if (!this.clock.advance(1 / FPS)) return [];
         const { player, cpu } = this;
         const reply = cpuInput ?? this.opponent.decide(cpu, player);
         if (reply.attack) cpu.bufferAttack(reply.attack);
@@ -345,10 +346,7 @@ export class Round {
         );
         for (const hit of hits) {
             hit.target.receive(hit);
-            this.freeze = Math.max(
-                this.freeze,
-                hit.blocked ? 3 : hit.kick ? 7 : 4,
-            );
+            this.clock.freeze((hit.blocked ? 3 : hit.kick ? 7 : 4) / FPS);
         }
         return hits;
     }

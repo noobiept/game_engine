@@ -186,6 +186,7 @@ export class Arena {
     enter(round: Round, selecting = false) {
         this.scene.removeAllChildren();
         this.effects.destroyAllChildren();
+        this.effects.timeScale = 1;
         this.camera.shake({ duration: 0, intensity: 0 });
         this.camera.zoom = 1;
         this.camera.x = WIDTH / 2;
@@ -245,6 +246,8 @@ export class Arena {
 
     update(round: Round, endTime: number, boxes: boolean) {
         this.showBoxes(boxes && !round.finished);
+        // Let the final impact linger while the rematch countdown runs at full speed.
+        this.effects.timeScale = round.finished && endTime < 16 ? 0.35 : 1;
         this.rain.tick++;
         if (!round.freeze) this.tick++;
         for (const [i, actor] of this.actors.entries()) {

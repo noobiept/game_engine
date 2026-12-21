@@ -71,6 +71,7 @@ export * from "./collision-detection/pixel_mask.js";
 export * from "./weapon.js";
 export * from "./cooldown.js";
 export * from "./game_time.js";
+export * from "./clock.js";
 export * from "./input_buffer.js";
 export {
     Input,

@@ -442,6 +442,12 @@ Game.addEventListener("resume", () => music.resume());
 
 To test the game's timing, stop the loop and update it by hand with `Game.step(deltaTime)` (see [Testing](#testing)).
 
+### Local time and hitstop
+
+Use `effects.timeScale = 0.25` for quarter-speed child logic, `0` to stop it and `1` to resume at normal speed. Nested scales multiply. Like `paused`, this leaves input, collision checks, tweens and game loop callbacks running.
+
+`effects.clock.freeze(0.1)` skips the next tenth of a second of parent time. Pausing the container suspends that countdown. For manual simulations, use `new Game.Clock()` and pass the seconds returned by `clock.advance(dt)` to the simulation. Iron Clash freezes combat for a few fixed steps on contact and slows down the effects container on a knockout.
+
 ## Collision detection
 
 Give elements a `category` bit flag and the categories they should collide with through `collidesWith`. Colliding elements receive a `collision` event. Only the elements added to a canvas (directly or through containers) take part in the collision detection.

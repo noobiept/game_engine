@@ -1,3 +1,4 @@
+import { Clock } from "./clock.js";
 import { Element, ElementArgs } from "./element.js";
 import * as CollisionDetection from "./collision-detection/collision_detection.js";
 import { takeOut } from "./element_list.js";
@@ -19,6 +20,7 @@ function normalizeChildren(args: (Element | readonly Element[])[]): Element[] {
 export interface ContainerArgs extends ElementArgs {
     children?: Element | readonly Element[];
     paused?: boolean;
+    timeScale?: number;
 }
 
 /**
@@ -53,6 +55,16 @@ export class Container extends Element {
      * Collisions, separately scheduled callbacks and tweens still run.
      */
     paused: boolean;
+    /** Time for this container's children. Advances whenever this container runs and isn't paused. */
+    readonly clock = new Clock();
+
+    get timeScale() {
+        return this.clock.timeScale;
+    }
+    set timeScale(value: number) {
+        this.clock.timeScale = value;
+    }
+
     protected _children: Element[];
     protected _size_changed = false; // children were added/removed since the size was calculated
 
@@ -60,6 +72,7 @@ export class Container extends Element {
         super(args);
 
         this.paused = args?.paused ?? false;
+        this.timeScale = args?.timeScale ?? 1;
         this._children = [];
         this._has_logic = true;
 
@@ -552,6 +565,10 @@ export class Container extends Element {
             return;
         }
 
+        const frozen = this.clock.frozenFor > 0;
+        deltaTime = this.clock.advance(deltaTime);
+        if (this.timeScale === 0 || (frozen && deltaTime === 0)) return;
+
         // go through a copy, since the logic code can add/remove elements
         const children = this._children.slice();
 
@@ -624,7 +641,9 @@ export class Container extends Element {
             y: this.y,
             children: children,
             paused: this.paused,
+            timeScale: this.timeScale,
         });
+        container.clock.freeze(this.clock.frozenFor);
         this._copyPropertiesTo(container);
 
         return container;
