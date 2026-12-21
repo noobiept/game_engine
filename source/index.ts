@@ -70,6 +70,7 @@ export * from "./weapon.js";
 export * from "./cooldown.js";
 export * from "./game_time.js";
 export {
+    Input,
     Keyboard,
     type KeyboardKeys,
     type KeyboardOptions,

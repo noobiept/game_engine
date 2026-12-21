@@ -192,6 +192,104 @@ export class Keyboard<Action extends string> {
     }
 }
 
+/** Keyboard bindings and on-screen buttons sharing the same game actions. */
+export class Input<Action extends string> extends Keyboard<Action> {
+    private readonly buttons = new Map<HTMLElement, () => void>();
+    private readonly pointers = new Map<
+        number,
+        { button: HTMLElement; action: Action }
+    >();
+    private presses: Action[] = [];
+    private readonly releases = new Set<Action>();
+
+    /** Bind a button until the returned cleanup function or destroy() is called. */
+    bindButton(action: Action, button: HTMLElement) {
+        this.buttons.get(button)?.();
+        const down = (event: PointerEvent) => {
+            if (event.button !== 0 || button.matches(":disabled")) return;
+            button.setPointerCapture?.(event.pointerId);
+            this.pointers.set(event.pointerId, { button, action });
+            this.presses.push(action);
+        };
+        const up = (event: PointerEvent) => {
+            if (this.pointers.get(event.pointerId)?.button !== button) return;
+            this.pointers.delete(event.pointerId);
+            this.releases.add(action);
+        };
+        const click = (event: MouseEvent) => {
+            // Keyboard and assistive technology clicks have no preceding pointerdown.
+            if (event.detail !== 0) return;
+            this.presses.push(action);
+            this.releases.add(action);
+        };
+        const endings = [
+            "pointerup",
+            "pointercancel",
+            "lostpointercapture",
+        ] as const;
+        button.addEventListener("pointerdown", down);
+        for (const event of endings) button.addEventListener(event, up);
+        button.addEventListener("click", click);
+        const unbind = () => {
+            if (this.buttons.get(button) !== unbind) return;
+            this.buttons.delete(button);
+            button.removeEventListener("pointerdown", down);
+            for (const event of endings) button.removeEventListener(event, up);
+            button.removeEventListener("click", click);
+            for (const [id, pointer] of this.pointers) {
+                if (pointer.button === button) this.pointers.delete(id);
+            }
+        };
+        this.buttons.set(button, unbind);
+        return unbind;
+    }
+
+    override isHeld(action: Action) {
+        if (super.isHeld(action)) return true;
+        for (const pointer of this.pointers.values()) {
+            if (pointer.action === action) return true;
+        }
+        return false;
+    }
+
+    override wasPressed(action: Action) {
+        return this.presses.includes(action);
+    }
+
+    override wasReleased(action: Action) {
+        return this.releases.has(action) || super.wasReleased(action);
+    }
+
+    override getPresses() {
+        return [...this.presses];
+    }
+
+    /** Drop pending presses and button holds on a menu transition. Physical keys remain held until released. */
+    clear() {
+        this.pointers.clear();
+        this._endStep();
+    }
+
+    override destroy() {
+        for (const unbind of this.buttons.values()) unbind();
+        this.clear();
+        super.destroy();
+    }
+
+    /** @internal */
+    _pressKey(code: string) {
+        for (const [action, keys] of this._bindings) {
+            if (keys.includes(code)) this.presses.push(action);
+        }
+    }
+
+    /** @internal */
+    _endStep() {
+        this.presses.length = 0;
+        this.releases.clear();
+    }
+}
+
 /**
  * Start listening to the keyboard (once, when the first `Keyboard` object is created).
  */
@@ -300,6 +398,9 @@ function onKeyDown(event: KeyboardEvent) {
     if (!event.repeat) {
         PRESSED.add(event.code);
         PRESS_ORDER.push(event.code);
+        for (const keyboard of ALL_KEYBOARDS) {
+            if (keyboard instanceof Input) keyboard._pressKey(event.code);
+        }
     }
 }
 
@@ -384,6 +485,9 @@ function isModalDialogOpen() {
  * Let go of all the keys.
  */
 function clearKeys() {
+    for (const keyboard of ALL_KEYBOARDS) {
+        if (keyboard instanceof Input) keyboard.clear();
+    }
     HELD.clear();
     PRESSED.clear();
     RELEASED.clear();
@@ -397,7 +501,7 @@ function clearKeys() {
  */
 export function _reset() {
     clearKeys();
-    ALL_KEYBOARDS.clear();
+    for (const keyboard of ALL_KEYBOARDS) keyboard.destroy();
     KEYBOARD_INPUT = false;
     KEYBOARD_FOCUSED = null;
     DIALOG_OPENER = null;
@@ -409,6 +513,9 @@ export function _reset() {
  * @internal
  */
 export function _endUpdate() {
+    for (const keyboard of ALL_KEYBOARDS) {
+        if (keyboard instanceof Input) keyboard._endStep();
+    }
     PRESSED.clear();
     RELEASED.clear();
     PRESS_ORDER.length = 0;
@@ -427,6 +534,9 @@ export function _onLoopPause() {
  * @internal
  */
 export function _onLoopResume() {
+    for (const keyboard of ALL_KEYBOARDS) {
+        if (keyboard instanceof Input) keyboard.clear();
+    }
     PRESSED.clear();
     RELEASED.clear();
     PRESS_ORDER.length = 0;

@@ -11,10 +11,8 @@ const actions = {
 
 type Action = keyof typeof actions;
 
-// Each finger owns a button until release, including when it slides outside.
-// Keep taps between updates, just like Keyboard.wasPressed().
 export function controls(parent: HTMLElement) {
-    const keys = new Game.Keyboard({
+    const keys = new Game.Input({
         left: ["KeyA", "ArrowLeft"],
         right: ["KeyD", "ArrowRight"],
         jump: ["KeyW", "ArrowUp"],
@@ -27,8 +25,6 @@ export function controls(parent: HTMLElement) {
         lian: "Digit2",
         confirm: "Enter",
     });
-    const fingers = new Map<number, Action>();
-    const taps = new Set<Action>();
     const buttons = new Map<Action, HTMLButtonElement>();
     for (const action of Object.keys(actions) as Action[]) {
         const [letter, arrow, label] = actions[action];
@@ -38,49 +34,33 @@ export function controls(parent: HTMLElement) {
         button.title =
             label + " (" + letter + (arrow ? " or " + arrow : "") + ")";
         button.setAttribute("aria-label", label);
-        button.addEventListener("pointerdown", (event) => {
-            if (event.button !== 0) return;
-            button.setPointerCapture(event.pointerId);
-            fingers.set(event.pointerId, action);
-            taps.add(action);
-        });
-        button.addEventListener("lostpointercapture", (event) =>
-            fingers.delete(event.pointerId),
-        );
-        button.addEventListener("click", (event) => {
-            if (event.detail === 0) taps.add(action);
-        });
+        keys.bindButton(action, button);
         buttons.set(action, button);
         parent.append(button);
     }
 
     function clear() {
-        fingers.clear();
-        taps.clear();
+        keys.clear();
         for (const button of buttons.values()) button.classList.remove("held");
     }
     window.addEventListener("blur", clear);
     Game.addEventListener("pause", clear);
 
     function read(): Input {
-        const held = new Set(fingers.values());
+        const held = (action: Action) =>
+            keys.isHeld(action) || keys.wasPressed(action);
         for (const [action, button] of buttons) {
-            if (keys.isHeld(action) || taps.has(action)) held.add(action);
-            button.classList.toggle("held", held.has(action));
+            button.classList.toggle("held", held(action));
         }
-        const pressed = (action: Action) =>
-            keys.wasPressed(action) || taps.has(action);
-        const input = {
-            direction: Number(held.has("right")) - Number(held.has("left")),
-            jump: pressed("jump"),
-            attack: pressed("kick")
+        return {
+            direction: Number(held("right")) - Number(held("left")),
+            jump: keys.wasPressed("jump"),
+            attack: keys.wasPressed("kick")
                 ? "kick"
-                : pressed("punch")
+                : keys.wasPressed("punch")
                   ? "punch"
                   : undefined,
-        } satisfies Input;
-        taps.clear();
-        return input;
+        };
     }
     return { keys, read, clear };
 }

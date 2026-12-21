@@ -13,6 +13,7 @@ entries of 3.0.0 first.
 
 ### Added
 
+- Add `Input` to share actions between keyboard and on-screen controls.
 - Sprites support timed poses, frame events, reverse playback and seeking.
 - Iron Clash is a fighting example with two animated fighters, directional
   blocking and keyboard and touch controls. The training menu offers an idle
