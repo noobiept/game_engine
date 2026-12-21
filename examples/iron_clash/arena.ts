@@ -1,7 +1,7 @@
 import { Game } from "../shared";
 import { Fighter, FLOOR, FPS, HEIGHT, type Hit, Round, WIDTH } from "./combat";
 
-// The lower half of each sheet fills in the transitions between key poses.
+// Indices 32–47 are on the second sheet for each fighter.
 // Only the contact pose gets an active hitbox, even during hitstop.
 const idle = [
     { frame: 0, duration: 10 },
@@ -14,8 +14,17 @@ const idle = [
     19,
 ];
 const walk = [20, 21, 22, 23];
-const punch = { windup: [24, 4, 25], contact: 5, recover: [26, 27, 6, 0] };
-const kick = { windup: [28, 8, 29], contact: 9, recover: [29, 30, 10, 28, 31] };
+const attacks = {
+    punch: { windup: [24, 4, 25], contact: 5, recover: [26, 27, 6, 0] },
+    kick: { windup: [28, 8, 29], contact: 9, recover: [29, 30, 10, 28, 31] },
+    jab: { windup: [36, 37], contact: 38, recover: [37, 39, 34] },
+    sweep: { windup: [34, 40, 41], contact: 42, recover: [41, 43, 33, 34] },
+    special: {
+        windup: [32, 44, 44, 45],
+        contact: 46,
+        recover: [47, 47, 32, 31, 1],
+    },
+};
 
 function pose(
     f: Fighter,
@@ -28,9 +37,9 @@ function pose(
     if (endTime > 10 && !f.health) return 14;
     if (!f.health || f.stun > 16) return 13;
     if (f.stun) return 12;
-    if (f.guarding) return 7;
+    if (f.guarding) return f.crouching ? 35 : 7;
     if (f.move) {
-        const frames = f.move === "punch" ? punch : kick;
+        const frames = attacks[f.move];
         const { windup, recovery } = f.stats[f.move];
         if (f.frame < windup) {
             return Game.sampleAnimation(
@@ -48,6 +57,11 @@ function pose(
             false,
         );
     }
+    if (f.crouching) {
+        if (f.crouchFrames <= 2) return 32;
+        if (f.crouchFrames <= 5) return 33;
+        return Game.sampleAnimation([34, 34, 34, 39], tick, 9);
+    }
     if (f.y < FLOOR) {
         if (FLOOR - f.y > 100) return 11;
         return f.deltaY < 0 ? 28 : 30;
@@ -59,25 +73,35 @@ function pose(
 
 class Actor {
     private distance = 0;
-    private readonly sprite: Game.Sprite;
-    private readonly reflection: Game.Sprite;
+    private readonly sheets: { sprite: Game.Sprite; reflection: Game.Sprite }[];
     private readonly shadow = new Game.Circle({ radius: 88, color: "#060416" });
 
     constructor(
         readonly fighter: Fighter,
-        image: HTMLImageElement,
+        images: Game.Preload,
     ) {
-        const sheet = { image, frameWidth: 352, frameHeight: 248 };
-        this.sprite = new Game.Sprite({
-            ...sheet,
-            y: -112,
-            light: { radius: 185, intensity: 0.8, scaleY: 1.4 },
+        this.sheets = [fighter.name, fighter.name + "Moves"].map((id) => {
+            const sheet = {
+                image: images.requireImage(id),
+                frameWidth: 352,
+                frameHeight: 248,
+            };
+            const sprite = new Game.Sprite({
+                ...sheet,
+                y: -112,
+                light: { radius: 185, intensity: 0.8, scaleY: 1.4 },
+            });
+            const reflection = new Game.Sprite(sheet);
+            reflection.scaleY = -0.62;
+            return { sprite, reflection };
         });
-        this.reflection = new Game.Sprite(sheet);
-        this.reflection.scaleY = -0.62;
         this.shadow.scaleY = 0.14;
         this.shadow.opacity = 0.8;
-        fighter.art.addChild(this.reflection, this.shadow, this.sprite);
+        fighter.art.addChild(
+            ...this.sheets.map((s) => s.reflection),
+            this.shadow,
+            ...this.sheets.map((s) => s.sprite),
+        );
     }
 
     update(tick: number, round: Round, endTime: number) {
@@ -95,11 +119,16 @@ class Actor {
             this.distance += f.deltaX * f.scaleX;
         }
         const frame = pose(f, tick, this.distance, round, endTime);
-        this.sprite.setFrame(frame);
-        this.reflection.setFrame(frame);
         const lift = FLOOR - f.y;
-        this.reflection.y = lift + (lift + 112) * 0.62;
-        this.reflection.opacity = 0.26 * Math.max(0, 1 - lift / 130);
+        for (const [index, { sprite, reflection }] of this.sheets.entries()) {
+            sprite.visible = reflection.visible =
+                index === (frame >= 32 ? 1 : 0);
+            if (!sprite.visible) continue;
+            sprite.setFrame(frame % 32);
+            reflection.setFrame(frame % 32);
+            reflection.y = lift + (lift + 112) * 0.62;
+            reflection.opacity = 0.26 * Math.max(0, 1 - lift / 130);
+        }
         this.shadow.y = lift;
         this.shadow.scaleX = 1 - lift / 360;
         f.strike.debugColor = f.active ? f.strike.color : undefined;
@@ -213,22 +242,29 @@ export class Arena {
                 f.art.scaleX = f.art.scaleY = 1.25;
             }
             this.scene.addChild(f);
-            return new Actor(f, this.images.requireImage(f.name));
+            return new Actor(f, this.images);
         });
         this.scene.addChild(this.effects, this.rain);
         this.update(round, 0, false);
     }
 
-    impact({ x, y, kick, blocked }: Hit) {
-        const color = blocked ? "#67edff" : "#ffaf34";
+    impact({ x, y, kick, blocked, move }: Hit) {
+        const special = move === "special";
+        const color = blocked
+            ? "#67edff"
+            : special
+              ? kick
+                  ? "#14e1df"
+                  : "#ff5437"
+              : "#ffaf34";
         this.camera.shake({
-            intensity: blocked ? 2 : kick ? 8 : 4,
+            intensity: blocked ? 2 : special ? 10 : kick ? 8 : 4,
             duration: 10 / FPS,
         });
         const ring = new Impact({
             x,
             y,
-            radius: kick ? 23 : 16,
+            radius: special ? 30 : kick ? 23 : 16,
             color,
             logicEnabled: true,
         });
@@ -247,7 +283,7 @@ export class Arena {
                 y,
                 color: blocked ? color : "#fff7b1",
                 lightColor: color,
-                count: blocked ? 14 : 32,
+                count: blocked ? 14 : special ? 48 : 32,
                 size: 3,
                 distance: kick ? 145 : 95,
                 duration: 0.32,

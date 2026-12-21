@@ -5,8 +5,10 @@ const actions = {
     left: ["A", "←", "Left"],
     right: ["D", "→", "Right"],
     jump: ["W", "↑", "Jump"],
+    crouch: ["S", "↓", "Crouch"],
     punch: ["J", "", "Punch"],
     kick: ["K", "", "Kick"],
+    special: ["L", "", "Special"],
 } as const;
 
 type Action = keyof typeof actions;
@@ -16,9 +18,17 @@ export function controls(parent: HTMLElement) {
         left: ["KeyA", "ArrowLeft"],
         right: ["KeyD", "ArrowRight"],
         jump: ["KeyW", "ArrowUp"],
+        crouch: ["KeyS", "ArrowDown"],
         punch: "KeyJ",
         kick: "KeyK",
-        pause: ["Escape", "KeyP"],
+        special: "KeyL",
+        pause: ["Escape", "KeyP", "KeyM"],
+        help: "Slash",
+        timed: "KeyT",
+        idle: "Digit1",
+        easy: "Digit2",
+        normal: "Digit3",
+        hard: "Digit4",
         reset: "KeyR",
         boxes: "KeyH",
         kael: "Digit1",
@@ -55,11 +65,14 @@ export function controls(parent: HTMLElement) {
         return {
             direction: Number(held("right")) - Number(held("left")),
             jump: keys.wasPressed("jump"),
-            attack: keys.wasPressed("kick")
-                ? "kick"
-                : keys.wasPressed("punch")
-                  ? "punch"
-                  : undefined,
+            crouch: held("crouch"),
+            attack: keys.wasPressed("special")
+                ? "special"
+                : keys.wasPressed("kick")
+                  ? "kick"
+                  : keys.wasPressed("punch")
+                    ? "punch"
+                    : undefined,
         };
     }
     return { keys, read, clear };

@@ -19,6 +19,8 @@ runOnLoad(async function () {
         [
             { id: "Kael", path: "kael.webp" },
             { id: "Lian", path: "lian.webp" },
+            { id: "KaelMoves", path: "kael-moves.webp" },
+            { id: "LianMoves", path: "lian-moves.webp" },
             { id: "rooftop", path: "rooftop.webp" },
         ],
         "../assets/iron_clash/",
@@ -60,7 +62,12 @@ runOnLoad(async function () {
     const time = element("time");
     const call = element("call");
     const panel = element("menu");
+    const settings = element("settings");
+    const help = element("help");
+    const guide = element("guide");
+    const options = element("options");
     const select = element("select");
+    root.append(panel);
     const pause = element("pause") as HTMLButtonElement;
     const boxes = element("boxes");
     const timed = element("timed");
@@ -84,6 +91,17 @@ runOnLoad(async function () {
     let difficulty: Difficulty = "Normal";
     let paused = false;
 
+    function showHelp(open: boolean) {
+        guide.hidden = !open;
+        options.hidden = open;
+        help.setAttribute("aria-pressed", String(open));
+        settings.setAttribute("aria-pressed", String(!open));
+        if (options.contains(document.activeElement) && open) help.focus();
+    }
+
+    settings.onclick = () => showHelp(false);
+    help.onclick = () => showHelp(true);
+
     function closeMenu() {
         pad.clear();
         paused = arena.camera.paused = arena.scene.paused = false;
@@ -94,6 +112,7 @@ runOnLoad(async function () {
     function showMenu(result: string, action: string) {
         pad.clear();
         select.inert = controlsBar.inert = true;
+        showHelp(false);
         panel.hidden = false;
         change.hidden = !select.hidden;
         reset.hidden = !select.hidden || round.finished;
@@ -156,9 +175,16 @@ runOnLoad(async function () {
     }
 
     const choices = element("difficulty");
-    for (const value of ["Idle", "Easy", "Normal", "Hard"] as const) {
+    const levels = ["Idle", "Easy", "Normal", "Hard"] as const;
+    const difficultyButtons = levels.map((value, i) => {
         const button = document.createElement("button");
-        button.textContent = value;
+        const label = document.createElement("span");
+        label.textContent = value;
+        const shortcut = document.createElement("kbd");
+        shortcut.textContent = String(i + 1);
+        shortcut.setAttribute("aria-hidden", "true");
+        button.setAttribute("aria-keyshortcuts", String(i + 1));
+        button.append(label, shortcut);
         button.setAttribute("aria-pressed", String(value === difficulty));
         button.onclick = () => {
             difficulty = value;
@@ -169,7 +195,8 @@ runOnLoad(async function () {
             }
         };
         choices.append(button);
-    }
+        return button;
+    });
     level.textContent = "CPU · " + difficulty;
     timed.onclick = () => {
         timedRounds = !timedRounds;
@@ -203,8 +230,26 @@ runOnLoad(async function () {
     choose();
     Game.addToGameLoop(() => {
         if (keys.wasPressed("boxes")) toggleBoxes();
-        if (keys.wasPressed("pause")) togglePause();
-        if (paused || !panel.hidden) return;
+        if (keys.wasPressed("pause")) {
+            togglePause();
+            return;
+        }
+        if (keys.wasPressed("help")) {
+            if (panel.hidden) togglePause();
+            if (!panel.hidden) showHelp(!!guide.hidden);
+            return;
+        }
+        if (!panel.hidden) {
+            if (!options.hidden) {
+                const shortcuts = ["idle", "easy", "normal", "hard"] as const;
+                shortcuts.forEach((key, i) => {
+                    if (keys.wasPressed(key)) difficultyButtons[i].click();
+                });
+                if (keys.wasPressed("timed")) timed.click();
+            }
+            if (!reset.hidden && keys.wasPressed("reset")) reset.click();
+            return;
+        }
         if (!select.hidden) {
             if (keys.wasPressed("kael") || keys.wasPressed("confirm"))
                 start("Kael");

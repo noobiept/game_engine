@@ -31,27 +31,69 @@
     aria-modal="true"
 >
     <h2 id="result"></h2>
-    <div id="options">
-        <div id="difficulty" role="group" aria-label="AI difficulty">
-            <strong>AI difficulty</strong>
+    <div id="training-panel">
+        <div id="pages" role="group" aria-label="Training menu">
+            <button id="settings" aria-pressed="true" aria-controls="options">
+                Settings
+            </button>
+            <button
+                id="help"
+                aria-pressed="false"
+                aria-controls="guide"
+                aria-keyshortcuts="/"
+            >
+                Help &amp; moves <kbd aria-hidden="true">/</kbd>
+            </button>
         </div>
-        <button id="boxes" aria-pressed="false">
-            Show hitboxes <kbd>H</kbd>
-        </button>
-        <button id="timed" aria-pressed="false">
-            Timed rounds <small>60s · First to 2</small>
-        </button>
-        <p>Hold away to block. Follow a clean punch with a kick.</p>
+        <div id="options">
+            <div id="difficulty" role="group" aria-label="AI difficulty">
+                <strong>AI difficulty</strong>
+            </div>
+            <button id="boxes" aria-pressed="false" aria-keyshortcuts="H">
+                Show hitboxes <kbd aria-hidden="true">H</kbd>
+            </button>
+            <button id="timed" aria-pressed="false" aria-keyshortcuts="T">
+                Timed rounds <kbd aria-hidden="true">T</kbd
+                ><small>60s · First to 2</small>
+            </button>
+        </div>
+        <div id="guide" hidden role="region" aria-labelledby="help">
+            <div>
+                <h3>Movement &amp; guard</h3>
+                <p><kbd>A D</kbd> or <kbd>← →</kbd> Move</p>
+                <p><kbd>W</kbd> or <kbd>↑</kbd> Jump</p>
+                <p><kbd>S</kbd> or <kbd>↓</kbd> Crouch</p>
+                <p>
+                    Duck punches. Hold back to block, down + back for sweeps.
+                    Stand and hold back for specials.
+                </p>
+            </div>
+            <div>
+                <h3>Attacks</h3>
+                <p><kbd>J</kbd> Punch &nbsp; <kbd>K</kbd> Kick</p>
+                <p><kbd>↓ + J</kbd> Body strike</p>
+                <p><kbd>↓ + K</kbd> Leg sweep</p>
+                <p><kbd>L</kbd> Ground special</p>
+                <p>
+                    <b>Kael</b> Lunging punch<br /><b>Lian</b> Flying side kick
+                </p>
+            </div>
+            <div class="combo">
+                <strong>Combo</strong> Punch, then kick on hit. Hold down for a
+                body strike into a sweep.
+            </div>
+        </div>
     </div>
     <div id="actions">
         <button id="continue"></button>
-        <button id="reset">Reset</button>
+        <button id="reset" aria-keyshortcuts="R">
+            Reset <kbd aria-hidden="true">R</kbd>
+        </button>
         <button id="change">Change fighter</button>
     </div>
 </section>
 <footer id="controls">
     <div id="pad"></div>
-    <span id="tip">Hold back to block</span>
     <div id="tools">
         <button id="sound" title="Sound" aria-label="Sound" aria-pressed="true">
             <svg viewBox="0 0 24 24">
@@ -62,7 +104,9 @@
         </button>
         <button
             id="pause"
-            title="Training menu (P or Esc)"
+            title="Training settings (M, P or Esc)"
+            aria-keyshortcuts="M P Escape"
+            aria-controls="menu"
             aria-haspopup="dialog"
         >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -70,7 +114,7 @@
                 <circle cx="10" cy="7" r="2.5" />
                 <circle cx="14" cy="17" r="2.5" />
             </svg>
-            Training
+            Settings <kbd aria-hidden="true">M</kbd>
         </button>
     </div>
 </footer>

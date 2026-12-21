@@ -100,8 +100,20 @@ async function checkIronClash(page) {
     };
     await page.locator("#select").waitFor();
     const option = (name) =>
-        page.getByRole("button", { name, exact: true }).press("Enter");
-    await press("p");
+        page
+            .getByRole("dialog")
+            .getByRole("button", { name, exact: true })
+            .press("Enter");
+    await press("m");
+    await press("4");
+    assert.equal(await page.locator("#level").textContent(), "CPU · Hard");
+    assert.ok(await page.locator("#select").isVisible());
+    await press("t");
+    assert.equal(
+        await page.locator("#timed").getAttribute("aria-pressed"),
+        "true",
+    );
+    await press("t");
     await option("Idle");
     await option("Back");
     await press("2");
@@ -111,6 +123,32 @@ async function checkIronClash(page) {
     const timer = page.locator("#time");
     assert.equal(await timer.innerText(), "∞");
     assert.equal(await page.locator("#level").textContent(), "CPU · Idle");
+    await press("/");
+    assert.ok(await page.locator("#guide").isVisible());
+    assert.ok(
+        await page
+            .locator("#guide")
+            .innerText()
+            .then((text) => text.includes("Leg sweep")),
+    );
+    await option("Settings");
+    assert.ok(await page.locator("#options").isVisible());
+    await press("m");
+
+    await page.keyboard.down("d");
+    await page.clock.runFor(1000);
+    await page.keyboard.up("d");
+    await page.keyboard.down("ArrowDown");
+    await press("k");
+    await page.keyboard.up("ArrowDown");
+    const health = page.locator("#cpu progress");
+    await page.clock.runFor(1000);
+    assert.equal(await health.getAttribute("value"), "87");
+    await press("l");
+    await page.clock.runFor(600);
+    assert.equal(await health.getAttribute("value"), "66");
+    await press("r");
+    assert.equal(await health.getAttribute("value"), "100");
     await press("h");
     assert.equal(
         await page.locator("#boxes").getAttribute("aria-pressed"),
@@ -142,7 +180,7 @@ async function checkIronClash(page) {
         await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     );
     console.log(
-        "Checked Iron Clash training options, fighter selection, pause and reset.",
+        "Checked Iron Clash moves, training shortcuts, help, fighter selection, pause and reset.",
     );
 }
 

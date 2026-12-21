@@ -93,6 +93,131 @@ describe("Iron Clash", () => {
         },
     );
 
+    test("a grounded crouch stays in place and ducks punches, then releases into a jump", () => {
+        const r = duel();
+        const start = r.player.x;
+        const crouch = { crouch: true, direction: 1 };
+        r.step(crouch, { attack: "punch" });
+        advance(r, r.cpu.stats.punch.windup, crouch);
+        expect(r.player.crouching).toBe(true);
+        expect(r.player.x).toBe(start);
+        expect(r.player.body.height).toBeLessThan(r.player.stats.height);
+        expect(r.player.body.bottom).toBe(-9);
+        expect(r.player.health).toBe(100);
+        expect(r.cpu.active).toBe(true);
+        expect(r.cpu.strike.overlaps(r.player.body)).toBe(false);
+        advance(r, 8, crouch);
+        r.step({}, {});
+        expect(r.player.crouching).toBe(false);
+        expect(r.player.body.height).toBe(r.player.stats.height);
+        r.step({ jump: true, crouch: true }, {});
+        r.step({ crouch: true, attack: "special" }, {});
+        expect(r.player.y).toBeLessThan(FLOOR);
+        expect(r.player.move).toBeNull();
+        expect(r.player.crouching).toBe(false);
+    });
+
+    test.each([-1, 1])(
+        "low guard faces the opponent on side %i and blocks sweeps only while crouching",
+        (side) => {
+            for (const crouch of [false, true]) {
+                const r = duel();
+                r.player.x = r.cpu.x + side * 120;
+                const guard = { crouch, direction: side };
+                r.step(guard, { crouch: true, attack: "kick" });
+                advance(r, r.cpu.stats.sweep.windup - 1, guard);
+                const hits = r.step(guard, {});
+                expect(hits).toHaveLength(1);
+                expect(hits[0]).toMatchObject({
+                    move: "sweep",
+                    blocked: crouch,
+                });
+                expect(r.player.health).toBe(
+                    crouch ? 100 : 100 - r.cpu.stats.sweep.damage,
+                );
+                expect(r.cpu.strike.y).toBeGreaterThan(-40);
+                expect(r.cpu.crouching).toBe(true);
+                advance(r, 50, guard);
+                expect(r.cpu.crouching).toBe(false);
+            }
+        },
+    );
+
+    test.each(["Kael", "Lian"] as const)(
+        "%s can buffer a crouch combo during hitstop",
+        (name) => {
+            const r = new Round(name);
+            r.cpu.x = r.player.x + 120;
+            r.step({ crouch: true, attack: "punch" }, {});
+            advance(r, r.player.stats.jab.windup);
+            expect(r.player.move).toBe("jab");
+            expect(r.cpu.health).toBe(100 - r.player.stats.jab.damage);
+            r.step({ crouch: true, attack: "kick" }, {});
+            advance(r, r.freeze + 1);
+            expect(r.player.move).toBe("sweep");
+            advance(r, 65);
+            expect(r.cpu.health).toBe(
+                100 - r.player.stats.jab.damage - r.player.stats.sweep.damage,
+            );
+            expect(r.player.crouching).toBe(false);
+        },
+    );
+
+    test.each(["Kael", "Lian"] as const)(
+        "%s closes a gap with a special and breaks low guard",
+        (name) => {
+            for (const crouch of [true, false]) {
+                const r = new Round(name);
+                const start = r.player.x;
+                r.cpu.x = start + 212;
+                const guard = { crouch, direction: 1 };
+                r.step({ attack: "special" }, guard);
+                const move = r.player.stats.special;
+                advance(r, move.windup - 1, {}, guard);
+                expect(r.cpu.health).toBe(100);
+                const hits = r.step({}, guard);
+                expect(hits).toHaveLength(1);
+                expect(hits[0]).toMatchObject({
+                    move: "special",
+                    kick: name === "Lian",
+                    blocked: !crouch,
+                });
+                expect(r.player.x - start).toBeCloseTo(move.travel);
+                advance(r, 80, {}, guard);
+                expect(r.cpu.health).toBe(crouch ? 100 - move.damage : 98);
+                expect(r.player.move).toBeNull();
+            }
+        },
+    );
+
+    test("Lian's flying kick clears a simultaneous sweep", () => {
+        const r = duel();
+        r.step({}, { attack: "special" });
+        advance(
+            r,
+            r.cpu.stats.special.windup - r.player.stats.sweep.windup - 1,
+        );
+        r.step({ crouch: true, attack: "kick" }, {});
+        advance(r, r.player.stats.sweep.windup - 1);
+        const hits = r.step({}, {});
+        expect(hits).toHaveLength(1);
+        expect(hits[0].move).toBe("special");
+        expect(r.cpu.health).toBe(100);
+    });
+
+    test("the CPU chooses low guard against a sweep and attacks under a standing guard", () => {
+        const r = duel(() => 0);
+        r.difficulty = "Hard";
+        r.step({ crouch: true, attack: "kick" }, {});
+        for (let i = 0; i < r.player.stats.sweep.windup; i++) r.step({});
+        expect(r.cpu.crouching).toBe(true);
+        expect(r.cpu.guarding).toBe(true);
+        expect(r.cpu.health).toBe(100);
+        const aggressor = duel(() => 0.95);
+        aggressor.step({ direction: -1 });
+        expect(aggressor.cpu.move).toBe("sweep");
+    });
+
     test("back does not protect an airborne or attacking fighter", () => {
         for (const action of [{ jump: true }, { attack: "kick" as const }]) {
             const r = duel();
