@@ -1,0 +1,76 @@
+<section id="select" aria-label="Choose your fighter">
+    <h1>Iron Clash</h1>
+    <h2>Training · Choose your fighter</h2>
+    <button id="kael" class="kael">
+        <span><kbd>1</kbd> Kael <small>Fast striker</small></span>
+    </button>
+    <strong class="versus">VS</strong>
+    <button id="lian" class="lian">
+        <span><kbd>2</kbd> Lian <small>Power kicks</small></span>
+    </button>
+</section>
+<section id="hud" hidden aria-label="Training">
+    <div id="player">
+        <b></b><small>You</small>
+        <progress max="100" value="100" aria-label="Your health"></progress>
+        <i></i><i></i>
+    </div>
+    <div id="cpu">
+        <b></b><small id="level"></small>
+        <progress max="100" value="100" aria-label="CPU health"></progress>
+        <i></i><i></i>
+    </div>
+    <strong id="time"></strong>
+</section>
+<div id="call" role="status"></div>
+<section
+    id="menu"
+    hidden
+    role="dialog"
+    aria-labelledby="result"
+    aria-modal="true"
+>
+    <h2 id="result"></h2>
+    <div id="options">
+        <div id="difficulty" role="group" aria-label="AI difficulty">
+            <strong>AI difficulty</strong>
+        </div>
+        <button id="boxes" aria-pressed="false">
+            Show hitboxes <kbd>H</kbd>
+        </button>
+        <button id="timed" aria-pressed="false">
+            Timed rounds <small>60s · First to 2</small>
+        </button>
+        <p>Hold away to block. Follow a clean punch with a kick.</p>
+    </div>
+    <div id="actions">
+        <button id="continue"></button>
+        <button id="reset">Reset</button>
+        <button id="change">Change fighter</button>
+    </div>
+</section>
+<footer id="controls">
+    <div id="pad"></div>
+    <span id="tip">Hold back to block</span>
+    <div id="tools">
+        <button id="sound" title="Sound" aria-label="Sound" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M3 9h4l5-4v14l-5-4H3z" />
+                <path class="on" d="M15 8q4 4 0 8m3-11q7 7 0 14" />
+                <path class="off" d="M16 9l6 6m0-6-6 6" />
+            </svg>
+        </button>
+        <button
+            id="pause"
+            title="Training menu (P or Esc)"
+            aria-haspopup="dialog"
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 7h6m4 0h10M2 17h10m4 0h6" />
+                <circle cx="10" cy="7" r="2.5" />
+                <circle cx="14" cy="17" r="2.5" />
+            </svg>
+            Training
+        </button>
+    </div>
+</footer>

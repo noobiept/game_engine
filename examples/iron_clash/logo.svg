@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 545 107">
+  <title>Iron Clash</title>
+  <defs>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset=".51" stop-color="#fff5d9"/>
+      <stop offset=".52" stop-color="#e39660"/><stop offset="1" stop-color="#ffeebb"/>
+    </linearGradient>
+    <linearGradient id="heat" x2="0" y2="1">
+      <stop stop-color="#fff18b"/><stop offset=".45" stop-color="#ffab28"/>
+      <stop offset=".46" stop-color="#ff721b"/><stop offset="1" stop-color="#fe2930"/>
+    </linearGradient>
+    <path id="iron" fill-rule="evenodd" d="M0 0H23V76H0ZM28 0H72L81 10V41L71 51L84 76H59L50 53V76H28ZM50 16V35H59V16ZM86 10L96 0H129L139 10V66L129 76H96L86 66ZM108 17V59H117V17ZM144 0H166L180 35V0H200V76H179L164 42V76H144Z"/>
+    <path id="clash" fill-rule="evenodd" d="M220 10L230 0H263L273 10V30H251V17H242V59H251V45H273V66L263 76H230L220 66ZM278 0H300V58H322L319 76H278ZM335 0H369L381 76H359L358 65H346L345 76H323ZM348 49H356L352 15ZM384 10L394 0H427L437 10V25H415V16H406V29H427L437 39V66L427 76H394L384 66V51H406V60H415V46H394L384 36ZM442 0H464V28H474V0H496V76H474V47H464V76H442Z"/>
+    <g id="mark"><use href="#iron"/><use href="#clash"/></g>
+  </defs>
+  <g transform="translate(39 10) skewX(-21)">
+    <use href="#mark" transform="translate(0 6)" stroke="#ff562b" stroke-width="13"/>
+    <use href="#mark" transform="translate(0 4)" stroke="#110f22" stroke-width="14"/>
+    <use href="#mark" stroke="#110f22" stroke-width="10"/>
+    <use href="#iron" fill="url(#steel)"/>
+    <use href="#clash" fill="url(#heat)"/>
+  </g>
+</svg>

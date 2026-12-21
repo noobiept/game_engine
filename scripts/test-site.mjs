@@ -77,6 +77,8 @@ try {
     // Advance the examples explicitly so that slow frames don't affect the checks.
     await page.clock.install({ time: new Date(0) });
     await page.clock.pauseAt(new Date(1000));
+    await run("iron_clash");
+    await checkIronClash(page);
     await run("tween_override");
     await checkTweenOverride(page);
     await checkInteractiveExamples(page, run);
@@ -89,6 +91,59 @@ try {
 } finally {
     await browser?.close();
     await server.close();
+}
+
+async function checkIronClash(page) {
+    const press = async (key) => {
+        await page.keyboard.press(key);
+        await page.clock.runFor(48);
+    };
+    await page.locator("#select").waitFor();
+    const option = (name) =>
+        page.getByRole("button", { name, exact: true }).press("Enter");
+    await press("p");
+    await option("Idle");
+    await option("Back");
+    await press("2");
+    assert.equal(await page.locator("#player b").textContent(), "Lian");
+    assert.equal(await page.locator("#cpu b").textContent(), "Kael");
+    await page.clock.runFor(1200);
+    const timer = page.locator("#time");
+    assert.equal(await timer.innerText(), "∞");
+    assert.equal(await page.locator("#level").textContent(), "CPU · Idle");
+    await press("h");
+    assert.equal(
+        await page.locator("#boxes").getAttribute("aria-pressed"),
+        "true",
+    );
+    await press("p");
+    await page.locator("#boxes").press("Enter");
+    assert.equal(
+        await page.locator("#boxes").getAttribute("aria-pressed"),
+        "false",
+    );
+    await option("Hard");
+    await page.locator("#timed").press("Enter");
+    const pausedAt = await timer.innerText();
+    assert.equal(pausedAt, "60");
+    await page.clock.runFor(1200);
+    assert.equal(await timer.innerText(), pausedAt);
+    await press("p");
+    await page.clock.runFor(1200);
+    assert.ok(Number(await timer.innerText()) < Number(pausedAt));
+    await press("r");
+    assert.equal(await timer.innerText(), "60");
+    await press("Escape");
+    await page.getByRole("button", { name: "Change fighter" }).press("Enter");
+    await press("1");
+    assert.equal(await page.locator("#player b").textContent(), "Kael");
+    assert.equal(await page.locator("#level").textContent(), "CPU · Hard");
+    assert.ok(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    console.log(
+        "Checked Iron Clash training options, fighter selection, pause and reset.",
+    );
 }
 
 // The canvas may be scaled by CSS. Sample its original drawing coordinates.

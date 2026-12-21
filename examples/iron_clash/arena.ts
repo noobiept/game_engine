@@ -1,0 +1,226 @@
+import { Game } from "../shared";
+import { Fighter, FLOOR, HEIGHT, type Hit, Round, WIDTH } from "./combat";
+
+// The lower half of each sheet fills in the transitions between key poses.
+// Only the contact pose gets an active hitbox, even during hitstop.
+const idle = [0, 16, 17, 18, 1, 18, 17, 19];
+const walk = [20, 21, 22, 23];
+const punch = { windup: [24, 4, 25], contact: 5, recover: [26, 27, 6, 0] };
+const kick = { windup: [28, 8, 29], contact: 9, recover: [29, 30, 10, 28, 31] };
+
+function pose(
+    f: Fighter,
+    tick: number,
+    distance: number,
+    round: Round,
+    endTime: number,
+) {
+    if (endTime > 15 && round.winner === f) return 15;
+    if (endTime > 10 && !f.health) return 14;
+    if (!f.health || f.stun > 16) return 13;
+    if (f.stun) return 12;
+    if (f.guarding) return 7;
+    if (f.move) {
+        const frames = f.move === "punch" ? punch : kick;
+        const { windup, recovery } = f.stats[f.move];
+        if (f.frame < windup) {
+            return frames.windup[
+                Math.floor((f.frame * frames.windup.length) / windup)
+            ];
+        }
+        if (f.active) return frames.contact;
+        return frames.recover[
+            Math.floor((f.recoveryFrame * frames.recover.length) / recovery)
+        ];
+    }
+    if (f.y < FLOOR) {
+        if (FLOOR - f.y > 100) return 11;
+        return f.deltaY < 0 ? 28 : 30;
+    }
+    if (f.landing) return 31;
+    if (f.stride) return walk[Math.floor(distance / 32) % walk.length];
+    return idle[Math.floor(tick / 7) % idle.length];
+}
+
+class Actor {
+    private distance = 0;
+    private readonly sprite: Game.Sprite;
+    private readonly reflection: Game.Sprite;
+    private readonly shadow = new Game.Circle({ radius: 88, color: "#060416" });
+
+    constructor(
+        readonly fighter: Fighter,
+        image: HTMLImageElement,
+    ) {
+        const sheet = { image, frameWidth: 352, frameHeight: 248 };
+        this.sprite = new Game.Sprite({
+            ...sheet,
+            y: -112,
+            light: { radius: 185, intensity: 0.8, scaleY: 1.4 },
+        });
+        this.reflection = new Game.Sprite(sheet);
+        this.reflection.scaleY = -0.62;
+        this.shadow.scaleY = 0.14;
+        this.shadow.opacity = 0.8;
+        fighter.art.addChild(this.reflection, this.shadow, this.sprite);
+    }
+
+    update(tick: number, round: Round, endTime: number, boxes: boolean) {
+        const f = this.fighter;
+        if (endTime) {
+            f.y = Math.min(FLOOR, f.y + 16);
+            // The prone sprite is wider than the standing one.
+            if (!f.health)
+                f.art.x =
+                    (Math.max(134, Math.min(WIDTH - 134, f.x)) - f.x) *
+                    f.scaleX;
+        }
+        // Advance on distance travelled. Backpedalling plays the steps in reverse.
+        if (f.stride && f.y === FLOOR) {
+            const cycle = 32 * walk.length;
+            this.distance =
+                (this.distance + f.deltaX * f.scaleX + cycle) % cycle;
+        }
+        const frame = pose(f, tick, this.distance, round, endTime);
+        this.sprite.setFrame(frame);
+        this.reflection.setFrame(frame);
+        const lift = FLOOR - f.y;
+        this.reflection.y = lift + (lift + 112) * 0.62;
+        this.reflection.opacity = 0.26 * Math.max(0, 1 - lift / 130);
+        this.shadow.y = lift;
+        this.shadow.scaleX = 1 - lift / 360;
+        f.body.visible = boxes && !round.finished;
+        f.strike.visible = f.body.visible && f.active;
+    }
+}
+
+// Rain streaks and the little splashes when they reach the roof. Use the
+// renderer primitives so the same drawing works in both backends.
+class Rain extends Game.Element {
+    tick = 0;
+    override clone() {
+        const rain = new Rain();
+        rain.tick = this.tick;
+        return rain;
+    }
+
+    override drawElement(r: Game.Renderer) {
+        for (let i = 0; i < 145; i++) {
+            const x = (i * 373) % WIDTH;
+            const speed = 5 + (i % 7);
+            const floor = 418 + ((i * 31) % 120);
+            const y = (i * 87 + this.tick * speed) % (floor + speed * 6);
+            if (y < floor) {
+                r.fillRect(x, y, 1, speed * 1.6, "#d3eaff33");
+            } else {
+                const spread = (y - floor) / speed;
+                r.fillRect(x - spread, floor, spread * 2, 1, "#d3eaff59");
+            }
+        }
+    }
+}
+
+class Impact extends Game.Circle {
+    private age = 0;
+    override logic(dt: number) {
+        this.age += dt;
+        if (this.age >= 0.18) this.destroy();
+    }
+
+    override drawElement(r: Game.Renderer) {
+        const t = this.age / 0.18;
+        r.save();
+        this._applyTransform(r);
+        r.multiplyOpacity(1 - t);
+        r.strokeCircle(0, 0, this.radius * (1 + 2 * t), this.color, 4);
+        for (let i = 0; i < 12; i++) {
+            r.rotate(Math.PI / 6);
+            r.fillRect(
+                0,
+                -2,
+                this.radius * (i % 2 ? 1.5 : 3) * (1 - t),
+                4,
+                "#fffde0",
+            );
+        }
+        r.restore();
+    }
+}
+
+export class Arena {
+    readonly scene = new Game.Container();
+    readonly effects = new Game.Container();
+    private readonly rain = new Rain();
+    private actors: Actor[] = [];
+    private shake = 0;
+    private tick = 0;
+
+    constructor(private readonly images: Game.Preload) {
+        const skyline = new Game.Bitmap({
+            image: images.requireImage("rooftop"),
+            x: WIDTH / 2,
+            y: HEIGHT / 2,
+        });
+        skyline.scaleX = WIDTH / skyline.width;
+        skyline.scaleY = HEIGHT / skyline.height;
+        Game.addElement([skyline, this.scene, this.rain]);
+    }
+
+    enter(round: Round, selecting = false) {
+        this.scene.removeAllChildren();
+        this.effects.destroyAllChildren();
+        this.shake = this.scene.x = this.scene.y = 0;
+        this.actors = [round.player, round.cpu].map((f, index) => {
+            if (selecting) {
+                f.x = WIDTH * (index ? 0.75 : 0.25);
+                f.art.y = -33;
+                f.art.scaleX = f.art.scaleY = 1.25;
+            }
+            this.scene.addChild(f);
+            return new Actor(f, this.images.requireImage(f.name));
+        });
+        this.scene.addChild(this.effects);
+        this.update(round, 0, false);
+    }
+
+    impact({ x, y, kick, blocked }: Hit) {
+        const color = blocked ? "#67edff" : "#ffaf34";
+        this.shake = blocked ? 2 : kick ? 8 : 4;
+        const ring = new Impact({ x, y, radius: kick ? 23 : 16, color });
+        ring._has_logic = true;
+        this.effects.addChild(
+            new Game.Flash({
+                x,
+                y,
+                color,
+                radius: 175,
+                duration: 0.22,
+                intensity: 4,
+            }),
+            new Game.Sparks({
+                x,
+                y,
+                color: blocked ? color : "#fff7b1",
+                lightColor: color,
+                count: blocked ? 14 : 32,
+                size: 3,
+                distance: kick ? 145 : 95,
+                duration: 0.32,
+            }),
+            ring,
+        );
+    }
+
+    update(round: Round, endTime: number, boxes: boolean) {
+        this.rain.tick++;
+        if (!round.freeze) this.tick++;
+        if (this.shake) {
+            this.scene.x = Math.round((Math.random() * 2 - 1) * this.shake);
+            this.scene.y = Math.round((Math.random() * 2 - 1) * this.shake);
+            this.shake = this.shake < 0.5 ? 0 : this.shake * 0.77;
+        }
+        for (const [i, actor] of this.actors.entries()) {
+            actor.update(this.tick + i * 13, round, endTime, boxes);
+        }
+    }
+}

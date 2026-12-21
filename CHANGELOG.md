@@ -13,6 +13,9 @@ entries of 3.0.0 first.
 
 ### Added
 
+- Iron Clash is a fighting example with two animated fighters, directional
+  blocking and keyboard and touch controls. The training menu offers an idle
+  opponent, three CPU difficulties, visible hitboxes and timed rounds.
 - Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
   and `scaleY`. A sprite can carry a stretched beam without a second tween.
 - `Element.deltaX` and `deltaY` report local movement during the current

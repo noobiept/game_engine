@@ -379,6 +379,14 @@ player.resetInterpolation();
 
 Call `Game.setFixedTimestep(null)` to return to one update per frame. If you change the timestep during an update, the loop finishes that step, draws the current state and uses the new timing on the next frame.
 
+[Iron Clash](examples/iron_clash/iron_clash.ts) runs a rooftop fight against the CPU at 60 logic steps per second. Each [attack](examples/iron_clash/combat.ts) has a windup, five frames when it can hit, and a recovery. A fighter's container flips the sprite and both collision boxes together. Press **H** to see the body in green and the active strike in red. The game checks both strikes with `overlaps()` before applying either hit, so a double knockout is possible.
+
+Run `pnpm run dev` and choose **Iron Clash** in the playground. Press **1** for Kael (quick punches) or **2** for Lian (powerful kicks). Move with **A/D** or **←/→**, jump with **W** or **↑**, punch with **J** and kick with **K**. Press **K** as a punch lands to skip its recovery. The on-screen buttons also work with touch.
+
+**Hold away from your opponent to block.** You walk backwards until a strike is coming. After jumping over your opponent, hold the opposite direction. You can only block on the ground between moves. A block stops a punch completely, but a blocked kick still costs two health.
+
+Training is untimed and restarts after each knockout. Press **R** to reset both fighters. Open **Training** with **P** or **Esc** to change fighters, show hitboxes or set the CPU to Idle, Easy, Normal or Hard. Idle gives you a stationary target. The higher difficulties react sooner and counter more often. Turn on **Timed rounds** to play first to two wins with a 60-second clock.
+
 `element.deltaX` and `element.deltaY` give the signed change in local position since the start of the logic step. Use them after movement, for example in a character's `logic()` after callbacks and tweens have run.
 
 ```ts
