@@ -233,6 +233,10 @@ Game.addElement(explosion);
 explosion.play("boom", { loop: false, destroyOnEnd: true });
 ```
 
+An animation can mix indices with poses like `{ frame: 5, duration: 0.12, event: "impact" }`. The duration in seconds overrides `interval`. Listen for `animationframe` to get `{ sprite, animationId, index, frame, event }` on entry, including the first pose and every pose crossed during a long step. The optional event is a marker name. Use `sprite.play("walk", { speed: -1 })` to start at the end. Change `sprite.playbackRate` during playback (zero holds the pose). `sprite.seek(seconds)` silently positions the current clip in playback order. Read the sheet index with `sprite.frame`.
+
+`Game.sampleAnimation([20, 21, 22, 23], distance, 32)` selects a pose every 32 pixels, including backwards travel. It accepts timed poses in the same units, wraps by default and clamps with a fourth argument of `false`. Sampling and seeking require positive durations above one nanosecond. [Iron Clash](examples/iron_clash/arena.ts) samples one pose for the fighter and its reflection.
+
 ## Input and events
 
 Add listeners to any element. The mouse events are `click`, `mousedown`, `mouseup`, `mouseover`, `mouseout`, and `mousemove`.

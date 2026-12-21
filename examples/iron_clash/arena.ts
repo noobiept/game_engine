@@ -3,7 +3,16 @@ import { Fighter, FLOOR, HEIGHT, type Hit, Round, WIDTH } from "./combat";
 
 // The lower half of each sheet fills in the transitions between key poses.
 // Only the contact pose gets an active hitbox, even during hitstop.
-const idle = [0, 16, 17, 18, 1, 18, 17, 19];
+const idle = [
+    { frame: 0, duration: 10 },
+    16,
+    17,
+    18,
+    { frame: 1, duration: 4 },
+    18,
+    17,
+    19,
+];
 const walk = [20, 21, 22, 23];
 const punch = { windup: [24, 4, 25], contact: 5, recover: [26, 27, 6, 0] };
 const kick = { windup: [28, 8, 29], contact: 9, recover: [29, 30, 10, 28, 31] };
@@ -24,22 +33,28 @@ function pose(
         const frames = f.move === "punch" ? punch : kick;
         const { windup, recovery } = f.stats[f.move];
         if (f.frame < windup) {
-            return frames.windup[
-                Math.floor((f.frame * frames.windup.length) / windup)
-            ];
+            return Game.sampleAnimation(
+                frames.windup,
+                f.frame,
+                windup / frames.windup.length,
+                false,
+            );
         }
         if (f.active) return frames.contact;
-        return frames.recover[
-            Math.floor((f.recoveryFrame * frames.recover.length) / recovery)
-        ];
+        return Game.sampleAnimation(
+            frames.recover,
+            f.recoveryFrame,
+            recovery / frames.recover.length,
+            false,
+        );
     }
     if (f.y < FLOOR) {
         if (FLOOR - f.y > 100) return 11;
         return f.deltaY < 0 ? 28 : 30;
     }
     if (f.landing) return 31;
-    if (f.stride) return walk[Math.floor(distance / 32) % walk.length];
-    return idle[Math.floor(tick / 7) % idle.length];
+    if (f.stride) return Game.sampleAnimation(walk, distance, 32);
+    return Game.sampleAnimation(idle, tick, 7);
 }
 
 class Actor {
@@ -77,9 +92,7 @@ class Actor {
         }
         // Advance on distance travelled. Backpedalling plays the steps in reverse.
         if (f.stride && f.y === FLOOR) {
-            const cycle = 32 * walk.length;
-            this.distance =
-                (this.distance + f.deltaX * f.scaleX + cycle) % cycle;
+            this.distance += f.deltaX * f.scaleX;
         }
         const frame = pose(f, tick, this.distance, round, endTime);
         this.sprite.setFrame(frame);

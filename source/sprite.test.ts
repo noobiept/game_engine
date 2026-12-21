@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Sprite } from "./sprite";
+import { Sprite, sampleAnimation } from "./sprite";
 
 // 80x40 sheet with 40x40 frames -> 2 frames per line.
 const image = { width: 80, height: 40 } as unknown as HTMLImageElement;
@@ -213,5 +213,73 @@ describe("Sprite timing", function () {
             (sprite as unknown as { _animations: Record<string, number[]> })
                 ._animations.walk,
         ).toEqual([0, 1]);
+    });
+});
+
+describe("Sprite clips", () => {
+    const frames = [
+        { frame: 0, duration: 0.1 },
+        { frame: 1, event: "contact", duration: 0.2 },
+    ];
+    function make() {
+        return new Sprite({
+            image,
+            frameWidth: 40,
+            frameHeight: 40,
+            animations: { attack: frames, other: [1, 0] },
+        });
+    }
+
+    test("weighted frames, negative distance and clamped samples", () => {
+        expect(sampleAnimation([4, 5, 6], -1, 32)).toBe(6);
+        expect(sampleAnimation(frames, 0.1)).toBe(1);
+        expect(sampleAnimation(frames, 0.3)).toBe(0);
+        expect(sampleAnimation(frames, 3, 1, false)).toBe(1);
+        expect(() => sampleAnimation([], 0)).toThrow(RangeError);
+        expect(() => sampleAnimation([{ frame: 1, duration: 0 }], 1)).toThrow(
+            RangeError,
+        );
+    });
+
+    test("crossed markers fire in order, including whole loops, seeking is silent", () => {
+        const sprite = make();
+        const seen: string[] = [];
+        sprite.addEventListener("animationframe", ({ frame, event }) =>
+            seen.push(event ?? String(frame)),
+        );
+        sprite.play("attack", { speed: 2 });
+        sprite.logic(0.35);
+        expect(seen).toEqual(["0", "contact", "0", "contact", "0", "contact"]);
+        sprite.seek(0.05);
+        expect(sprite.frame).toBe(0);
+        expect(seen).toHaveLength(6);
+        sprite.logic(0.025);
+        expect(sprite.frame).toBe(1);
+    });
+
+    test("reverse playback holds the first pose until the one-shot ends", () => {
+        const sprite = make();
+        sprite.play("attack", { speed: -1, loop: false });
+        expect(sprite.frame).toBe(1);
+        sprite.logic(0.2);
+        expect(sprite.frame).toBe(0);
+        sprite.playbackRate = 0;
+        sprite.logic(1);
+        expect(sprite._has_logic).toBe(true);
+        sprite.playbackRate = -1;
+        sprite.logic(0.1);
+        expect(sprite._has_logic).toBe(false);
+    });
+
+    test("a marker can replace the clip without advancing the new clip", () => {
+        const sprite = make();
+        sprite.addEventListener("animationframe", ({ event }) => {
+            if (event) sprite.play("other");
+        });
+        sprite.play("attack");
+        sprite.logic(3);
+        expect(sprite.frame).toBe(1);
+        sprite.logic(1);
+        expect(sprite.frame).toBe(0);
     });
 });
