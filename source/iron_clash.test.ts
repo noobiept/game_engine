@@ -18,6 +18,16 @@ function advance(
 }
 
 describe("Iron Clash", () => {
+    test.each([7, 8])(
+        "attack buffer lasts eight playable frames after %i frames of stun",
+        (stun) => {
+            const r = duel();
+            r.player.stun = stun;
+            r.step({ attack: "kick" }, {});
+            advance(r, stun);
+            expect(r.player.move).toBe(stun === 7 ? "kick" : null);
+        },
+    );
     test("punch has a windup, hits once, freezes both fighters, then recovers", () => {
         const r = duel();
         const punch = r.player.stats.punch;

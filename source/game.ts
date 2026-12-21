@@ -932,7 +932,7 @@ function updateLogic(deltaTime: number) {
     flushDestroyed();
 
     // the key presses/releases were seen by this update
-    Keyboard._endUpdate();
+    Keyboard._endUpdate(deltaTime);
 }
 
 /**

@@ -294,6 +294,12 @@ Game.addToGameLoop(() => {
 });
 ```
 
+### Buffered presses
+
+Use `input.wasPressedWithin("jump", 0.15)` to check for a recent press, or `if (onGround && input.consumePress("jump")) jump()` to use it once. The default window is 0.15 seconds. Consuming leaves the single-step `wasPressed()` and `getPresses()` results intact. The game loop advances the buffer in simulation seconds and clears it on pause or blur.
+
+For an independent simulation, create `new Game.InputBuffer<Move>(8 / 60)`, call `press(move)` to record a move and `advance(dt)` at the end of each playable step. Iron Clash clears the previous move on each new attack and skips the advance during hitstop.
+
 ## Removing elements
 
 There are two ways to take an element out of the game:

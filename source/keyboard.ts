@@ -1,3 +1,5 @@
+import { InputBuffer } from "./input_buffer.js";
+
 /**
  * The keys of each action: one key, or several (any of them triggers it). Keys are `KeyboardEvent.code` values.
  */
@@ -199,7 +201,18 @@ export class Input<Action extends string> extends Keyboard<Action> {
         number,
         { button: HTMLElement; action: Action }
     >();
-    private presses: Action[] = [];
+    private readonly presses: Action[] = [];
+    private readonly buffer = new InputBuffer<Action>();
+
+    /** Check a press from a recent update without consuming it. */
+    wasPressedWithin(action: Action, seconds: number) {
+        return this.buffer.wasPressedWithin(action, seconds);
+    }
+
+    /** Consume the most recent buffered press once (default 0.15 seconds). */
+    consumePress(action: Action, seconds?: number) {
+        return this.buffer.consumePress(action, seconds);
+    }
     private readonly releases = new Set<Action>();
 
     /** Bind a button until the returned cleanup function or destroy() is called. */
@@ -209,7 +222,7 @@ export class Input<Action extends string> extends Keyboard<Action> {
             if (event.button !== 0 || button.matches(":disabled")) return;
             button.setPointerCapture?.(event.pointerId);
             this.pointers.set(event.pointerId, { button, action });
-            this.presses.push(action);
+            this.press(action);
         };
         const up = (event: PointerEvent) => {
             if (this.pointers.get(event.pointerId)?.button !== button) return;
@@ -219,7 +232,7 @@ export class Input<Action extends string> extends Keyboard<Action> {
         const click = (event: MouseEvent) => {
             // Keyboard and assistive technology clicks have no preceding pointerdown.
             if (event.detail !== 0) return;
-            this.presses.push(action);
+            this.press(action);
             this.releases.add(action);
         };
         const endings = [
@@ -267,6 +280,7 @@ export class Input<Action extends string> extends Keyboard<Action> {
     /** Drop pending presses and button holds on a menu transition. Physical keys remain held until released. */
     clear() {
         this.pointers.clear();
+        this.buffer.clear();
         this._endStep();
     }
 
@@ -279,12 +293,18 @@ export class Input<Action extends string> extends Keyboard<Action> {
     /** @internal */
     _pressKey(code: string) {
         for (const [action, keys] of this._bindings) {
-            if (keys.includes(code)) this.presses.push(action);
+            if (keys.includes(code)) this.press(action);
         }
     }
 
+    private press(action: Action) {
+        this.presses.push(action);
+        this.buffer.press(action);
+    }
+
     /** @internal */
-    _endStep() {
+    _endStep(deltaTime = 0) {
+        this.buffer.advance(deltaTime);
         this.presses.length = 0;
         this.releases.clear();
     }
@@ -512,9 +532,9 @@ export function _reset() {
  * Called by the game loop at the end of each update (the presses/releases were seen by that update).
  * @internal
  */
-export function _endUpdate() {
+export function _endUpdate(deltaTime = 0) {
     for (const keyboard of ALL_KEYBOARDS) {
-        if (keyboard instanceof Input) keyboard._endStep();
+        if (keyboard instanceof Input) keyboard._endStep(deltaTime);
     }
     PRESSED.clear();
     RELEASED.clear();

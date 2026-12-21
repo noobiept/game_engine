@@ -10,6 +10,25 @@ import {
 
 afterEach(_reset);
 
+test("a press is consumed once, expires in game time and is discarded on pause", () => {
+    const input = new Input({ jump: "Space" });
+    const button = document.createElement("button");
+    input.bindButton("jump", button);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
+    _endUpdate(0.1);
+    expect(input.wasPressed("jump")).toBe(false);
+    expect(input.wasPressedWithin("jump", 0.15)).toBe(true);
+    expect(input.consumePress("jump")).toBe(true);
+    expect(input.consumePress("jump")).toBe(false);
+    button.click();
+    for (let i = 0; i < 9; i++) _endUpdate(1 / 60);
+    expect(input.consumePress("jump")).toBe(false);
+    expect(input.consumePress("jump", 0.2)).toBe(true);
+    button.click();
+    _onLoopPause();
+    expect(input.consumePress("jump")).toBe(false);
+});
+
 function pointer(button: HTMLElement, type: string, pointerId: number) {
     button.setPointerCapture = () => {};
     button.dispatchEvent(Object.assign(new MouseEvent(type), { pointerId }));

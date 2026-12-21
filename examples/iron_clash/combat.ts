@@ -1,4 +1,4 @@
-import { Container, Rectangle } from "../../source/index";
+import { Container, InputBuffer, Rectangle } from "../../source/index";
 
 // One update is one frame of combat, including the windup, contact and recovery.
 export const FPS = 60;
@@ -69,8 +69,7 @@ export class Fighter extends Container {
     private result: "hit" | "block" | null = null;
     private vy = 0;
     private push = 0;
-    private queued?: Move;
-    private buffer = 0;
+    private readonly attacks = new InputBuffer<Move>(8 / FPS);
 
     constructor(
         readonly name: Name,
@@ -104,8 +103,8 @@ export class Fighter extends Container {
     }
 
     bufferAttack(move: Move) {
-        this.queued = move;
-        this.buffer = 8;
+        this.attacks.clear();
+        this.attacks.press(move);
     }
 
     advance(input: Input, opponentX: number, threatened: boolean) {
@@ -120,7 +119,7 @@ export class Fighter extends Container {
                 this.frame >= attack.windup + ACTIVE + attack.recovery ||
                 (this.move === "punch" &&
                     this.result === "hit" &&
-                    this.queued === "kick")
+                    this.attacks.wasPressedWithin("kick"))
             ) {
                 this.move = null;
             }
@@ -131,11 +130,15 @@ export class Fighter extends Container {
         } else if (!this.move) {
             this.scaleX = opponentX >= this.x ? 1 : -1;
             if (input.jump && this.y === FLOOR) this.vy = -this.stats.jump;
-            if (this.queued) {
-                this.move = this.queued;
+            const attack = this.attacks.consumePress("kick")
+                ? "kick"
+                : this.attacks.consumePress("punch")
+                  ? "punch"
+                  : null;
+            if (attack) {
+                this.move = attack;
                 this.frame = 0;
                 this.result = null;
-                this.queued = undefined;
                 const reach = this.stats[this.move].reach;
                 this.strike.width = reach - 32;
                 this.strike.x = 32 + this.strike.halfWidth;
@@ -150,7 +153,7 @@ export class Fighter extends Container {
                     threatened;
             }
         }
-        if (this.buffer > 0 && --this.buffer === 0) this.queued = undefined;
+        this.attacks.advance(1 / FPS);
 
         if (!this.stun && !this.guarding && (!this.move || this.y < FLOOR)) {
             this.stride = (input.direction ?? 0) * this.scaleX;
