@@ -37,8 +37,14 @@ runOnLoad(async function () {
     });
     Game.setFixedTimestep(1 / FPS);
 
-    const arena = new Arena(images);
-    const sounds = createSounds();
+    const seed = new URLSearchParams(location.search).get("seed");
+    const random = new Game.RandomStreams(
+        seed && Number.isFinite(Number(seed)) ? Number(seed) : undefined,
+    );
+    root.dataset.seed = String(random.seed);
+    const cpuRandom = random.get("cpu").next;
+    const arena = new Arena(images, random);
+    const sounds = createSounds(random.get("sound").next);
     const stage = Game.getCanvasContainer();
     stage.insertAdjacentHTML("beforeend", menu);
     function element(id: string) {
@@ -67,7 +73,7 @@ runOnLoad(async function () {
     const cpu = element("cpu");
     const health = hud.getElementsByTagName("progress");
 
-    let round = new Round("Kael");
+    let round = new Round("Kael", cpuRandom);
     let wins = 0;
     let losses = 0;
     let number = 0;
@@ -102,7 +108,7 @@ runOnLoad(async function () {
         call.textContent = "";
         select.hidden = false;
         pause.disabled = false;
-        round = new Round("Kael");
+        round = new Round("Kael", cpuRandom);
         arena.enter(round, true);
     }
 
@@ -125,7 +131,7 @@ runOnLoad(async function () {
         number++;
         select.hidden = true;
         hud.hidden = pause.disabled = false;
-        round = new Round(name);
+        round = new Round(name, cpuRandom);
         round.difficulty = difficulty;
         round.timed = timedRounds;
         arena.enter(round);

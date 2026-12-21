@@ -917,6 +917,12 @@ test("a car spawns every 2 seconds", function () {
 });
 ```
 
+### Reproducible randomness
+
+Use `Game.seededRandom(42)` for one generator, or `const random = new Game.RandomStreams(42)` for several. Each name returns its own generator, so `random.get("sparks").next()` leaves `random.get("cpu")` unchanged. Omit the seed to pick one at startup. Save `random.seed` to repeat a session from the beginning, or use a generator's `getState()` and `setState()` to restore its sequence.
+
+Iron Clash accepts a numeric `seed` query parameter on its runner page and exposes the chosen value in `#iron-clash`'s `data-seed`. Use the same inputs on the same simulation steps to repeat CPU decisions.
+
 ## Documentation
 
 The [documentation site](https://noobiept.github.io/game_engine/) covers the [engine](https://noobiept.github.io/game_engine/modules/Game.html) and its [testing helpers](https://noobiept.github.io/game_engine/modules/testing.html). Try the [examples](https://noobiept.github.io/game_engine/playground/) or browse their [source code](https://github.com/noobiept/game_engine/tree/master/examples).

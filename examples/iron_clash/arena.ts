@@ -164,14 +164,19 @@ export class Arena {
     readonly effects = new Game.Container();
     private readonly rain = new Rain();
     private actors: Actor[] = [];
-    readonly camera = new Game.Camera({
-        width: WIDTH,
-        height: HEIGHT,
-        bounds: { x: 0, y: 0, width: WIDTH, height: HEIGHT },
-    });
+    readonly camera: Game.Camera;
     private tick = 0;
 
-    constructor(private readonly images: Game.Preload) {
+    constructor(
+        private readonly images: Game.Preload,
+        private readonly random: Game.RandomStreams,
+    ) {
+        this.camera = new Game.Camera({
+            width: WIDTH,
+            height: HEIGHT,
+            bounds: { x: 0, y: 0, width: WIDTH, height: HEIGHT },
+            random: random.get("camera").next,
+        });
         Game.getCanvas().camera = this.camera;
         const skyline = new Game.Bitmap({
             image: images.requireImage("rooftop"),
@@ -232,6 +237,7 @@ export class Arena {
                 intensity: 4,
             }),
             new Game.Sparks({
+                random: this.random.get("sparks"),
                 x,
                 y,
                 color: blocked ? color : "#fff7b1",

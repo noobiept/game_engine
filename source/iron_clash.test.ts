@@ -1,8 +1,8 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { FLOOR, FPS, Round, type Input } from "../examples/iron_clash/combat";
 
-function duel() {
-    const round = new Round("Kael");
+function duel(random?: () => number) {
+    const round = new Round("Kael", random);
     round.player.x = 400;
     round.cpu.x = 530;
     return round;
@@ -122,20 +122,15 @@ describe("Iron Clash", () => {
     });
 
     test("hard CPU reacts to a jab that is too quick for easy CPU", () => {
-        const random = vi.spyOn(Math, "random").mockReturnValue(0.14);
-        try {
-            for (const level of ["Easy", "Normal", "Hard"] as const) {
-                const r = duel();
-                r.difficulty = level;
-                r.step({ attack: "punch" }, {});
-                advance(r, 4);
-                r.step({});
-                r.step({});
-                const hits = r.step({});
-                expect(hits[0].blocked).toBe(level !== "Easy");
-            }
-        } finally {
-            random.mockRestore();
+        for (const level of ["Easy", "Normal", "Hard"] as const) {
+            const r = duel(() => 0.14);
+            r.difficulty = level;
+            r.step({ attack: "punch" }, {});
+            advance(r, 4);
+            r.step({});
+            r.step({});
+            const hits = r.step({});
+            expect(hits[0].blocked).toBe(level !== "Easy");
         }
     });
     test("mirrored strikes trade and a double knockout is a draw", () => {
@@ -183,17 +178,12 @@ describe("Iron Clash", () => {
     test.each(["Kael", "Lian"] as const)(
         "the CPU closes in and can defeat an idle %s",
         (name) => {
-            const r = new Round(name);
-            const random = vi.spyOn(Math, "random").mockReturnValue(0.65);
-            try {
-                for (let i = 0; i < 30 * FPS && !r.finished; i++) r.step({});
-                expect(r.winner).toBe(r.cpu);
-                expect(r.player.health).toBe(0);
-                expect(r.player.x).toBeGreaterThan(0);
-                expect(r.cpu.x - r.player.x).toBeGreaterThanOrEqual(100);
-            } finally {
-                random.mockRestore();
-            }
+            const r = new Round(name, () => 0.65);
+            for (let i = 0; i < 30 * FPS && !r.finished; i++) r.step({});
+            expect(r.winner).toBe(r.cpu);
+            expect(r.player.health).toBe(0);
+            expect(r.player.x).toBeGreaterThan(0);
+            expect(r.cpu.x - r.player.x).toBeGreaterThanOrEqual(100);
         },
     );
 });

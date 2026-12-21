@@ -1,7 +1,7 @@
 import { Game } from "../shared";
 
 // Synthesize a few short arcade sounds once and play them through the engine.
-export function createSounds() {
+export function createSounds(random: () => number) {
     function sample(seconds: number, wave: (t: number) => number) {
         if (!Game.Sound.isAvailable() || typeof AudioBuffer === "undefined")
             return () => {};
@@ -21,7 +21,7 @@ export function createSounds() {
         Math.sin(2 * Math.PI * frequency * t);
     const thud = (t: number) =>
         tone(59, t + 0.03 * (1 - Math.exp(-80 * t))) +
-        (Math.random() - 0.5) * 1.4 * Math.exp(-27 * t);
+        (random() - 0.5) * 1.4 * Math.exp(-27 * t);
     return {
         bell: sample(
             1.25,

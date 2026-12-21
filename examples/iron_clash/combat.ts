@@ -238,7 +238,10 @@ class Opponent {
     private delay = 0;
     private intent: Input = {};
 
-    constructor(readonly level: Difficulty) {}
+    constructor(
+        readonly level: Difficulty,
+        private readonly random: () => number,
+    ) {}
 
     decide(cpu: Fighter, player: Fighter): Input {
         if (this.level === "Idle" || cpu.stun || cpu.move) return {};
@@ -258,7 +261,7 @@ class Opponent {
             player.move &&
             player.frame === level.reaction &&
             player.threatens(cpu) &&
-            Math.random() < level.block
+            this.random() < level.block
         ) {
             this.delay =
                 player.stats[player.move].windup + ACTIVE - player.frame - 1;
@@ -267,9 +270,9 @@ class Opponent {
         }
         if (this.delay-- > 0) return this.intent;
         const counter = this.intent.direction === -toward && player.move;
-        this.delay = level.delay + Math.floor(Math.random() * 10);
+        this.delay = level.delay + Math.floor(this.random() * 10);
         this.intent = {};
-        const roll = Math.random();
+        const roll = this.random();
         if (distance > cpu.stats.kick.reach + 27) {
             this.intent = { direction: toward };
         } else if (!counter && roll < 1 - level.attack) {
@@ -287,7 +290,7 @@ class Opponent {
 export class Round {
     readonly player: Fighter;
     readonly cpu: Fighter;
-    private opponent = new Opponent("Normal");
+    private opponent: Opponent;
     timed = true;
     time = ROUND_TIME;
     private readonly clock = new Clock();
@@ -296,14 +299,18 @@ export class Round {
         return Math.round(this.clock.frozenFor * FPS);
     }
 
-    constructor(name: Name) {
+    constructor(
+        name: Name,
+        private readonly random: () => number = Math.random,
+    ) {
+        this.opponent = new Opponent("Normal", random);
         this.player = new Fighter(name, 1);
         this.cpu = new Fighter(name === "Kael" ? "Lian" : "Kael", -1);
     }
 
     set difficulty(level: Difficulty) {
         // Drop any previous movement or pending counter on a menu change.
-        this.opponent = new Opponent(level);
+        this.opponent = new Opponent(level, this.random);
     }
 
     get finished() {
