@@ -288,7 +288,7 @@ export class Canvas {
 
             // skip the ones that were detached or destroyed in the meantime
             if (
-                element._has_logic === true &&
+                element.logicEnabled === true &&
                 element._parent_canvas === this &&
                 !element._destroyed
             ) {

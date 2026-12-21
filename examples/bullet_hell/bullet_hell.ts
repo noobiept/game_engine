@@ -219,7 +219,7 @@ class Ship extends Game.Bitmap {
         this.scaleX = 3;
         this.scaleY = 3;
         this.direction = direction;
-        this._has_logic = true;
+        this.logicEnabled = true;
         this.movement = new Game.Movement({ element: this, movementSpeed: 40 });
         this.movement.moveLoop([
             { x: x - 60, y: y },

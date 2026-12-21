@@ -61,6 +61,7 @@ export class ScrollingBitmap extends Bitmap {
         // scroll the image automatically at the given interval
         if (typeof args.interval !== "undefined") {
             this.setInterval(args.interval);
+            this.logicEnabled = args.logicEnabled ?? true;
         }
     }
 
@@ -106,14 +107,14 @@ export class ScrollingBitmap extends Bitmap {
     setInterval(interval: number) {
         this._count = 0;
         this._interval = interval;
-        this._has_logic = true;
+        this.logicEnabled = true;
     }
 
     /**
      * Stop the animation.
      */
     clearInterval() {
-        this._has_logic = false;
+        this.logicEnabled = false;
     }
 
     /**

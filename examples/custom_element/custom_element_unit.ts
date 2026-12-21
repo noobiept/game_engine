@@ -13,7 +13,7 @@ export class Unit extends Game.Rectangle {
             color: "green",
         });
 
-        this._has_logic = true;
+        this.logicEnabled = true;
         this.weapon = new Game.Weapon({
             element: this,
             bulletContainer: Game.getCanvas(),

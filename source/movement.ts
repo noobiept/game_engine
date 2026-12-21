@@ -24,7 +24,7 @@ export enum MovementState {
  *             {
  *             super( args );
  *
- *             this._has_logic = true;
+ *             this.logicEnabled = true;
  *             this.movement = new Game.Movement({
  *                     element: this,
  *                     movementSpeed: 100

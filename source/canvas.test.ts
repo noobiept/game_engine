@@ -33,6 +33,32 @@ afterEach(function () {
 });
 
 describe("Canvas", function () {
+    test("custom logic can be enabled or disabled on creation and at runtime", () => {
+        const box = new Rectangle({
+            width: 4,
+            height: 6,
+            color: "red",
+            logicEnabled: true,
+        });
+        const other = makeRect(30, 25);
+        const group = new Container({ children: box, logicEnabled: false });
+        const update = vi.spyOn(box, "logic");
+        const idle = vi.spyOn(other, "logic");
+        canvas.addChild(group, other);
+        canvas.logic(1);
+        expect(update).not.toHaveBeenCalled();
+        group.logicEnabled = true;
+        canvas.logic(1);
+        expect(update).toHaveBeenCalledOnce();
+        expect(idle).not.toHaveBeenCalled();
+        expect(box.clone().logicEnabled).toBe(true);
+        box.logicEnabled = false;
+        other._has_logic = true;
+        canvas.logic(1);
+        expect(update).toHaveBeenCalledOnce();
+        expect(other.logicEnabled).toBe(true);
+        expect(idle).toHaveBeenCalledOnce();
+    });
     test("client coordinates fall back to natural pixels on each axis without layout", () => {
         const element = canvas.getHtmlCanvasElement();
         const bounds = vi.spyOn(element, "getBoundingClientRect");

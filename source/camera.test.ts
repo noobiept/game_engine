@@ -67,7 +67,7 @@ test("camera affects drawing, culling and picking while world coordinates stay f
         color: "red",
     });
     far.cullable = true;
-    far._has_logic = true;
+    far.logicEnabled = true;
     const click = vi.fn();
     box.addEventListener("click", click);
     canvas.addChild(box, far);

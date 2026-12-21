@@ -28,7 +28,7 @@ export class Tower extends Game.Rectangle {
             color: "purple",
         });
 
-        this._has_logic = true;
+        this.logicEnabled = true;
         this.range = 50; // attack range
 
         // towers cost money

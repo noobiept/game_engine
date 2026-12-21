@@ -220,7 +220,7 @@ export class Sprite extends Bitmap {
         }
 
         const same =
-            animationId === this._current_animation_id && this._has_logic;
+            animationId === this._current_animation_id && this.logicEnabled;
         this.playbackRate = options?.speed ?? (same ? this.rate : 1);
         this._loop = options?.loop ?? true;
         this._destroy_on_end = options?.destroyOnEnd ?? false;
@@ -230,7 +230,7 @@ export class Sprite extends Bitmap {
         this._current_animation = next;
         this._current_animation_id = animationId;
         this._count_interval = 0;
-        this._has_logic = true;
+        this.logicEnabled = true;
         this.enter(this.rate < 0 ? next.length - 1 : 0);
         return true;
     }
@@ -269,7 +269,7 @@ export class Sprite extends Bitmap {
 
     /** Stop playback and keep displaying the current frame. */
     stop() {
-        this._has_logic = false;
+        this.logicEnabled = false;
     }
 
     /** Step in playback order. A one-shot ends after its final pose. */
@@ -290,13 +290,13 @@ export class Sprite extends Bitmap {
                 sprite: this,
                 animationId: this._current_animation_id,
             });
-            if (destroy && !this._has_logic) this.destroy();
+            if (destroy && !this.logicEnabled) this.destroy();
         }
     }
 
     override logic(deltaTime: number) {
         const frames = this._current_animation;
-        if (!frames || !this.rate || !this._has_logic) return;
+        if (!frames || !this.rate || !this.logicEnabled) return;
         const elapsed = deltaTime * Math.abs(this.rate);
         if (!Number.isFinite(elapsed)) return;
         this._count_interval += elapsed;
@@ -304,7 +304,7 @@ export class Sprite extends Bitmap {
         let steps = 0;
         let cycle = 0;
         while (
-            this._has_logic &&
+            this.logicEnabled &&
             generation === this.generation &&
             !this.isDestroyed()
         ) {

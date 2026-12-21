@@ -26,7 +26,7 @@ export interface CooldownOptions {
  *         constructor( args )
  *             {
  *             super( args );
- *             this._has_logic = true;
+ *             this.logicEnabled = true;
  *             }
  *
  *         override logic( deltaTime )

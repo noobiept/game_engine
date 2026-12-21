@@ -537,7 +537,7 @@ export class Starfield extends Game.Rectangle {
 
     constructor(x: number, y: number, width: number, height: number) {
         super({ x, y, width, height, color: BACKGROUND });
-        this._has_logic = true;
+        this.logicEnabled = true;
     }
 
     override logic(deltaTime: number) {

@@ -5,7 +5,7 @@ import { Rectangle } from "./rectangle";
 
 test("nested containers multiply time scales and skip zero without catching up", () => {
     const child = new Rectangle({ width: 1, height: 1, color: "red" });
-    child._has_logic = true;
+    child.logicEnabled = true;
     const update = vi.spyOn(child, "logic");
     const inner = new Container({ children: child, timeScale: 0.5 });
     const outer = new Container({ children: inner, timeScale: 0.25 });

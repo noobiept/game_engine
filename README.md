@@ -371,7 +371,7 @@ class Tower extends Game.Rectangle {
 
     constructor(args: Game.RectangleArgs) {
         super(args);
-        this._has_logic = true; // Call logic() on every update.
+        this.logicEnabled = true; // Call logic() on every update.
     }
 
     override logic(deltaTime: number) {
@@ -706,6 +706,8 @@ Both renderers draw the lights the same way, on a light map the size of the canv
 In `ripple_garden`, tap the moonlit pond, drag across it, or press **Ripple** to reach the next closed flower. Each wave opens the lilies it reaches and sends out a burst of lit sparks. Turn on **Rain** to watch waves overlap. WebGPU refracts the pond floor and the moon’s reflection with a custom `Game.GPUDrawing`. Its Canvas 2D fallback draws the wave crests over the same pond. The flowers, sparks, and lights work with either renderer.
 
 ## Custom elements
+
+Pass `logicEnabled: true` to the constructor of a custom element that overrides `logic(deltaTime)`. Use `element.logicEnabled` to toggle updates later. Static shapes default to off. Containers and effects default to on. Sprite playback and automatic scrolling control this flag when they start and stop.
 
 An element draws itself in `drawElement()`, with the canvas' renderer. To draw something of your own, extend an element and draw with the renderer in its coordinate system, centered on the element's position: it has rectangles, circles, images, text and lights, and `save()`/`restore()`, `translate()`, `scale()`, `rotate()` and `multiplyOpacity()` like the canvas' 2d context.
 

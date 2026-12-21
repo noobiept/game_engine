@@ -31,7 +31,7 @@ export class Creep extends Game.Circle {
         this.health = args.health;
         this.column = args.column;
         this.line = args.line;
-        this._has_logic = true;
+        this.logicEnabled = true;
 
         // how much money you get from the creep
         this.worth = 10;

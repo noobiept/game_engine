@@ -47,7 +47,7 @@ export class Flash extends Light {
         this.ease = args.ease ?? Utilities.Easing.quadOut;
         this._start_radius = this.radius;
         this._start_intensity = this.intensity;
-        this._has_logic = true;
+        this.logicEnabled = args.logicEnabled ?? true;
     }
 
     /**

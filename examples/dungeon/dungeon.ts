@@ -500,7 +500,7 @@ class Rogue extends Game.Container {
         });
         this.torch = new Torch(0, 0, 1, 1);
         this.addChild(this._sprite, this.torch);
-        this._has_logic = true;
+        this.logicEnabled = true;
         this._play("idle");
     }
 

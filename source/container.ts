@@ -74,7 +74,7 @@ export class Container extends Element {
         this.paused = args?.paused ?? false;
         this.timeScale = args?.timeScale ?? 1;
         this._children = [];
-        this._has_logic = true;
+        this.logicEnabled = args?.logicEnabled ?? true;
 
         if (typeof args !== "undefined") {
             if (typeof args.children !== "undefined") {
@@ -577,7 +577,7 @@ export class Container extends Element {
 
             // skip the ones that were detached or destroyed in the meantime
             if (
-                element._has_logic === true &&
+                element.logicEnabled === true &&
                 element._container === this &&
                 !element._destroyed
             ) {

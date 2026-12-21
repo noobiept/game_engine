@@ -51,7 +51,7 @@ export class Monster extends Game.Circle {
         this.maxHealth = kind.health;
         this.speed = kind.speed;
         this.worth = kind.worth;
-        this._has_logic = true;
+        this.logicEnabled = true;
         this.movement = new Game.Movement({
             element: this,
             movementSpeed: kind.speed,

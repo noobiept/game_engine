@@ -74,7 +74,7 @@ export class Tower extends Game.Container {
         this._colors = [gem];
         this.column = column;
         this.line = line;
-        this._has_logic = true;
+        this.logicEnabled = true;
 
         this._jewel = new Game.Container();
         this._jewel.rotation = Math.PI / 4;

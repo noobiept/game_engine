@@ -65,7 +65,7 @@ export class Sparks extends Element {
         this.size = args.size ?? 1.5;
         this.light = args.light ?? 16;
         this.intensity = args.intensity ?? 1.2;
-        this._has_logic = true;
+        this.logicEnabled = args.logicEnabled ?? true;
 
         const original = args[CLONE_FROM];
         if (original) {

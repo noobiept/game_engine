@@ -215,8 +215,13 @@ export class Arena {
             intensity: blocked ? 2 : kick ? 8 : 4,
             duration: 10 / FPS,
         });
-        const ring = new Impact({ x, y, radius: kick ? 23 : 16, color });
-        ring._has_logic = true;
+        const ring = new Impact({
+            x,
+            y,
+            radius: kick ? 23 : 16,
+            color,
+            logicEnabled: true,
+        });
         this.effects.addChild(
             new Game.Flash({
                 x,

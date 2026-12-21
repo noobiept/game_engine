@@ -89,7 +89,7 @@ class One extends Game.Rectangle {
             collidesWith: CATEGORY.enemy,
         });
 
-        this._has_logic = true;
+        this.logicEnabled = true;
         this.x = x;
         this.y = y;
 
@@ -123,7 +123,7 @@ class Two extends Game.Rectangle {
             collidesWith: CATEGORY.friendly,
         });
 
-        this._has_logic = true;
+        this.logicEnabled = true;
         this.x = x;
         this.y = y;
 

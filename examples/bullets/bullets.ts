@@ -93,7 +93,7 @@ class Unit extends Game.Rectangle {
     constructor(args: UnitArgs) {
         super(args);
 
-        this._has_logic = true;
+        this.logicEnabled = true;
 
         this.movement = new Game.Movement({
             element: this,

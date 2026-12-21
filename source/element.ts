@@ -11,6 +11,8 @@ import * as Game from "./game.js";
 import { Tween } from "./tween.js";
 
 export interface ElementArgs extends EventDispatcherArgs {
+    /** Opt a custom element into logic updates. */
+    logicEnabled?: boolean;
     x?: number;
     y?: number;
 
@@ -103,7 +105,18 @@ export abstract class Element extends EventDispatcher {
     _parent_canvas: Canvas | null; // the canvas this element was added to (directly, not through a container)
     /** @internal */
     _attached: boolean; // if it's in a canvas (directly or through containers), which is when it takes part in the collision detection
-    _has_logic: boolean; // to know if we need to run the .logic() method or not
+    /** @deprecated Use logicEnabled. */
+    _has_logic: boolean;
+
+    /** Whether the canvas or parent container should call logic() each update. */
+    get logicEnabled() {
+        return this._has_logic;
+    }
+
+    set logicEnabled(value: boolean) {
+        this._has_logic = value;
+    }
+
     /** @internal */
     _destroyed: boolean; // a reference to this element may be saved in several places, so we need a way to know if its ok to work on the element or not
 
@@ -156,7 +169,7 @@ export abstract class Element extends EventDispatcher {
         this._container = null;
         this._parent_canvas = null;
         this._attached = false;
-        this._has_logic = false;
+        this._has_logic = args?.logicEnabled ?? false;
         this._destroyed = false;
 
         this._has_previous = false;
@@ -317,7 +330,7 @@ export abstract class Element extends EventDispatcher {
 
     /**
      * Logic code here (runs every update/tick).
-     * Set the `_has_logic` property to `true` for this to get called.
+     * Set the `logicEnabled` property to `true` for this to get called.
      *
      * @param _deltaTime Time elapsed since the last update.
      */
@@ -718,6 +731,7 @@ export abstract class Element extends EventDispatcher {
         element.collidesWith = this.collidesWith;
         element.cullable = this.cullable;
         element.debugColor = this.debugColor;
+        element.logicEnabled = this.logicEnabled;
     }
 
     /**

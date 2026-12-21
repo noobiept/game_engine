@@ -27,7 +27,7 @@ export interface WeaponArgs {
  *             {
  *             super( args );
  *
- *             this._has_logic = true;
+ *             this.logicEnabled = true;
  *             this.weapon = new Game.Weapon({
  *                     element: this,
  *                     bulletContainer: Game.getCanvas()
