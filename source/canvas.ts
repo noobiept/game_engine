@@ -1,3 +1,4 @@
+import { drawDebug, type DebugOptions } from "./debug.js";
 import type { Camera } from "./camera.js";
 import { Element } from "./element.js";
 import { takeOut } from "./element_list.js";
@@ -109,6 +110,12 @@ export class Canvas {
     ambientLight: string | null;
     /** Optional world view. The background and draw callback stay in screen space. */
     camera: Camera | null = null;
+    /** World-space diagnostics drawn above the children, before the screen-space callback. */
+    readonly debug: DebugOptions = {
+        showCollisions: false,
+        showBounds: false,
+        showOrigins: false,
+    };
 
     /** A CSS color behind the children, lit along with them. With `null` (the default), leave the canvas clear. */
     backgroundColor: string | null;
@@ -352,6 +359,14 @@ export class Canvas {
                     )
                         continue;
                     element.draw(renderer);
+                }
+                const debug = this.debug;
+                if (
+                    debug.showCollisions ||
+                    debug.showBounds ||
+                    debug.showOrigins
+                ) {
+                    drawDebug(renderer, this._children, debug);
                 }
             } finally {
                 if (camera) renderer.restore();

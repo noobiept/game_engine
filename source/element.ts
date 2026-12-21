@@ -75,6 +75,8 @@ export abstract class Element extends EventDispatcher {
     opacity: number; // value between 0 and 1 (it's drawn as `0` below it, and `1` above it)
     /** Allow a camera to skip this canvas child's drawing outside its collision bounds. */
     cullable = false;
+    /** Show a manually tested shape in the collision overlay with this color. */
+    debugColor?: string;
     visible: boolean; // whether the element is drawn or not
 
     protected _scale_x = 1;
@@ -435,6 +437,12 @@ export abstract class Element extends EventDispatcher {
         );
     }
 
+    /** World position of the element's origin, including all parent transforms. */
+    getWorldOrigin() {
+        const { x, y } = this._originOnCanvas();
+        return { x, y };
+    }
+
     // A centered child shares its container's origin even when the container rotates.
     protected _originOnCanvas(): { x: number; y: number } {
         if (this._container && this.x === 0 && this.y === 0) {
@@ -709,6 +717,7 @@ export abstract class Element extends EventDispatcher {
         element.category = this.category;
         element.collidesWith = this.collidesWith;
         element.cullable = this.cullable;
+        element.debugColor = this.debugColor;
     }
 
     /**

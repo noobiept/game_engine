@@ -86,6 +86,7 @@ export class Fighter extends Container {
             color: "#5bffab",
             fill: false,
         });
+        this.body.debugColor = this.body.color;
         this.body.visible = this.strike.visible = false;
         this.addChild(this.art, this.body, this.strike);
     }

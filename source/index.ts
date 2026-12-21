@@ -39,6 +39,7 @@ export * from "./event_dispatcher.js";
 export * from "./element.js";
 export * from "./canvas.js";
 export * from "./camera.js";
+export type { DebugOptions } from "./debug.js";
 export { Drawing2D } from "./renderer/drawing_2d.js";
 export { GPUDrawing, type GPUDrawingTarget } from "./renderer/gpu_drawing.js";
 export type {

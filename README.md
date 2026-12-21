@@ -516,6 +516,12 @@ if (Game.overlapsPixels(pose, car)) loseLife();
 
 Each mask is centered on the element's position. The helper applies parent translations and horizontal flips (`scaleX = -1`), then rounds each top-left corner independently to canvas pixels. It checks the current logic positions, regardless of draw interpolation, opacity or lighting. Rotations, other scales and invalid mask dimensions throw. Destroyed elements always miss. This check leaves `overlaps()`, collision events and categories unchanged.
 
+### Collision overlays
+
+Enable `canvas.debug.showCollisions` to outline colliders, including hidden shapes, in the current simulation step. A container's category includes its children. For manual overlap tests like Iron Clash's attack boxes, assign `element.debugColor = "#ff465a"` to include a shape and clear it with `undefined`. This leaves visibility, picking and collision filters unchanged.
+
+Use `canvas.debug.showBounds` and `canvas.debug.showOrigins` independently for axis-aligned boxes and pivot points. All three overlays follow the camera and default to off.
+
 ## Camera
 
 ```ts

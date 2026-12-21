@@ -80,7 +80,7 @@ class Actor {
         fighter.art.addChild(this.reflection, this.shadow, this.sprite);
     }
 
-    update(tick: number, round: Round, endTime: number, boxes: boolean) {
+    update(tick: number, round: Round, endTime: number) {
         const f = this.fighter;
         if (endTime) {
             f.y = Math.min(FLOOR, f.y + 16);
@@ -102,8 +102,7 @@ class Actor {
         this.reflection.opacity = 0.26 * Math.max(0, 1 - lift / 130);
         this.shadow.y = lift;
         this.shadow.scaleX = 1 - lift / 360;
-        f.body.visible = boxes && !round.finished;
-        f.strike.visible = f.body.visible && f.active;
+        f.strike.debugColor = f.active ? f.strike.color : undefined;
     }
 }
 
@@ -240,11 +239,16 @@ export class Arena {
         );
     }
 
+    showBoxes(enabled: boolean) {
+        Game.getCanvas().debug.showCollisions = enabled;
+    }
+
     update(round: Round, endTime: number, boxes: boolean) {
+        this.showBoxes(boxes && !round.finished);
         this.rain.tick++;
         if (!round.freeze) this.tick++;
         for (const [i, actor] of this.actors.entries()) {
-            actor.update(this.tick + i * 13, round, endTime, boxes);
+            actor.update(this.tick + i * 13, round, endTime);
         }
     }
 }

@@ -175,10 +175,7 @@ runOnLoad(async function () {
     function toggleBoxes() {
         showBoxes = !showBoxes;
         boxes.setAttribute("aria-pressed", String(showBoxes));
-        for (const f of [round.player, round.cpu]) {
-            f.body.visible = showBoxes && select.hidden && !round.finished;
-            f.strike.visible = f.body.visible && f.active;
-        }
+        arena.showBoxes(showBoxes && select.hidden && !round.finished);
     }
 
     element("kael").onclick = () => start("Kael");
