@@ -80,7 +80,7 @@ runOnLoad(async function () {
 
     function closeMenu() {
         pad.clear();
-        paused = arena.scene.paused = false;
+        paused = arena.camera.paused = arena.scene.paused = false;
         select.inert = controlsBar.inert = false;
         panel.hidden = true;
     }
@@ -144,7 +144,7 @@ runOnLoad(async function () {
         if (paused) {
             closeMenu();
         } else {
-            paused = arena.scene.paused = true;
+            paused = arena.camera.paused = arena.scene.paused = true;
             showMenu("Training", select.hidden ? "Resume" : "Back");
         }
     }

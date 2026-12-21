@@ -13,6 +13,7 @@ entries of 3.0.0 first.
 
 ### Added
 
+- Add a canvas camera with group framing, zoom, bounds, shake, optional culling and pointer conversion.
 - Buffer and consume recent actions with `Input` or a standalone `InputBuffer`.
 - Add `Input` to share actions between keyboard and on-screen controls.
 - Sprites support timed poses, frame events, reverse playback and seeking.

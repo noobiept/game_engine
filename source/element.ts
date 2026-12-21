@@ -73,6 +73,8 @@ export interface ElementArgs extends EventDispatcherArgs {
  */
 export abstract class Element extends EventDispatcher {
     opacity: number; // value between 0 and 1 (it's drawn as `0` below it, and `1` above it)
+    /** Allow a camera to skip this canvas child's drawing outside its collision bounds. */
+    cullable = false;
     visible: boolean; // whether the element is drawn or not
 
     protected _scale_x = 1;
@@ -706,6 +708,7 @@ export abstract class Element extends EventDispatcher {
         element._rotation = this._rotation;
         element.category = this.category;
         element.collidesWith = this.collidesWith;
+        element.cullable = this.cullable;
     }
 
     /**

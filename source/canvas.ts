@@ -1,3 +1,4 @@
+import type { Camera } from "./camera.js";
 import { Element } from "./element.js";
 import { takeOut } from "./element_list.js";
 import {
@@ -106,6 +107,8 @@ export class Canvas {
      * too, so the canvas isn't transparent: draw what isn't lit (a menu, the score) on another canvas, on top of it.
      */
     ambientLight: string | null;
+    /** Optional world view. The background and draw callback stay in screen space. */
+    camera: Camera | null = null;
 
     /** A CSS color behind the children, lit along with them. With `null` (the default), leave the canvas clear. */
     backgroundColor: string | null;
@@ -285,6 +288,7 @@ export class Canvas {
                 element.logic(deltaTime);
             }
         }
+        this.camera?.update(deltaTime);
     }
 
     /**
@@ -334,12 +338,23 @@ export class Canvas {
                 renderer.restore();
             }
 
-            for (let a = 0; a < length; a++) {
-                const element = this._children[a];
-
-                if (element.visible) {
+            const camera = this.camera;
+            if (camera) renderer.save();
+            try {
+                camera?._apply(renderer);
+                for (let a = 0; a < length; a++) {
+                    const element = this._children[a];
+                    if (!element.visible) continue;
+                    if (
+                        camera &&
+                        element.cullable &&
+                        !camera.isVisible(element.toAxisAligned())
+                    )
+                        continue;
                     element.draw(renderer);
                 }
+            } finally {
+                if (camera) renderer.restore();
             }
 
             if (afterChildren) {
@@ -376,6 +391,12 @@ export class Canvas {
         };
     }
 
+    /** Convert client coordinates to world coordinates, including the camera view. */
+    clientToWorld(clientX: number, clientY: number) {
+        const point = this.clientToCanvas(clientX, clientY);
+        return this.camera?.screenToWorld(point.x, point.y) ?? point;
+    }
+
     /**
      * Receives a mouse event. Move it along to this canvas elements, to see if there's an element that has listeners to it.
      *
@@ -384,7 +405,7 @@ export class Canvas {
     mouseClickEvents(event: MouseEvent) {
         // go through a copy, since the listeners can add/remove elements
         const elements = this._children.slice();
-        const { x, y } = this.clientToCanvas(event.clientX, event.clientY);
+        const { x, y } = this.clientToWorld(event.clientX, event.clientY);
 
         // find the element on the x/y position
         for (let a = elements.length - 1; a >= 0; a--) {
@@ -410,6 +431,10 @@ export class Canvas {
         this._renderer.validateSize?.(width, height);
         this._canvas.width = this._width = width;
         this._canvas.height = this._height = height;
+        if (this.camera) {
+            this.camera.width = width;
+            this.camera.height = height;
+        }
     }
 
     /**

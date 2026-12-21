@@ -516,6 +516,25 @@ if (Game.overlapsPixels(pose, car)) loseLife();
 
 Each mask is centered on the element's position. The helper applies parent translations and horizontal flips (`scaleX = -1`), then rounds each top-left corner independently to canvas pixels. It checks the current logic positions, regardless of draw interpolation, opacity or lighting. Rotations, other scales and invalid mask dimensions throw. Destroyed elements always miss. This check leaves `overlaps()`, collision events and categories unchanged.
 
+## Camera
+
+```ts
+const canvas = Game.getCanvas();
+const camera = new Game.Camera({ width: canvas.width, height: canvas.height });
+canvas.camera = camera;
+camera.follow([player, rival], {
+    damping: 7,
+    fit: { minZoom: 1, maxZoom: 1.2, padding: 120 },
+});
+camera.shake({ intensity: 8, duration: 0.2 });
+```
+
+The canvas updates its camera after its children. Use world positions for targets. Follow one target with `camera.follow(player)` or return to manual positioning with `camera.follow(null)`. Set `camera.bounds` to a world rectangle to limit panning and shake. Set `camera.paused` to freeze the view.
+
+The camera moves the drawing and lights. Collisions stay in world coordinates. Clicks and hover are converted automatically. Use `canvas.clientToWorld(x, y)` for pointer events or `camera.worldToScreen(x, y)` for labels. The background and the callback in `canvas.draw(callback)` stay in screen coordinates.
+
+For a direct child whose bounds cover everything it draws, set `element.cullable = true` to skip offscreen rendering. Logic continues. Leave this off for effects or lights that extend beyond their collision shapes.
+
 ## Renderers
 
 The game draws with the canvas' 2d context, unless `Game.init()` is given another renderer:

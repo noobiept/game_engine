@@ -746,7 +746,7 @@ function mouseMoveEvents() {
         const canvas = ALL_CANVAS[a];
 
         if (canvas.eventsEnabled) {
-            const { x, y } = canvas.clientToCanvas(MOUSE_X, MOUSE_Y);
+            const { x, y } = canvas.clientToWorld(MOUSE_X, MOUSE_Y);
             const elements = canvas.getChildrenIn(x, y);
 
             // found some elements that are under the x/y position

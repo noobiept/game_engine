@@ -1,5 +1,5 @@
 import { Game } from "../shared";
-import { Fighter, FLOOR, HEIGHT, type Hit, Round, WIDTH } from "./combat";
+import { Fighter, FLOOR, FPS, HEIGHT, type Hit, Round, WIDTH } from "./combat";
 
 // The lower half of each sheet fills in the transitions between key poses.
 // Only the contact pose gets an active hitbox, even during hitstop.
@@ -165,10 +165,15 @@ export class Arena {
     readonly effects = new Game.Container();
     private readonly rain = new Rain();
     private actors: Actor[] = [];
-    private shake = 0;
+    readonly camera = new Game.Camera({
+        width: WIDTH,
+        height: HEIGHT,
+        bounds: { x: 0, y: 0, width: WIDTH, height: HEIGHT },
+    });
     private tick = 0;
 
     constructor(private readonly images: Game.Preload) {
+        Game.getCanvas().camera = this.camera;
         const skyline = new Game.Bitmap({
             image: images.requireImage("rooftop"),
             x: WIDTH / 2,
@@ -182,7 +187,15 @@ export class Arena {
     enter(round: Round, selecting = false) {
         this.scene.removeAllChildren();
         this.effects.destroyAllChildren();
-        this.shake = this.scene.x = this.scene.y = 0;
+        this.camera.shake({ duration: 0, intensity: 0 });
+        this.camera.zoom = 1;
+        this.camera.x = WIDTH / 2;
+        this.camera.y = HEIGHT / 2;
+        this.camera.follow(selecting ? null : [round.player, round.cpu], {
+            offsetY: -165,
+            damping: 7,
+            fit: { minZoom: 1, maxZoom: 1.12, padding: 148 },
+        });
         this.actors = [round.player, round.cpu].map((f, index) => {
             if (selecting) {
                 f.x = WIDTH * (index ? 0.75 : 0.25);
@@ -198,7 +211,10 @@ export class Arena {
 
     impact({ x, y, kick, blocked }: Hit) {
         const color = blocked ? "#67edff" : "#ffaf34";
-        this.shake = blocked ? 2 : kick ? 8 : 4;
+        this.camera.shake({
+            intensity: blocked ? 2 : kick ? 8 : 4,
+            duration: 10 / FPS,
+        });
         const ring = new Impact({ x, y, radius: kick ? 23 : 16, color });
         ring._has_logic = true;
         this.effects.addChild(
@@ -227,11 +243,6 @@ export class Arena {
     update(round: Round, endTime: number, boxes: boolean) {
         this.rain.tick++;
         if (!round.freeze) this.tick++;
-        if (this.shake) {
-            this.scene.x = Math.round((Math.random() * 2 - 1) * this.shake);
-            this.scene.y = Math.round((Math.random() * 2 - 1) * this.shake);
-            this.shake = this.shake < 0.5 ? 0 : this.shake * 0.77;
-        }
         for (const [i, actor] of this.actors.entries()) {
             actor.update(this.tick + i * 13, round, endTime, boxes);
         }
