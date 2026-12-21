@@ -13,6 +13,7 @@ entries of 3.0.0 first.
 
 ### Added
 
+- Emit continuous or burst particles with a configurable cap, gravity and per-particle drawing.
 - Create reproducible, independent random streams for simulation and effects.
 - Enable custom element updates with the public `logicEnabled` option and property. The old `_has_logic` flag remains available.
 - Scale child updates with `Container.timeScale` and briefly freeze a simulation with `Clock`.

@@ -57,6 +57,7 @@ export * from "./circle.js";
 export * from "./light.js";
 export * from "./flash.js";
 export * from "./sparks.js";
+export * from "./particle_emitter.js";
 export * from "./rectangle.js";
 export * from "./grid.js";
 export * from "./element_grid.js";

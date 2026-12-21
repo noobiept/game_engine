@@ -106,30 +106,34 @@ class Actor {
     }
 }
 
-// Rain streaks and the little splashes when they reach the roof. Use the
-// renderer primitives so the same drawing works in both backends.
-class Rain extends Game.Element {
-    tick = 0;
-    override clone() {
-        const rain = new Rain();
-        rain.tick = this.tick;
-        return rain;
-    }
-
-    override drawElement(r: Game.Renderer) {
-        for (let i = 0; i < 145; i++) {
-            const x = (i * 373) % WIDTH;
-            const speed = 5 + (i % 7);
-            const floor = 418 + ((i * 31) % 120);
-            const y = (i * 87 + this.tick * speed) % (floor + speed * 6);
-            if (y < floor) {
-                r.fillRect(x, y, 1, speed * 1.6, "#d3eaff33");
-            } else {
-                const spread = (y - floor) / speed;
-                r.fillRect(x - spread, floor, spread * 2, 1, "#d3eaff59");
+// Each drop spends its final tenth of a second splashing on the roof.
+function rooftopRain(stream: Game.SeededRandom) {
+    const rain = new Game.ParticleEmitter({
+        rate: 125,
+        capacity: 256,
+        random: stream,
+        create(random) {
+            const vy = 300 + random() * 360;
+            const floor = 418 + random() * 120;
+            return { x: random() * WIDTH, vy, lifetime: floor / vy + 0.1 };
+        },
+        drawParticle(r, { x, y, vy, age, lifetime }) {
+            const splash = age - lifetime + 0.1;
+            if (splash < 0) r.fillRect(x, y, 1, (vy * 1.6) / FPS, "#d3eaff33");
+            else {
+                const spread = splash * FPS;
+                r.fillRect(
+                    x - spread,
+                    y - vy * splash,
+                    2 * spread,
+                    1,
+                    "#d3eaff59",
+                );
             }
-        }
-    }
+        },
+    });
+    rain.logic(2); // Populate the sky before the first frame.
+    return rain;
 }
 
 class Impact extends Game.Circle {
@@ -162,7 +166,7 @@ class Impact extends Game.Circle {
 export class Arena {
     readonly scene = new Game.Container();
     readonly effects = new Game.Container();
-    private readonly rain = new Rain();
+    private readonly rain: Game.ParticleEmitter;
     private actors: Actor[] = [];
     readonly camera: Game.Camera;
     private tick = 0;
@@ -171,6 +175,7 @@ export class Arena {
         private readonly images: Game.Preload,
         private readonly random: Game.RandomStreams,
     ) {
+        this.rain = rooftopRain(random.get("rain"));
         this.camera = new Game.Camera({
             width: WIDTH,
             height: HEIGHT,
@@ -185,7 +190,7 @@ export class Arena {
         });
         skyline.scaleX = WIDTH / skyline.width;
         skyline.scaleY = HEIGHT / skyline.height;
-        Game.addElement([skyline, this.scene, this.rain]);
+        Game.addElement([skyline, this.scene]);
     }
 
     enter(round: Round, selecting = false) {
@@ -210,7 +215,7 @@ export class Arena {
             this.scene.addChild(f);
             return new Actor(f, this.images.requireImage(f.name));
         });
-        this.scene.addChild(this.effects);
+        this.scene.addChild(this.effects, this.rain);
         this.update(round, 0, false);
     }
 
@@ -259,7 +264,6 @@ export class Arena {
         this.showBoxes(boxes && !round.finished);
         // Let the final impact linger while the rematch countdown runs at full speed.
         this.effects.timeScale = round.finished && endTime < 16 ? 0.35 : 1;
-        this.rain.tick++;
         if (!round.freeze) this.tick++;
         for (const [i, actor] of this.actors.entries()) {
             actor.update(this.tick + i * 13, round, endTime);

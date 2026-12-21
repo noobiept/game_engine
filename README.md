@@ -7,7 +7,7 @@ A small TypeScript-first 2D game engine for browser games rendered with the HTML
 
 - **Canvas & game loop** — automatic canvas setup and a frame loop you can hook into.
 - **Drawable elements** — rectangles, circles, text, bitmaps, and sprites, and your own elements drawn through a renderer.
-- **Input & events** — mouse and event handling on any element.
+- **Input & events** — keyboard and touch actions, buffered presses and mouse events on elements.
 - **Tweens** — animate element properties over time.
 - **Assets & sound** — preload images, audio, JSON, and text, plus sound playback.
 - **Sprite animation** — frame-based animation from sprite sheets.
@@ -28,8 +28,10 @@ Browse the [API reference](https://noobiept.github.io/game_engine/modules.html) 
 - [Tweens](#tweens)
 - [Game loop](#game-loop)
 - [Collision detection](#collision-detection)
+- [Camera](#camera)
 - [Renderers](#renderers)
 - [Lights](#lights)
+- [Particle emitters](#particle-emitters)
 - [Custom elements](#custom-elements)
 - [Accessibility and translation](#accessibility-and-translation)
 - [Testing](#testing)
@@ -704,6 +706,29 @@ Where nothing is drawn is dark too, so a lit canvas isn't transparent: draw what
 Both renderers draw the lights the same way, on a light map the size of the canvas that the frame is multiplied by. WebGPU draws 5,000 lights in about 7 ms a frame. The 2d context draws each light as a radial gradient: it keeps up with about 1,000 of them, and takes about 90 ms a frame with 5,000. The `dungeon` example has a rogue with a torch (moved with the arrows, or WASD), flickering torches on the walls, and controls for the lights, and wisps (small lights that wander) to see how many lights each renderer keeps up with. The `gem_tower_defense` example is a tower defense at night, where the monsters are only seen where the gems light them, and every bolt, hit and spark is a light that comes and goes. Click two gems of the same grade to merge them for free on the second tile. Each color adds its effect once. For example, a red and blue gem together slow every monster hit by the splash.
 
 In `ripple_garden`, tap the moonlit pond, drag across it, or press **Ripple** to reach the next closed flower. Each wave opens the lilies it reaches and sends out a burst of lit sparks. Turn on **Rain** to watch waves overlap. WebGPU refracts the pond floor and the moon’s reflection with a custom `Game.GPUDrawing`. Its Canvas 2D fallback draws the wave crests over the same pond. The flowers, sparks, and lights work with either renderer.
+
+## Particle emitters
+
+```ts
+const embers = new Game.ParticleEmitter({
+    x: 180,
+    y: 260,
+    rate: 24,
+    capacity: 100,
+    gravity: -30,
+    random: Game.seededRandom(7),
+    create: (random) => ({
+        vx: random() * 60 - 30,
+        vy: -40,
+        lifetime: 1 + random(),
+        color: "orange",
+    }),
+});
+Game.addElement(embers);
+embers.burst(20);
+```
+
+Each emitter draws all its particles in local coordinates. Set `rate = 0` to stop new births while live particles finish, or call `clear()` to remove them immediately. The default drawing is a fading circle. Supply `drawParticle(renderer, particle)` for other shapes. Iron Clash uses the last tenth of a raindrop's lifetime to draw a splash. A parent container's pause and time scale apply to the entire effect.
 
 ## Custom elements
 
