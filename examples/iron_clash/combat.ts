@@ -102,6 +102,7 @@ export class Fighter extends Container {
     stun = 0;
     private result: "hit" | "block" | null = null;
     private vy = 0;
+    private jumpSpeed = 0;
     private push = 0;
     private readonly attacks = new InputBuffer<Move>(8 / FPS);
 
@@ -163,7 +164,16 @@ export class Fighter extends Container {
         this.strike.y = shape.y;
     }
 
+    private horizontalSpeed(direction: number) {
+        return (
+            direction *
+            this.stats.speed *
+            (direction === -this.scaleX ? 0.7 : 1)
+        );
+    }
+
     advance(input: Input, opponentX: number, threatened: boolean) {
+        const direction = input.direction ?? 0;
         this.guarding = false;
         this.stride = 0;
         if (this.landing) this.landing--;
@@ -191,37 +201,32 @@ export class Fighter extends Container {
                 this.attacks.consumePress(move),
             );
             const canJump = !attack || attack === "punch" || attack === "kick";
-            if (input.jump && canJump && this.y === FLOOR)
+            if (input.jump && canJump && this.y === FLOOR) {
                 this.vy = -this.stats.jump;
+                // Keep world velocity even when crossing over changes which way we face.
+                this.jumpSpeed = this.horizontalSpeed(direction);
+            }
             if (attack) {
                 this.startAttack(attack);
             } else {
                 this.crouching = !!input.crouch && this.y === FLOOR && !this.vy;
-                // Back walks away until a strike is coming. A jump or attack
-                // commits the fighter and gives up the block.
-                this.guarding =
-                    input.direction === -this.scaleX &&
-                    this.y === FLOOR &&
-                    !this.vy &&
-                    threatened;
+                this.guarding = direction === -this.scaleX && threatened;
             }
         }
         this.attacks.advance(1 / FPS);
 
-        if (
+        if (this.y < FLOOR || this.vy < 0) {
+            // Attacks and blocks are available in the air, without their ground footwork.
+            this.x += this.jumpSpeed;
+        } else if (
+            !this.move &&
             !this.stun &&
             !this.guarding &&
-            !this.crouching &&
-            (!this.move || this.y < FLOOR)
+            !this.crouching
         ) {
-            this.stride = (input.direction ?? 0) * this.scaleX;
-            this.x +=
-                this.stride *
-                this.scaleX *
-                this.stats.speed *
-                (this.stride < 0 ? 0.7 : 1);
-        }
-        if (this.move === "special") {
+            this.stride = direction * this.scaleX;
+            this.x += this.horizontalSpeed(direction);
+        } else if (this.move === "special") {
             // Cover the distance in the last few frames, leaving time to react.
             const { windup, travel } = this.stats.special;
             const remaining = windup - this.frame;
@@ -239,7 +244,10 @@ export class Fighter extends Container {
         this.x += this.push;
         this.push *= 0.8;
         this.y = Math.min(FLOOR, this.y + this.vy);
-        if (this.y === FLOOR && this.vy > 0) this.landing = 5;
+        if (this.y === FLOOR && this.vy > 0) {
+            this.landing = 5;
+            this.jumpSpeed = 0;
+        }
         this.vy = this.y === FLOOR ? 0 : this.vy + 0.8;
         this.crouchFrames = this.crouching ? this.crouchFrames + 1 : 0;
         this.updateBody();

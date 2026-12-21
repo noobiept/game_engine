@@ -37,7 +37,7 @@ function pose(
     if (endTime > 10 && !f.health) return 14;
     if (!f.health || f.stun > 16) return 13;
     if (f.stun) return 12;
-    if (f.guarding) return f.crouching ? 35 : 7;
+    if (f.guarding) return f.crouching || f.y < FLOOR ? 35 : 7;
     if (f.move) {
         const frames = attacks[f.move];
         const { windup, recovery } = f.stats[f.move];
@@ -126,7 +126,9 @@ class Actor {
             if (!sprite.visible) continue;
             sprite.setFrame(frame % 32);
             reflection.setFrame(frame % 32);
-            reflection.y = lift + (lift + 112) * 0.62;
+            // Anchor the compact guard pose to the tucked feet during a jump.
+            sprite.y = -112 + (f.guarding && lift > 0 ? f.body.bottom : 0);
+            reflection.y = lift + (lift - sprite.y) * 0.62;
             reflection.opacity = 0.26 * Math.max(0, 1 - lift / 130);
         }
         this.shadow.y = lift;

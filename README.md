@@ -407,9 +407,11 @@ Call `Game.setFixedTimestep(null)` to return to one update per frame. If you cha
 
 Run `pnpm run dev` and choose **Iron Clash** in the playground. Press **1** for Kael (quick punches) or **2** for Lian (powerful kicks). Move with **A/D** or **←/→**, jump with **W** or **↑**, punch with **J** and kick with **K**. Press **K** as a punch lands to skip its recovery. The on-screen buttons also work with touch.
 
-**Hold away from your opponent to block.** You walk backwards until a strike is coming. After jumping over your opponent, hold the opposite direction. You can only block on the ground between moves. A block stops a punch completely, but a blocked kick still costs two health.
+Choose a direction when you jump. Forward and backward jumps keep their speed until landing. A neutral jump goes straight up. You can punch, kick or **hold away from your opponent to block** in midair. If you cross over, switch which direction you hold to block. You can only guard between attacks.
 
-Training is untimed and restarts after each knockout. Press **R** to reset both fighters. Open **Training** with **P** or **Esc** to change fighters, show hitboxes or set the CPU to Idle, Easy, Normal or Hard. Idle gives you a stationary target. The higher difficulties react sooner and counter more often. Turn on **Timed rounds** to play first to two wins with a 60-second clock.
+On the ground, hold **S** or **↓** to duck a punch. Add **J** for a body strike or **K** for a sweep. Press **L** for Kael’s lunging punch or Lian’s flying kick. Block sweeps with down and back, and specials with back alone. A blocked kick or special costs two health.
+
+Training is untimed and restarts after each knockout. Press **R** to reset both fighters. Press **/** for Help & Moves. Open **Settings** with **M**, **P** or **Esc** to change fighters, show hitboxes or set the CPU to Idle, Easy, Normal or Hard. Idle gives you a stationary target. The higher difficulties react sooner and counter more often. Turn on **Timed rounds** to play first to two wins with a 60-second clock.
 
 `element.deltaX` and `element.deltaY` give the signed change in local position since the start of the logic step. Use them after movement, for example in a character's `logic()` after callbacks and tweens have run.
 

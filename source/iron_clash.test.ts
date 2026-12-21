@@ -218,13 +218,86 @@ describe("Iron Clash", () => {
         expect(aggressor.cpu.move).toBe("sweep");
     });
 
-    test("back does not protect an airborne or attacking fighter", () => {
-        for (const action of [{ jump: true }, { attack: "kick" as const }]) {
+    test.each(["Kael", "Lian"] as const)(
+        "%s keeps forward, backward and neutral jump speed until landing",
+        (name) => {
+            for (const direction of [1, -1, 0]) {
+                const r = new Round(name);
+                const f = r.player;
+                const start = f.x;
+                const speed =
+                    direction * f.stats.speed * (direction < 0 ? 0.7 : 1);
+                r.step({ jump: true, direction }, {});
+                expect(f.x).toBeCloseTo(start + speed);
+                expect(f.y).toBeLessThan(FLOOR);
+                for (let frame = 2; frame <= 50 && f.y < FLOOR; frame++) {
+                    // Release, reverse and press jump again while in the air.
+                    r.step(
+                        { direction: (frame % 3) - 1, jump: frame === 6 },
+                        {},
+                    );
+                    expect(f.x).toBeCloseTo(start + speed * frame);
+                }
+                expect(f.y).toBe(FLOOR);
+                const landed = f.x;
+                r.step({ direction: -1 }, {});
+                expect(f.x).toBeCloseTo(landed - f.stats.speed * 0.7);
+            }
+        },
+    );
+
+    test.each([-1, 1])(
+        "holding back blocks in midair without steering a jump toward side %i",
+        (side) => {
             const r = duel();
+            r.player.x = r.cpu.x - side * 140;
+            const start = r.player.x;
+            r.step({}, { attack: "punch" });
+            advance(r, r.cpu.stats.punch.windup - 3);
+            r.step({ jump: true, direction: side }, {});
+            r.step({ direction: -side }, {});
+            expect(r.player.guarding).toBe(true);
+            const hits = r.step({ direction: -side }, {});
+            expect(r.player.y).toBeLessThan(FLOOR);
+            expect(r.player.x).toBeCloseTo(
+                start + side * r.player.stats.speed * 3,
+            );
+            expect(hits[0].blocked).toBe(true);
+            expect(r.player.health).toBe(100);
+            expect(r.player.stun).toBe(0);
+        },
+    );
+
+    test.each(["punch", "kick"] as const)(
+        "a descending %s can hit without adding a ground step",
+        (attack) => {
+            const r = duel();
+            const start = r.player.x;
+            const move = r.player.stats[attack];
+            r.step({ jump: true }, {});
+            advance(r, 36 - move.windup);
+            r.step({ direction: 1, attack }, {});
+            advance(r, move.windup - 1, { direction: 1 });
+            const hits = r.step({ direction: 1 }, {});
+            expect(r.player.y).toBeLessThan(FLOOR);
+            expect(r.player.x).toBeCloseTo(start);
+            expect(hits[0].move).toBe(attack);
+            expect(r.cpu.health).toBe(100 - move.damage);
+        },
+    );
+
+    test("an attack gives up the block even on takeoff", () => {
+        for (const jump of [true, false]) {
+            const r = duel();
+            const start = r.player.x;
             r.step({}, { attack: "punch" });
             advance(r, r.cpu.stats.punch.windup - 1);
-            r.step({ direction: -1, ...action }, {});
+            const hits = r.step({ direction: -1, jump, attack: "kick" }, {});
+            expect(hits[0].blocked).toBe(false);
             expect(r.player.health).toBeLessThan(100);
+            expect(r.player.x).toBeCloseTo(
+                start - (jump ? r.player.stats.speed * 0.7 : 0),
+            );
         }
     });
 
@@ -276,7 +349,7 @@ describe("Iron Clash", () => {
     test("a jump clears a high attack, crosses over and reverses the next punch", () => {
         const r = duel();
         r.step({ direction: 1, jump: true }, { attack: "kick" });
-        advance(r, 40, { direction: 1 });
+        advance(r, 40);
         expect(r.player.health).toBe(100);
         expect(r.player.y).toBeCloseTo(FLOOR);
         expect(r.player.x).toBeGreaterThan(r.cpu.x);
