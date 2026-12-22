@@ -446,6 +446,10 @@ Game.addEventListener("resume", () => music.resume());
 
 To test the game's timing, stop the loop and update it by hand with `Game.step(deltaTime)` (see [Testing](#testing)).
 
+### Slow motion
+
+`Game.setTimeScale(0.25)` runs the whole game at quarter speed: the callbacks, elements, tweens, particles and cameras. `0` stops the time but keeps drawing, and `1` is real time. With a fixed timestep, each step keeps its length and there are fewer of them. The result of the game doesn't change, and elements still move smoothly between the steps. Sounds keep their speed, and `Game.step()` ignores the scale.
+
 ### Local time and hitstop
 
 Use `effects.timeScale = 0.25` for quarter-speed child logic, `0` to stop it and `1` to resume at normal speed. Nested scales multiply. Like `paused`, this leaves input, collision checks, tweens and game loop callbacks running.

@@ -423,3 +423,64 @@ describe("Game.setFixedTimestep()", function () {
         window.dispatchEvent(new Event("blur"));
     });
 });
+
+describe("setTimeScale()", () => {
+    test("slows down the fixed steps and draws between them", () => {
+        const element = new Rectangle({ width: 1, height: 1, color: "red" });
+        const steps: number[] = [];
+        Game.addElement(element);
+        Game.setFixedTimestep(0.1);
+        Game.addToGameLoop((deltaTime) => {
+            steps.push(deltaTime);
+            element.x += 10;
+        });
+        Game.setTimeScale(0.25);
+        expect(Game.getTimeScale()).toBe(0.25);
+
+        driver.frame(0);
+        const positions: number[] = [];
+        for (let i = 0; i < 8; i++) {
+            drawn.length = 0;
+            driver.frame(100);
+            positions.push(drawn[0].x);
+        }
+        // The steps are as long as always, there are just fewer of them.
+        expect(steps).toEqual([0.1, 0.1]);
+        // The first step is drawn a quarter of a step at a time.
+        const expected = [0, 2.5, 5, 7.5, 10];
+        expect(positions.slice(3)).toEqual(
+            expected.map((x) => expect.closeTo(x)),
+        );
+    });
+
+    test("scales a variable update and stops at zero while drawing continues", () => {
+        const update = vi.fn();
+        Game.addElement(new Rectangle({ width: 1, height: 1, color: "red" }));
+        Game.addToGameLoop(update);
+        driver.frame(0);
+        update.mockClear();
+        Game.setTimeScale(0.5);
+        driver.frame(100);
+        expect(update.mock.lastCall?.[0]).toBeCloseTo(0.05);
+        Game.setFixedTimestep(0.01);
+        Game.setTimeScale(0);
+        update.mockClear();
+        drawn.length = 0;
+        driver.frame(100);
+        expect(update).not.toHaveBeenCalled();
+        expect(drawn.length).toBeGreaterThan(0);
+    });
+
+    test("rejects invalid scales, and a manual step isn't scaled", () => {
+        for (const scale of [-1, NaN, Infinity])
+            expect(() => Game.setTimeScale(scale)).toThrow(RangeError);
+        const update = vi.fn();
+        Game.addToGameLoop(update);
+        Game.setTimeScale(0.1);
+        Game.stopGameLoop();
+        Game.step(0.5);
+        expect(update).toHaveBeenLastCalledWith(0.5);
+        Game._reset();
+        expect(Game.getTimeScale()).toBe(1);
+    });
+});

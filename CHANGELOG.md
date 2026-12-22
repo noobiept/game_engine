@@ -13,6 +13,7 @@ entries of 3.0.0 first.
 
 ### Added
 
+- Run the whole game in slow motion with `Game.setTimeScale()`. With a fixed timestep, elements still move smoothly.
 - Emit continuous or burst particles with a configurable cap, gravity and per-particle drawing.
 - Create reproducible, independent random streams for simulation and effects.
 - Enable custom element updates with the public `logicEnabled` option and property. The old `_has_logic` flag remains available.

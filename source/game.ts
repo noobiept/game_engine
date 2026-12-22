@@ -67,6 +67,7 @@ let INIT_ID = 0; // goes up with each `init()`, so only the last one sets up the
 // game loop variables
 let FRAME_INTERVAL = 0; // least time between updates in milliseconds (0 is no limit, updates on every animation frame)
 let MAX_DELTA_TIME = 0.25; // the longest time step (in seconds) given to the game logic in one update
+let TIME_SCALE = 1; // how fast the game runs in the loop (1 is real time)
 let LAST_UPDATE_TIME = 0; // when the last update happened (milliseconds, same clock as `performance.now()`)
 let NEXT_UPDATE_TIME = 0; // when the next update is due
 let ANIMATION_ID: number | null = null; // the requested animation frame (`null` when the loop isn't running)
@@ -219,6 +220,7 @@ export function _reset() {
     STOPPED_BY_USER = false;
     FRAME_INTERVAL = 0;
     MAX_DELTA_TIME = 0.25;
+    TIME_SCALE = 1;
     LAST_UPDATE_TIME = 0;
     NEXT_UPDATE_TIME = 0;
     FIXED_TIMESTEP = null;
@@ -460,6 +462,31 @@ export function _getRenderAlpha() {
  */
 export function _getCheckNumber() {
     return CHECK_NUMBER;
+}
+
+/**
+ * Set how fast the whole game runs in the game loop: `1` is real time (the default), `0.25` slow motion, and `0` stops
+ * the time but keeps drawing. It includes the tweens, the particles and the camera, but not the sounds.
+ *
+ * With `setFixedTimestep()`, the steps keep their length and there are fewer (or more) of them, so the game plays out the
+ * same way, and the elements still move smoothly as they're drawn between the steps. To slow down only some
+ * elements, use `Container.timeScale`.
+ *
+ * @param scale A number `>= 0`.
+ */
+export function setTimeScale(scale: number) {
+    if (!(Number.isFinite(scale) && scale >= 0)) {
+        throw new RangeError("Expected a finite, non-negative time scale.");
+    }
+
+    TIME_SCALE = scale;
+}
+
+/**
+ * How fast the game runs in the game loop, see `setTimeScale()`.
+ */
+export function getTimeScale() {
+    return TIME_SCALE;
 }
 
 /**
@@ -803,10 +830,9 @@ function loop(now: number) {
     NEXT_UPDATE_TIME = Math.max(NEXT_UPDATE_TIME + FRAME_INTERVAL, now);
 
     // time since the last update (in seconds), limited so a long pause doesn't move the elements a big distance at once
-    const deltaTime = Math.min(
-        Math.max(now - LAST_UPDATE_TIME, 0) / 1000,
-        MAX_DELTA_TIME,
-    );
+    const deltaTime =
+        Math.min(Math.max(now - LAST_UPDATE_TIME, 0) / 1000, MAX_DELTA_TIME) *
+        TIME_SCALE;
     LAST_UPDATE_TIME = now;
 
     const timestep = FIXED_TIMESTEP;
