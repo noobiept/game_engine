@@ -1,6 +1,7 @@
 import { RecordingRenderer } from "./testing";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { Circle } from "./circle";
+import * as CollisionDetection from "./collision-detection/collision_detection";
 import { Container } from "./container";
 import { Rectangle } from "./rectangle";
 import * as Transform from "./transform";
@@ -317,4 +318,28 @@ test("an additive element sets the blending for itself and its clones", () => {
     const names = renderer.calls.map((call) => call.method);
     expect(names.indexOf("setBlend")).toBeGreaterThan(names.indexOf("save"));
     expect(names.indexOf("setBlend")).toBeLessThan(names.indexOf("fillCircle"));
+});
+
+test("setting the position it already has doesn't refresh its shape or its children's", () => {
+    const update = vi.spyOn(CollisionDetection, "updateElement");
+    const container = new Container({ x: 10, y: 20 });
+    const child = new Rectangle({ width: 10, height: 10, color: "red" });
+    container.addChild(child);
+    const refreshed = vi.spyOn(child, "_invalidateTransform");
+    update.mockClear();
+
+    container.x = 10;
+    container.y = 20;
+    container.setPosition(10, 20);
+    container.addToPosition(0, 0);
+    expect(update).not.toHaveBeenCalled();
+    expect(refreshed).not.toHaveBeenCalled();
+
+    container.x = 11;
+    container.y = 21;
+    container.setPosition(11, 22);
+    container.addToPosition(0, 1);
+    expect(refreshed).toHaveBeenCalledTimes(4);
+    expect(child.getWorldOrigin()).toEqual({ x: 11, y: 23 });
+    vi.restoreAllMocks();
 });

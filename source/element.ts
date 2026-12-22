@@ -857,6 +857,8 @@ export abstract class Element extends EventDispatcher {
      * Move the unit to the given x/y position.
      */
     setPosition(x: number, y: number) {
+        if (x === this._x && y === this._y) return;
+
         this._x = x;
         this._y = y;
 
@@ -867,13 +869,12 @@ export abstract class Element extends EventDispatcher {
      * Adds to the current position.
      */
     addToPosition(x: number, y: number) {
-        this._x += x;
-        this._y += y;
-
-        this._positionChanged();
+        this.setPosition(this._x + x, this._y + y);
     }
 
     set x(x: number) {
+        if (x === this._x) return;
+
         this._x = x;
 
         this._positionChanged();
@@ -884,6 +885,8 @@ export abstract class Element extends EventDispatcher {
     }
 
     set y(y: number) {
+        if (y === this._y) return;
+
         this._y = y;
 
         this._positionChanged();
