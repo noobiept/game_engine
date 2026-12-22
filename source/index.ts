@@ -80,9 +80,11 @@ export * from "./clock.js";
 export * from "./random.js";
 export * from "./input_buffer.js";
 export * from "./timeline.js";
+export type { GamepadCode, GamepadStick } from "./gamepad.js";
 export {
     Input,
     Keyboard,
+    type KeyboardKey,
     type KeyboardKeys,
     type KeyboardOptions,
 } from "./keyboard.js";

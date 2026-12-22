@@ -820,6 +820,7 @@ function mouseMoveEvents() {
  */
 function loop(now: number) {
     ANIMATION_ID = window.requestAnimationFrame(loop);
+    Keyboard._readGamepads();
 
     // not time for the next update yet
     if (now < NEXT_UPDATE_TIME - FRAME_TOLERANCE) {
@@ -893,6 +894,7 @@ export function step(deltaTime: number) {
         );
     }
 
+    Keyboard._readGamepads();
     update(deltaTime);
 }
 

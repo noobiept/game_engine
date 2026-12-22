@@ -15,6 +15,8 @@ entries of 3.0.0 first.
 
 - Bend the picture with `Shockwave`, a ring that spreads out from an explosion or a heavy hit, or with
   `renderer.drawShockwave()` in a custom element.
+- Bind the buttons and sticks of gamepads to actions, next to the keys (`jump: ["Space", "GamepadA"]`). `Input` also has
+  `getStick()`, `vibrate()` and `usesGamepad`. Use the `gamepad` option to listen to a single one.
 - Setting an element's position to the one it already has no longer refreshes its shape and its children's.
 - Draw glows, flashes and trails with `blend: "add"` on any element, or `renderer.setBlend("add")` in a custom one.
 - Rewind, replay or branch off a fixed-step simulation with `Timeline`. `Clock`, `InputBuffer` and

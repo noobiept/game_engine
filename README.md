@@ -7,7 +7,7 @@ A small TypeScript-first 2D game engine for browser games rendered with the HTML
 
 - **Canvas & game loop** — automatic canvas setup and a frame loop you can hook into.
 - **Drawable elements** — rectangles, circles, text, bitmaps, and sprites, and your own elements drawn through a renderer.
-- **Input & events** — keyboard and touch actions, buffered presses and mouse events on elements.
+- **Input & events** — keyboard, gamepad and touch actions, buffered presses and mouse events on elements.
 - **Tweens** — animate element properties over time.
 - **Assets & sound** — preload images, audio, JSON, and text, plus sound playback.
 - **Sprite animation** — frame-based animation from sprite sheets.
@@ -283,6 +283,37 @@ Game.addToGameLoop(function (deltaTime) {
 ```
 
 The keys are `KeyboardEvent.code` values, which name a key by its position on the keyboard (`KeyW` is where W is on a US keyboard, and where Z is on a French one), so the controls stay in place with any layout. The action names are checked by TypeScript. The keys are let go when the window loses the focus or the game loop pauses, keys typed in form fields are ignored (and so are the keys that go to a dialog, and all of them while a modal one is open, so Enter, Space and Escape work in it), Enter and Space click a button that the player went to with Tab (but not one that was clicked), and the bound keys don't scroll the page (with Ctrl, Cmd or Alt held they do their default action, so the browser's shortcuts keep working). Change the keys with `controls.setKeys()` (for an options screen). For a game where every press is an action (a move in a turn-based game), `controls.getPresses()` gives the actions pressed since the last update, in order and once per press.
+
+### Gamepads
+
+Bind a gamepad's buttons next to the keys. Everything that works with a key works with them too, like `wasPressed()`, buffered presses and `setKeys()`:
+
+```ts
+const input = new Game.Input({
+    left: ["KeyA", "GamepadLeft", "GamepadLeftStickLeft"],
+    jump: ["Space", "GamepadA"],
+});
+
+Game.addToGameLoop(function (deltaTime) {
+    // Or move at any speed and in any direction.
+    const { x, y } = input.getStick("left");
+    player.x += 200 * x * deltaTime;
+    player.y += 200 * y * deltaTime;
+
+    if (input.consumePress("jump")) {
+        player.jump();
+        input.vibrate(0.1, 0.5); // seconds, strength
+    }
+});
+```
+
+- Like the keys, the names stand for a place. They're the labels of an Xbox gamepad: `GamepadA` is the lowest of the four buttons on the right, which is ✕ on a PlayStation gamepad and B on a Nintendo one. The others are `GamepadB`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `Back`, `Start`, `LS` and `RS` (pressing a stick), and `GamepadUp`, `Down`, `Left` and `Right` on the directional pad. The sticks have `GamepadLeftStickUp` and so on.
+- `getStick()` goes from -1 to 1 on each axis (`y` is down) and ignores the small values of a stick at rest. A stick's direction counts as held from halfway.
+- Every connected gamepad works by default. With several players, give each one an `Input` with their own: `new Game.Input({ jump: "GamepadA" }, { gamepad: 1 })` only listens to the second one (its `Gamepad.index`).
+- `input.usesGamepad` tells if the last press came from a gamepad, to name its buttons in the game's help. `vibrate()` does nothing when it didn't, or when the browser can't do it.
+- The browsers only show a gamepad to the page after one of its buttons is pressed, and only on a secure page (https or localhost). Gamepads without the browser's standard layout are ignored.
+
+`Game.Keyboard` accepts the same buttons, without `getStick()`, `vibrate()` and `usesGamepad`.
 
 ### On-screen controls
 

@@ -1,19 +1,43 @@
+import {
+    connectedGamepads,
+    type GamepadCode,
+    type GamepadReading,
+    type GamepadStick,
+    readGamepad,
+    vibrateGamepad,
+} from "./gamepad.js";
 import { InputBuffer } from "./input_buffer.js";
 
+/** A `KeyboardEvent.code` value, or a gamepad's button. */
+export type KeyboardKey = GamepadCode | (string & {});
+
 /**
- * The keys of each action: one key, or several (any of them triggers it). Keys are `KeyboardEvent.code` values.
+ * The keys of each action: one key, or several (any of them triggers it). Keys are `KeyboardEvent.code` values, or the
+ * buttons of a gamepad (see `GamepadCode`).
  */
-export type KeyboardKeys = string | readonly string[];
+export type KeyboardKeys = KeyboardKey | readonly KeyboardKey[];
+
+/** A key that was pressed or released, or a button of a gamepad (`pad` is its number). */
+interface Change {
+    code: string;
+    pad?: number;
+}
 
 export interface KeyboardOptions {
+    gamepad?: number; // only listen to this gamepad (its `Gamepad.index`, from 0), for a game with several players (default: all of them)
     preventDefault?: boolean; // the bound keys don't do their default browser action, like scrolling the page with the arrows or space (default `true`)
 }
 
 // the state of the keys (by `KeyboardEvent.code`), shared by all the `Keyboard` objects
 const HELD = new Set<string>();
-const PRESSED = new Set<string>(); // pressed since the last update
-const RELEASED = new Set<string>(); // released since the last update
-const PRESS_ORDER: string[] = []; // every press since the last update, in order (a key pressed twice is there twice)
+const PRESSES: Change[] = []; // every press since the last update, in order (a key pressed twice is there twice)
+const RELEASES: Change[] = []; // every release since the last update
+
+// the gamepads (by their number) when they were last read
+const GAMEPADS = new Map<number, GamepadReading>();
+let GAMEPADS_IGNORED = false; // since the last time they were read, so what's held isn't a new press
+let WINDOW_BLURRED = false; // the window lost the focus (a page in a frame can start without it, and still use gamepads)
+
 const ALL_KEYBOARDS = new Set<Keyboard<string>>();
 let LISTENING = false;
 
@@ -50,6 +74,10 @@ const CLICKED_BY_SPACE = "button, summary, [role='button']";
  * - The bound keys don't do their default browser action (the arrows and space scroll the page), see `preventDefault`.
  *   With `Ctrl`, `Cmd` or `Alt` held they do, so the browser's shortcuts keep working (`Cmd + R` reloads the page).
  *
+ * The buttons and the sticks of a gamepad are bound like keys (`GamepadA`, `GamepadLeft`, `GamepadLeftStickUp`, see
+ * `GamepadCode`), and follow the same rules. They're read on every animation frame, or on each `Game.step()`. Any
+ * gamepad with the browsers' standard layout works, or only the one given with the `gamepad` option.
+ *
  * The action names are checked by TypeScript (`isHeld( 'lefft' )` doesn't compile). Several objects can be used at
  * the same time (a player on WASD, another one on the arrows).
  *
@@ -76,10 +104,12 @@ const CLICKED_BY_SPACE = "button, summary, [role='button']";
 export class Keyboard<Action extends string> {
     protected _bindings: Map<Action, string[]>;
     protected _prevent_default: boolean;
+    protected _gamepad: number | undefined;
 
     /**
-     * @param actions The keys of each action (`KeyboardEvent.code` values).
+     * @param actions The keys of each action (`KeyboardEvent.code` values, or a gamepad's buttons).
      * @param options `preventDefault` (default `true`): the bound keys don't do their default browser action.
+     * `gamepad`: the number of the only gamepad to listen to.
      */
     constructor(
         actions: Record<Action, KeyboardKeys>,
@@ -87,6 +117,7 @@ export class Keyboard<Action extends string> {
     ) {
         this._bindings = new Map();
         this._prevent_default = options?.preventDefault ?? true;
+        this._gamepad = options?.gamepad;
 
         for (const action of Object.keys(actions) as Action[]) {
             this.setKeys(action, actions[action]);
@@ -100,21 +131,28 @@ export class Keyboard<Action extends string> {
      * If any of the keys of the action is held down.
      */
     isHeld(action: Action) {
-        return this._some(action, HELD);
+        const bound = this._bindings.get(action) ?? [];
+
+        return (
+            bound.some((code) => HELD.has(code)) ||
+            this._readings().some(({ held }) =>
+                bound.some((code) => held.has(code)),
+            )
+        );
     }
 
     /**
      * If any of the keys of the action was pressed since the last update (it can be released already).
      */
     wasPressed(action: Action) {
-        return this._some(action, PRESSED);
+        return PRESSES.some((press) => this._triggers(action, press));
     }
 
     /**
      * If any of the keys of the action was released since the last update.
      */
     wasReleased(action: Action) {
-        return this._some(action, RELEASED);
+        return RELEASES.some((release) => this._triggers(action, release));
     }
 
     /**
@@ -127,17 +165,7 @@ export class Keyboard<Action extends string> {
      *     }
      */
     getPresses(): Action[] {
-        const actions: Action[] = [];
-
-        for (const code of PRESS_ORDER) {
-            for (const [action, keys] of this._bindings) {
-                if (keys.includes(code)) {
-                    actions.push(action);
-                }
-            }
-        }
-
-        return actions;
+        return PRESSES.flatMap((press) => this._actionsOf(press));
     }
 
     /**
@@ -179,10 +207,34 @@ export class Keyboard<Action extends string> {
         ALL_KEYBOARDS.delete(this);
     }
 
-    protected _some(action: Action, keys: Set<string>) {
-        const bound = this._bindings.get(action);
+    /** @internal */
+    protected _triggers(action: Action, { code, pad }: Change) {
+        const listening =
+            pad === undefined ||
+            this._gamepad === undefined ||
+            this._gamepad === pad;
 
-        return bound !== undefined && bound.some((code) => keys.has(code));
+        return listening && !!this._bindings.get(action)?.includes(code);
+    }
+
+    /** @internal */
+    protected _actionsOf(change: Change) {
+        return [...this._bindings.keys()].filter((action) =>
+            this._triggers(action, change),
+        );
+    }
+
+    /**
+     * What the gamepads it listens to are doing.
+     * @internal
+     */
+    protected _readings() {
+        return [...GAMEPADS]
+            .filter(
+                ([index]) =>
+                    this._gamepad === undefined || this._gamepad === index,
+            )
+            .map(([, reading]) => reading);
     }
 
     /**
@@ -194,7 +246,7 @@ export class Keyboard<Action extends string> {
     }
 }
 
-/** Keyboard bindings and on-screen buttons sharing the same game actions. */
+/** Keyboard and gamepad bindings, and on-screen buttons, sharing the same game actions. */
 export class Input<Action extends string> extends Keyboard<Action> {
     private readonly buttons = new Map<HTMLElement, () => void>();
     private readonly pointers = new Map<
@@ -203,6 +255,42 @@ export class Input<Action extends string> extends Keyboard<Action> {
     >();
     private readonly presses: Action[] = [];
     private readonly buffer = new InputBuffer<Action>();
+    private lastGamepad: number | undefined; // the one of the last press, if it was from a gamepad
+
+    /** Whether the last press was from a gamepad, to show its buttons in the game's help instead of the keys. */
+    get usesGamepad() {
+        return this.lastGamepad !== undefined;
+    }
+
+    /**
+     * How far a gamepad's stick is pushed: `x` to the right and `y` down, from -1 to 1 (and never more than 1 away from
+     * the middle). To move in 8 directions, bind the stick's directions to actions instead (`GamepadLeftStickUp`).
+     */
+    getStick(stick: GamepadStick) {
+        let position = { x: 0, y: 0 };
+
+        for (const { sticks } of this._readings()) {
+            const { x, y } = sticks[stick];
+
+            if (Math.hypot(x, y) > Math.hypot(position.x, position.y)) {
+                position = { x, y };
+            }
+        }
+
+        return position;
+    }
+
+    /**
+     * Make the gamepad vibrate, if the last press was from one (and it can).
+     *
+     * @param seconds For how long.
+     * @param strength From 0 to 1.
+     */
+    vibrate(seconds: number, strength = 1) {
+        if (this.lastGamepad !== undefined) {
+            vibrateGamepad(this.lastGamepad, seconds, strength);
+        }
+    }
 
     /** Check a press from a recent update without consuming it. */
     wasPressedWithin(action: Action, seconds: number) {
@@ -222,6 +310,7 @@ export class Input<Action extends string> extends Keyboard<Action> {
             if (event.button !== 0 || button.matches(":disabled")) return;
             button.setPointerCapture?.(event.pointerId);
             this.pointers.set(event.pointerId, { button, action });
+            this.lastGamepad = undefined;
             this.press(action);
         };
         const up = (event: PointerEvent) => {
@@ -291,9 +380,10 @@ export class Input<Action extends string> extends Keyboard<Action> {
     }
 
     /** @internal */
-    _pressKey(code: string) {
-        for (const [action, keys] of this._bindings) {
-            if (keys.includes(code)) this.press(action);
+    _pressKey(change: Change) {
+        for (const action of this._actionsOf(change)) {
+            this.lastGamepad = change.pad;
+            this.press(action);
         }
     }
 
@@ -322,7 +412,7 @@ function listen() {
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("blur", clearKeys);
+    window.addEventListener("blur", onWindowBlur);
 
     // in the capture phase, so it's known before the page's listeners can stop the event
     window.addEventListener("keydown", onAnyKeyDown, true);
@@ -392,7 +482,13 @@ function onFocusIn(event: FocusEvent) {
     KEYBOARD_FOCUSED = KEYBOARD_INPUT ? target : null;
 }
 
+function onWindowBlur() {
+    WINDOW_BLURRED = true;
+    clearKeys();
+}
+
 function onWindowFocus() {
+    WINDOW_BLURRED = false;
     // the window's `focus` comes right before its element's `focusin`, in the same task
     REFOCUSING = true;
     setTimeout(() => {
@@ -416,25 +512,28 @@ function onKeyDown(event: KeyboardEvent) {
 
     // an auto-repeat only brings back a key that was let go while held (see `onKeyUp()`), it isn't a new press
     if (!event.repeat) {
-        PRESSED.add(event.code);
-        PRESS_ORDER.push(event.code);
-        for (const keyboard of ALL_KEYBOARDS) {
-            if (keyboard instanceof Input) keyboard._pressKey(event.code);
-        }
+        press({ code: event.code });
+    }
+}
+
+function press(change: Change) {
+    PRESSES.push(change);
+    for (const keyboard of ALL_KEYBOARDS) {
+        if (keyboard instanceof Input) keyboard._pressKey(change);
     }
 }
 
 function onKeyUp(event: KeyboardEvent) {
     // a key held before the focus went to a form field (or a dialog opened) is still let go
     if (HELD.delete(event.code)) {
-        RELEASED.add(event.code);
+        RELEASES.push({ code: event.code });
     }
 
     // on macOS, the browsers don't send the `keyup` of the other keys while `cmd` is held, so let go of all of them
     // (one that is still held comes back with its auto-repeat)
     if (event.code === "MetaLeft" || event.code === "MetaRight") {
         for (const code of HELD) {
-            RELEASED.add(code);
+            RELEASES.push({ code });
         }
 
         HELD.clear();
@@ -502,6 +601,71 @@ function isModalDialogOpen() {
 }
 
 /**
+ * Read what the gamepads are doing (there are no events for their buttons). Called by the game loop on every animation
+ * frame, even when it's not time for an update yet, so a quick tap isn't lost.
+ * @internal
+ */
+export function _readGamepads() {
+    if (ALL_KEYBOARDS.size === 0) {
+        return;
+    }
+
+    const pads = connectedGamepads();
+
+    for (const [index, { held }] of GAMEPADS) {
+        if (!pads.some((pad) => pad.index === index)) {
+            GAMEPADS.delete(index);
+            for (const code of held) RELEASES.push({ code, pad: index });
+        }
+    }
+
+    if (pads.length === 0) {
+        GAMEPADS_IGNORED = false; // the browsers show a gamepad once a button is pressed, and that press counts
+        return;
+    }
+
+    // the same as with the keys
+    if (WINDOW_BLURRED || isModalDialogOpen()) {
+        ignoreGamepads();
+        return;
+    }
+
+    for (const pad of pads) {
+        const before = GAMEPADS.get(pad.index)?.held;
+        const reading = readGamepad(pad, before);
+        GAMEPADS.set(pad.index, reading);
+
+        for (const code of reading.held) {
+            if (before?.has(code) || GAMEPADS_IGNORED) continue;
+            // it isn't the pointer, so Enter and Space click a button that the game focuses for the gamepad
+            KEYBOARD_INPUT = true;
+            press({ code, pad: pad.index });
+        }
+
+        for (const code of before ?? []) {
+            if (!reading.held.has(code)) {
+                RELEASES.push({ code, pad: pad.index });
+            }
+        }
+    }
+
+    GAMEPADS_IGNORED = false;
+}
+
+/**
+ * Let go of the gamepads' buttons. The ones still held when they're read again are held, but not pressed again.
+ */
+function ignoreGamepads() {
+    GAMEPADS.clear();
+    GAMEPADS_IGNORED = true;
+}
+
+function clearChanges() {
+    PRESSES.length = 0;
+    RELEASES.length = 0;
+}
+
+/**
  * Let go of all the keys.
  */
 function clearKeys() {
@@ -509,9 +673,8 @@ function clearKeys() {
         if (keyboard instanceof Input) keyboard.clear();
     }
     HELD.clear();
-    PRESSED.clear();
-    RELEASED.clear();
-    PRESS_ORDER.length = 0;
+    ignoreGamepads();
+    clearChanges();
 }
 
 /**
@@ -522,6 +685,8 @@ function clearKeys() {
 export function _reset() {
     clearKeys();
     for (const keyboard of ALL_KEYBOARDS) keyboard.destroy();
+    GAMEPADS_IGNORED = false;
+    WINDOW_BLURRED = false;
     KEYBOARD_INPUT = false;
     KEYBOARD_FOCUSED = null;
     DIALOG_OPENER = null;
@@ -536,9 +701,7 @@ export function _endUpdate(deltaTime = 0) {
     for (const keyboard of ALL_KEYBOARDS) {
         if (keyboard instanceof Input) keyboard._endStep(deltaTime);
     }
-    PRESSED.clear();
-    RELEASED.clear();
-    PRESS_ORDER.length = 0;
+    clearChanges();
 }
 
 /**
@@ -557,7 +720,5 @@ export function _onLoopResume() {
     for (const keyboard of ALL_KEYBOARDS) {
         if (keyboard instanceof Input) keyboard.clear();
     }
-    PRESSED.clear();
-    RELEASED.clear();
-    PRESS_ORDER.length = 0;
+    clearChanges();
 }
