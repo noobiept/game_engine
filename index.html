@@ -377,13 +377,22 @@
                 }
             }
 
+            // Otherwise its keys only work after a click on it.
+            function focusExample() {
+                preview.focus({ preventScroll: true });
+            }
+
             function addExamples(section, items) {
                 for (const [name, path] of items) {
                     const button = document.createElement("button");
                     button.type = "button";
                     button.textContent = name;
                     button.dataset.path = path;
-                    button.addEventListener("click", () => select(path));
+                    button.addEventListener("click", (event) => {
+                        select(path);
+                        // With the keyboard (no clicks), stay in the list.
+                        if (event.detail) focusExample();
+                    });
                     section.appendChild(button);
                 }
             }
@@ -424,6 +433,7 @@
             }
 
             select(location.hash.slice(1));
+            focusExample();
             nav.querySelector('[aria-current="page"]').scrollIntoView({
                 block: "nearest",
             });

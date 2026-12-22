@@ -47,6 +47,7 @@ try {
             .waitFor({ timeout: 10000 });
     }
     console.log(`Started all ${examples.length} examples on the static site.`);
+    await checkPlaygroundFocus(page);
 
     await page.setViewportSize({ width: 320, height: 568 });
     const path = "/examples/collision_detection2/collision_detection2.ts";
@@ -100,6 +101,29 @@ try {
 } finally {
     await browser?.close();
     await server.close();
+}
+
+// The keys go to the example without a click on it first.
+async function checkPlaygroundFocus(page) {
+    const frame = page.frameLocator("#preview");
+    const pressInGame = async () => {
+        await frame.locator("#select").waitFor();
+        await page.keyboard.press("v");
+        await frame.locator('#versus[aria-pressed="true"]').waitFor({
+            timeout: 5000,
+        });
+    };
+    await page.getByRole("button", { name: "Iron Clash" }).click();
+    await pressInGame();
+    await page.reload();
+    await pressInGame();
+
+    // Someone who walks through the list with the keyboard stays there.
+    const snake = page.getByRole("button", { name: "Snake" });
+    await snake.press("Enter");
+    await page.locator("#status").getByText("Drawn with").waitFor();
+    assert.ok(await snake.evaluate((el) => el === document.activeElement));
+    console.log("Checked that the playground gives the keys to the example.");
 }
 
 async function checkIronClash(page) {
