@@ -233,6 +233,30 @@ async function checkIronClash(page) {
     assert.equal(await health.getAttribute("value"), "100");
     await press("r");
     assert.equal(await health.getAttribute("value"), "100");
+    // The list of key presses goes back in time too.
+    const presses = page.locator("#presses");
+    const lines = async () =>
+        (await presses.locator("li:visible").allInnerTexts()).map((line) =>
+            line
+                .replace(/\uFE0E/g, "")
+                .split(/\s+/)
+                .slice(1)
+                .join(" "),
+        );
+    assert.ok(await presses.isHidden());
+    await press("i");
+    await press("k");
+    await page.keyboard.down("w");
+    await page.clock.runFor(300);
+    await page.keyboard.up("w");
+    await page.clock.runFor(32);
+    assert.deepEqual(await lines(), ["↑", "Kick"]);
+    await page.keyboard.down("z");
+    await page.clock.runFor(1000);
+    await page.keyboard.up("z");
+    assert.deepEqual(await lines(), []);
+    await press("i");
+    assert.ok(await presses.isHidden());
     await press("h");
     assert.equal(
         await page.locator("#boxes").getAttribute("aria-pressed"),
@@ -331,7 +355,7 @@ async function checkIronClashGamepad(page) {
     await press("Start");
     assert.equal(await focused(), "Resume");
     assert.ok(await ring());
-    for (let i = 0; i < 2; i++) await press("Up");
+    for (let i = 0; i < 3; i++) await press("Up");
     for (let i = 0; i < 4; i++) await press("Left");
     assert.match(await focused(), /^Idle/);
     await press("A");
@@ -339,14 +363,15 @@ async function checkIronClashGamepad(page) {
     // Walk past every button of the menu.
     const walk = [
         ...["Right Easy", "Right Normal", "Right Hard", "Right Master"],
-        ...["Down Timed", "Left Show", "Left Show", "Down Resume"],
-        ...["Right Reset", "Right Change", "Up Timed", "Up Hard"],
+        ...["Down Show key", "Left Show hit", "Left Show hit", "Down Timed"],
+        ...["Down Resume", "Right Reset", "Right Change", "Up Show key"],
+        ...["Up Hard"],
         ...["Up Help", "Left Settings", "Up Settings", "Down Easy"],
     ];
     for (const stop of walk) {
-        const [way, name] = stop.split(" ");
+        const [way, ...name] = stop.split(" ");
         await press(way);
-        assert.equal((await focused()).split(/\s/)[0], name, stop);
+        assert.ok((await focused()).startsWith(name.join(" ")), stop);
     }
     await press("B");
     assert.ok(await menu.isHidden());

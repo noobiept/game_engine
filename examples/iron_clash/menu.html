@@ -36,6 +36,7 @@
     <strong id="time"></strong>
 </section>
 <div id="call" role="status"></div>
+<ol id="presses" class="solo offline" hidden aria-hidden="true"></ol>
 <section id="tape" hidden aria-label="Replay">
     <strong></strong><span></span>
 </section>
@@ -73,6 +74,14 @@
             </div>
             <button id="boxes" aria-pressed="false" aria-keyshortcuts="H">
                 Show hitboxes <kbd aria-hidden="true" data-pad="">H</kbd>
+            </button>
+            <button
+                id="show-presses"
+                class="solo offline"
+                aria-pressed="false"
+                aria-keyshortcuts="I"
+            >
+                Show key presses <kbd aria-hidden="true" data-pad="">I</kbd>
             </button>
             <button
                 id="timed"

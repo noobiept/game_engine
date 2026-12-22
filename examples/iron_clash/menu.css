@@ -226,6 +226,37 @@ body:has(#iron-clash) {
 #call {
     top: 33%;
 }
+/* The newest line is at the top, with the number of frames in front of it. */
+#presses {
+    position: absolute;
+    top: 21%;
+    left: 1.5%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+    font-size: max(9px, 1.5cqw);
+    line-height: 1.45;
+}
+#presses li {
+    display: flex;
+    gap: 0.6em;
+    width: max-content;
+    padding: 0 0.7em 0 0.4em;
+    background: #0c0819b3;
+}
+#presses li[hidden] {
+    display: none;
+}
+#presses li:not(:first-child) {
+    opacity: 0.75;
+}
+#presses i {
+    width: 2em;
+    text-align: right;
+    font-style: normal;
+    color: #ffcd70;
+}
 /* Scan lines over the canvas while the fight plays from the recording. */
 #iron-clash #tape {
     pointer-events: none;
@@ -464,14 +495,14 @@ body:has(#iron-clash) {
     color: #0f1724;
     border-color: #aefff1;
 }
-#options button:is(#timed, #boxes) {
+#options button:is(#timed, #boxes, #show-presses) {
     position: relative;
     background: none;
     text-align: left;
     border: 0;
     padding-left: max(20px, 3.6cqw);
 }
-#options :is(#timed, #boxes)::before {
+#options :is(#timed, #boxes, #show-presses)::before {
     content: "";
     position: absolute;
     inset: 50% auto auto 0;
@@ -484,7 +515,7 @@ body:has(#iron-clash) {
     background: #080c1c;
     color: #0b1526;
 }
-#options :is(#timed, #boxes)[aria-pressed="true"]::before {
+#options :is(#timed, #boxes, #show-presses)[aria-pressed="true"]::before {
     content: "✓";
     background: #60f0d8;
     border-color: #60f0d8;

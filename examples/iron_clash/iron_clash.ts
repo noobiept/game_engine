@@ -7,6 +7,7 @@ import {
     HEIGHT,
     type Hit,
     type Input,
+    type Inputs,
     type Name,
     Round,
     WIDTH,
@@ -15,6 +16,7 @@ import { controls, join, type Player, shortcuts } from "./controls";
 import type { Duel } from "./duel";
 import { createLobby } from "./lobby";
 import { moveFocus } from "./navigation";
+import { Presses } from "./presses";
 import { Replay, Rewind, type RoundTimeline } from "./replay";
 import { Session } from "./session";
 import { createSounds } from "./sound";
@@ -109,6 +111,8 @@ runOnLoad(async function () {
     root.append(panel);
     const pause = element("pause") as HTMLButtonElement;
     const boxes = element("boxes");
+    const pressesButton = element("show-presses");
+    const pressList = element("presses");
     const timed = element("timed");
     const level = element("level");
     const reset = element("reset");
@@ -134,6 +138,8 @@ runOnLoad(async function () {
     let countdown = 0;
     let endTime = 0;
     let showBoxes = false;
+    let showsPresses = false;
+    let presses = new Presses();
     let timedRounds = false;
     let difficulty: Difficulty = "Normal";
     let paused = false;
@@ -251,12 +257,39 @@ runOnLoad(async function () {
         pause.disabled = false;
         rewind.hidden = true;
         expecting = false;
+        pressList.hidden = true;
         stopReplay();
         round = new Round("Kael", cpuRandom);
         arena.enter(round, true);
     }
 
+    // It goes back and forth with the fight, also in a replay.
+    function updatePresses() {
+        pressList.hidden = !showsPresses || !select.hidden;
+        if (pressList.hidden) return;
+        const lines = presses.list(timeline.position);
+        while (pressList.children.length < lines.length) {
+            const line = document.createElement("li");
+            line.append(
+                document.createElement("i"),
+                document.createElement("span"),
+            );
+            pressList.append(line);
+        }
+        [...pressList.children].forEach((line, i) => {
+            const { label = "", frames = 0 } = lines[i] ?? {};
+            // Some browsers would draw an arrow as an emoji.
+            const texts = [String(frames), label.replace(/[←-↙]/, "$&\uFE0E")];
+            texts.forEach((text, j) => {
+                const part = line.children[j];
+                if (part.textContent !== text) part.textContent = text;
+            });
+            (line as HTMLElement).hidden = !label;
+        });
+    }
+
     function status() {
+        updatePresses();
         const seconds = timedRounds ? String(Math.ceil(round.time / FPS)) : "∞";
         if (time.textContent !== seconds) time.textContent = seconds;
         if (health[0].value !== round.player.health)
@@ -285,6 +318,7 @@ runOnLoad(async function () {
             round.timed = timedRounds;
         }
         timeline = new Game.Timeline(round, { interval: 30 });
+        presses = new Presses();
         arena.enter(round);
         player.className = name.toLowerCase();
         cpu.className = round.cpu.name.toLowerCase();
@@ -471,6 +505,19 @@ runOnLoad(async function () {
         arena.showBoxes(showBoxes && select.hidden && !round.finished);
     }
 
+    function togglePresses() {
+        showsPresses = !showsPresses;
+        pressesButton.setAttribute("aria-pressed", String(showsPresses));
+        updatePresses();
+    }
+    pressesButton.onclick = togglePresses;
+
+    /** Advance the fight against the CPU or a second player. */
+    function step(input: Inputs) {
+        presses.record(timeline.position, input);
+        return timeline.step(input);
+    }
+
     element("kael").onclick = () => pick("Kael");
     element("lian").onclick = () => pick("Lian");
     change.onclick = () => (online ? online.choose() : choose());
@@ -619,7 +666,7 @@ runOnLoad(async function () {
             show(
                 recorded && !queued
                     ? (timeline.replay() ?? [])
-                    : timeline.step({ ...input, attack: queued }),
+                    : step({ ...input, attack: queued }),
             );
             queued = undefined;
         }
@@ -647,6 +694,7 @@ runOnLoad(async function () {
         if (crowded && keys.getPresses().length && lastGamepad !== undefined)
             join([players[1], players[0]], lastGamepad);
         if (!crowded && keys.wasPressed("boxes")) toggleBoxes();
+        if (!versus && !online && keys.wasPressed("presses")) togglePresses();
         if (keys.wasPressed("pause") || (!crowded && keys.wasPressed("menu"))) {
             togglePause();
             return;
@@ -735,7 +783,7 @@ runOnLoad(async function () {
                 direction = timeline.position - before;
             } else {
                 showTape(null);
-                show(timeline.step({ ...input, rival }));
+                show(step({ ...input, rival }));
             }
             if (round.finished) finishRound();
         }

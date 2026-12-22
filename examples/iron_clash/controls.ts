@@ -194,6 +194,7 @@ export function shortcuts() {
         master: "Digit5",
         reset: "KeyR",
         boxes: "KeyH",
+        presses: "KeyI",
         rewind: ["KeyZ", "GamepadLB"],
         freeze: "KeyF",
         previous: "Comma",
