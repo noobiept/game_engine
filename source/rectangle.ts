@@ -66,6 +66,11 @@ export class Rectangle extends Element {
         renderer.restore();
     }
 
+    /** @internal */
+    protected override _outlineMargin() {
+        return this.fill ? 0 : 0.5; // half of the line
+    }
+
     clone() {
         const element = new Rectangle({
             x: this.x,

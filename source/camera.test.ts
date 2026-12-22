@@ -6,6 +6,7 @@ import { Camera } from "./camera";
 import { Canvas } from "./canvas";
 import { Circle } from "./circle";
 import { Container } from "./container";
+import { Light } from "./light";
 import { Rectangle } from "./rectangle";
 import type { Renderer } from "./renderer/renderer";
 import {
@@ -267,6 +268,107 @@ describe("culling between fixed steps", () => {
         box.scaleX = 0;
         driver.frame(10);
         expect(draw).toHaveBeenCalledTimes(2);
+    });
+
+    test("a group with its own bounds stays visible while something inside it moves", () => {
+        class Glow extends Container {
+            override toAxisAligned() {
+                const box = super.toAxisAligned();
+                return (
+                    box && {
+                        minX: box.minX - 3,
+                        maxX: box.maxX + 3,
+                        minY: box.minY - 3,
+                        maxY: box.maxY + 3,
+                    }
+                );
+            }
+        }
+        const dot = new Circle({ radius: 5, color: "blue" });
+        const inner = new Container({ children: dot });
+        const group = new Glow({ x: 190, y: 50, children: inner });
+        group.cullable = true;
+        canvas.addChild(group);
+        const draw = vi.spyOn(group, "draw");
+        Game.addToGameLoop(() => {
+            dot.x = 40;
+        });
+        driver.frame(100); // drawn at x = 190, but the bounds are already around x = 230
+        expect(draw).toHaveBeenCalledOnce();
+        driver.frame(50);
+        expect(draw).toHaveBeenCalledTimes(2);
+        driver.frame(50); // it stopped, so the bounds are right again
+        expect(draw).toHaveBeenCalledTimes(2);
+    });
+
+    test("children that aren't drawn don't keep a group visible", () => {
+        const box = new Rectangle({ width: 10, height: 10, color: "blue" });
+        const light = new Light({ radius: 20 }); // it has no bounds
+        light.visible = false;
+        const inside = new Rectangle({
+            x: -300,
+            width: 10,
+            height: 10,
+            color: "blue",
+        });
+        inside.visible = false;
+        const empty = new Container();
+        const allHidden = new Container({ children: light });
+        const group = new Container({
+            x: 400,
+            y: 50,
+            children: [box, inside, empty, allHidden],
+        });
+        group.cullable = true;
+        canvas.addChild(group);
+        const draw = vi.spyOn(group, "draw");
+        canvas.draw();
+        expect(draw).not.toHaveBeenCalled();
+        inside.visible = true;
+        canvas.draw();
+        expect(draw).toHaveBeenCalledOnce();
+        inside.visible = false;
+        light.visible = true;
+        canvas.draw();
+        expect(draw).toHaveBeenCalledTimes(2);
+    });
+
+    test("a container without children that draws something itself stays visible", () => {
+        class Banner extends Container {
+            override drawElement(renderer: Renderer) {
+                renderer.fillRect(0, 0, 10, 10, "blue");
+            }
+        }
+        const group = new Container({ x: 400, y: 50, children: new Banner() });
+        group.cullable = true;
+        canvas.addChild(group);
+        const draw = vi.spyOn(group, "draw");
+        canvas.draw();
+        expect(draw).toHaveBeenCalledOnce();
+    });
+
+    test("the outline of a rectangle counts, in its own scale", () => {
+        const box = new Rectangle({
+            y: 50,
+            width: 20,
+            height: 20,
+            color: "blue",
+            fill: false,
+        });
+        box.scaleX = 6;
+        box.cullable = true;
+        canvas.addChild(box);
+        const draw = vi.spyOn(box, "draw");
+        box.x = 262.9; // the box starts at 202.9, and half of the line is 3 pixels wide
+        canvas.draw();
+        expect(draw).toHaveBeenCalledOnce();
+        box.x = 263.1;
+        canvas.draw();
+        expect(draw).toHaveBeenCalledOnce();
+        box.x = 262.9;
+        box.fill = true;
+        canvas.draw();
+        expect(draw).toHaveBeenCalledOnce();
     });
 });
 

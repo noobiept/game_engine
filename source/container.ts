@@ -543,8 +543,30 @@ export class Container extends Element {
         parent: Readonly<Transform.Matrix> = Transform.IDENTITY,
     ) {
         if (this.toAxisAligned !== Container.prototype.toAxisAligned)
-            return super._drawnBounds(parent);
+            // Its own bounds are from the last step. They can't tell where a child that moved since then is drawn.
+            return this._hasChildBetweenSteps()
+                ? null
+                : super._drawnBounds(parent);
         return this._childBounds(this._drawnTransform(parent));
+    }
+
+    /** @internal */
+    override _isBetweenSteps(): boolean {
+        return super._isBetweenSteps() || this._hasChildBetweenSteps();
+    }
+
+    private _hasChildBetweenSteps() {
+        return this._children.some(
+            (child) => child.visible && child._isBetweenSteps(),
+        );
+    }
+
+    // A subclass can also draw something besides its children.
+    private _drawsOnlyChildren() {
+        return (
+            this.draw === Container.prototype.draw &&
+            this.drawElement === Container.prototype.drawElement
+        );
     }
 
     private _childBounds(drawnTransform?: Readonly<Transform.Matrix>) {
@@ -554,7 +576,8 @@ export class Container extends Element {
         let maxY = -Infinity;
 
         for (const child of this._children) {
-            if (child._destroyed) {
+            // a hidden child isn't drawn, but it still has its shape
+            if (child._destroyed || (drawnTransform && !child.visible)) {
                 continue;
             }
             const rect = drawnTransform
@@ -569,7 +592,10 @@ export class Container extends Element {
                 maxY = Math.max(maxY, rect.maxY);
             }
         }
-        return minX === Infinity ? null : { minX, maxX, minY, maxY };
+        // When nothing is drawn, the bounds stay empty: they're never in the view, and don't add to a parent's.
+        const known =
+            minX !== Infinity || (drawnTransform && this._drawsOnlyChildren());
+        return known ? { minX, maxX, minY, maxY } : null;
     }
 
     /**

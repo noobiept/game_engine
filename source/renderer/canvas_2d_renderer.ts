@@ -57,7 +57,9 @@ function newContext(use: string) {
 }
 
 /** Width of the outline to draw, or zero for fill only. */
-export function textStrokeWidth(style: TextStyle) {
+export function textStrokeWidth(
+    style: Pick<TextStyle, "fill" | "strokeColor" | "strokeWidth">,
+) {
     const width = style.strokeWidth ?? 1;
     if (
         (style.fill && style.strokeColor === undefined) ||

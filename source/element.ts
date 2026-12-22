@@ -365,19 +365,43 @@ export abstract class Element extends EventDispatcher {
             this._boxOffsetX(),
             this._boxOffsetY(),
         );
+        const outline = this._outlineMargin();
+        const halfWidth = Math.abs(this._half_width) + outline;
+        const halfHeight = Math.abs(this._half_height) + outline;
         // Project both half-axes onto each world axis. This also covers mirrors and skew from a parent.
         const w =
-            Math.abs(matrix.a * this._half_width) +
-            Math.abs(matrix.c * this._half_height);
+            Math.abs(matrix.a) * halfWidth + Math.abs(matrix.c) * halfHeight;
         const h =
-            Math.abs(matrix.b * this._half_width) +
-            Math.abs(matrix.d * this._half_height);
+            Math.abs(matrix.b) * halfWidth + Math.abs(matrix.d) * halfHeight;
         return {
             minX: x - w,
             minY: y - h,
             maxX: x + w,
             maxY: y + h,
         };
+    }
+
+    /**
+     * How far an outline is drawn beyond the element's box, on each side (before it's scaled).
+     * @internal
+     */
+    protected _outlineMargin() {
+        return 0;
+    }
+
+    /**
+     * If it's drawn on the way to its current position, turn or scale (see `_applyTransform()`).
+     * @internal
+     */
+    _isBetweenSteps() {
+        const pose = this._drawnPose(Game._getRenderAlpha());
+        return (
+            pose.x !== this._x ||
+            pose.y !== this._y ||
+            pose.rotation !== this._rotation ||
+            pose.scaleX !== this.scaleX ||
+            pose.scaleY !== this.scaleY
+        );
     }
 
     /**

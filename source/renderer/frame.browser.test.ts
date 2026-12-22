@@ -103,6 +103,45 @@ for (const change of ["move", "shrink", "rotate", "move child"]) {
 }
 
 test.each(["2d", "webgpu"] as const)(
+    "%s draws an outline that reaches into the view with culling on and off",
+    async (type) => {
+        const canvas = await setup(type);
+        canvas.camera = new Game.Camera({ width: 64, height: 64 });
+        const box = new Game.Rectangle({
+            x: 125, // the box starts at 65
+            y: 32,
+            width: 20,
+            height: 5,
+            color: "red",
+            fill: false,
+        });
+        box.scaleX = box.scaleY = 6;
+        const outlined = { x: 65, y: 20, text: "H", strokeWidth: 12 };
+        const elements = [
+            box,
+            new Game.Text({ ...outlined, strokeColor: "red" }),
+            new Game.Text({ ...outlined, fill: false }),
+        ];
+        const ctx = context(64, 64);
+        for (const element of elements) {
+            canvas.addChild(element);
+            const [on, off] = [true, false].map((cullable) => {
+                element.cullable = cullable;
+                canvas.draw();
+                ctx.clearRect(0, 0, 64, 64);
+                ctx.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
+                return ctx
+                    .getImageData(0, 0, 64, 64)
+                    .data.filter((v, i) => i % 4 === 3 && v > 0).length;
+            });
+            expect(off).toBeGreaterThan(0);
+            expect(on).toBe(off);
+            canvas.removeChild(element);
+        }
+    },
+);
+
+test.each(["2d", "webgpu"] as const)(
     "%s keeps a moving target centered between fixed steps while zooming",
     async (type) => {
         const canvas = await setup(type);

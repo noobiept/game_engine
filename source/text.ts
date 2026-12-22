@@ -1,6 +1,7 @@
 import { Element, ElementArgs } from "./element.js";
 import * as Utilities from "@drk4/utilities";
 import type { Renderer } from "./renderer/renderer.js";
+import { textStrokeWidth } from "./renderer/canvas_2d_renderer.js";
 import { resolveTextAlign } from "./renderer/text_align.js";
 
 let MEASURE_CANVAS: HTMLCanvasElement | null = null;
@@ -220,6 +221,11 @@ export class Text extends Element {
 
     protected override _boxOffsetY() {
         return (this._box_top + this._box_bottom) / 2;
+    }
+
+    /** @internal */
+    protected override _outlineMargin() {
+        return textStrokeWidth(this) / 2;
     }
 
     /**
