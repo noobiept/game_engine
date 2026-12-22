@@ -34,6 +34,7 @@ entries of 3.0.0 first.
 - Sprites support timed poses, frame events, reverse playback and seeking.
 - Iron Clash is a fighting example with two animated fighters, crouching,
   directional blocking, sweeps, combos and character-specific special moves.
+  Play with the keyboard, on-screen buttons or a gamepad.
   Press M for training settings or / for the controls and move list. Training
   offers an idle opponent, four CPU difficulties, visible hitboxes and timed rounds.
   Blocking briefly holds the defender, strong attacks are easier to punish, and the

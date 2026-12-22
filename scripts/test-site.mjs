@@ -79,6 +79,8 @@ try {
     await page.clock.pauseAt(new Date(1000));
     await run("iron_clash");
     await checkIronClash(page);
+    await run("iron_clash");
+    await checkIronClashGamepad(page);
     await run("tween_override");
     await checkTweenOverride(page);
     await checkInteractiveExamples(page, run);
@@ -218,6 +220,133 @@ async function checkIronClash(page) {
     );
     console.log(
         "Checked Iron Clash moves, training shortcuts, help, fighter selection, pause and reset.",
+    );
+}
+
+// Play with a gamepad that only exists in the page.
+async function checkIronClashGamepad(page) {
+    await page.locator("#select").waitFor();
+    await page.evaluate(() => {
+        globalThis.vibrations = 0;
+        globalThis.pad = {
+            index: 0,
+            connected: true,
+            mapping: "standard",
+            axes: [0, 0, 0, 0],
+            buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
+            vibrationActuator: {
+                playEffect: async () => globalThis.vibrations++,
+            },
+        };
+        navigator.getGamepads = () => [globalThis.pad];
+    });
+    // By their place in the standard layout.
+    const layout = {
+        ...{ A: 0, B: 1, X: 2, LB: 4, Back: 8, Start: 9 },
+        ...{ Up: 12, Down: 13, Left: 14, Right: 15 },
+    };
+    const set = (name, pressed) =>
+        page.evaluate(
+            ([index, pressed]) => {
+                globalThis.pad.buttons[index].pressed = pressed;
+            },
+            [layout[name], pressed],
+        );
+    const press = async (name) => {
+        await set(name, true);
+        await page.clock.runFor(48);
+        await set(name, false);
+        await page.clock.runFor(48);
+    };
+    const focused = () =>
+        page.evaluate(() =>
+            document.activeElement === document.body
+                ? "nothing"
+                : document.activeElement.textContent.trim(),
+        );
+    const ring = () =>
+        page.evaluate(
+            () => getComputedStyle(document.activeElement).boxShadow !== "none",
+        );
+    const level = page.locator("#level");
+    const menu = page.locator("#menu");
+
+    await press("A");
+    assert.match(await focused(), /Kael/);
+    await press("Right");
+    assert.match(await focused(), /Lian/);
+    await press("Right");
+    assert.match(await focused(), /Lian/);
+    await press("A");
+    assert.equal(await page.locator("#player b").textContent(), "Lian");
+    // The buttons in the page are named after the device in use.
+    const punch = page.getByRole("button", { name: "Punch" }).locator("kbd");
+    assert.equal(await punch.innerText(), "X");
+
+    await press("Start");
+    assert.equal(await focused(), "Resume");
+    assert.ok(await ring());
+    for (let i = 0; i < 2; i++) await press("Up");
+    for (let i = 0; i < 4; i++) await press("Left");
+    assert.match(await focused(), /^Idle/);
+    await press("A");
+    assert.equal(await level.textContent(), "CPU · Idle");
+    // Walk past every button of the menu.
+    const walk = [
+        ...["Right Easy", "Right Normal", "Right Hard", "Right Master"],
+        ...["Down Timed", "Left Show", "Left Show", "Down Resume"],
+        ...["Right Reset", "Right Change", "Up Timed", "Up Hard"],
+        ...["Up Help", "Left Settings", "Up Settings", "Down Easy"],
+    ];
+    for (const stop of walk) {
+        const [way, name] = stop.split(" ");
+        await press(way);
+        assert.equal((await focused()).split(/\s/)[0], name, stop);
+    }
+    await press("B");
+    assert.ok(await menu.isHidden());
+
+    // Walk up to the CPU with the stick, and sweep.
+    await page.clock.runFor(600);
+    await page.evaluate(() => {
+        globalThis.pad.axes[0] = 0.9;
+    });
+    await page.clock.runFor(1000);
+    await page.evaluate(() => {
+        globalThis.pad.axes[0] = 0;
+    });
+    await set("Down", true);
+    await press("A");
+    await set("Down", false);
+    await page.clock.runFor(1000);
+    const health = page.locator("#cpu progress");
+    assert.equal(await health.getAttribute("value"), "88");
+    assert.equal(await page.evaluate(() => globalThis.vibrations), 1);
+    await set("LB", true);
+    await page.clock.runFor(700);
+    assert.match(await page.locator("#tape").innerText(), /Rewind/);
+    await set("LB", false);
+    await page.clock.runFor(48);
+    assert.equal(await health.getAttribute("value"), "100");
+
+    await press("Back");
+    const guide = page.locator("#guide");
+    assert.match(await guide.innerText(), /X Punch\s+A Kick/);
+    assert.match(await guide.innerText(), /Hold LB/);
+    await press("Back");
+    await press("B");
+    // The fight waits for a gamepad that ran out of battery.
+    await page.evaluate(() => {
+        navigator.getGamepads = () => [null];
+        window.dispatchEvent(new Event("gamepaddisconnected"));
+    });
+    assert.ok(await menu.isVisible());
+    await page.keyboard.press("m");
+    await page.clock.runFor(48);
+    assert.ok(await menu.isHidden());
+    assert.equal(await punch.innerText(), "J");
+    console.log(
+        "Checked Iron Clash with a gamepad: menus, moves, rewind, vibration and its button names.",
     );
 }
 

@@ -313,7 +313,7 @@ Game.addToGameLoop(function (deltaTime) {
 - `input.usesGamepad` tells if the last press came from a gamepad, to name its buttons in the game's help. `vibrate()` does nothing when it didn't, or when the browser can't do it.
 - The browsers only show a gamepad to the page after one of its buttons is pressed, and only on a secure page (https or localhost). Gamepads without the browser's standard layout are ignored.
 
-`Game.Keyboard` accepts the same buttons, without `getStick()`, `vibrate()` and `usesGamepad`.
+`Game.Keyboard` accepts the same buttons, without `getStick()`, `vibrate()` and `usesGamepad`. [Iron Clash](examples/iron_clash/controls.ts) plays entirely with a gamepad, and [walks through its menus](examples/iron_clash/navigation.ts) with one.
 
 ### On-screen controls
 
@@ -436,7 +436,7 @@ Call `Game.setFixedTimestep(null)` to return to one update per frame. If you cha
 
 [Iron Clash](examples/iron_clash/iron_clash.ts) runs a rooftop fight against the CPU at 60 logic steps per second. Each [attack](examples/iron_clash/combat.ts) has a windup, five frames when it can hit, and a recovery. A fighter's container flips the sprite and both collision boxes together. Press **H** to see the body in green and the active strike in red. The game checks both strikes with `overlaps()` before applying either hit, so a double knockout is possible.
 
-Run `pnpm run dev` and choose **Iron Clash** in the playground. Press **1** for Kael (quick punches) or **2** for Lian (powerful kicks). Move with **A/D** or **←/→**, jump with **W** or **↑**, punch with **J** and kick with **K**. Press **K** as a punch lands to skip its recovery. The on-screen buttons also work with touch.
+Run `pnpm run dev` and choose **Iron Clash** in the playground. Press **1** for Kael (quick punches) or **2** for Lian (powerful kicks). Move with **A/D** or **←/→**, jump with **W** or **↑**, punch with **J** and kick with **K**. Press **K** as a punch lands to skip its recovery. The on-screen buttons also work with touch. On a gamepad, move with the directional pad or the left stick, punch with **X**, kick with **A**, use the special with **B**, hold **LB** to rewind and open the settings with **Start**.
 
 Choose a direction when you jump. Forward and backward jumps keep their speed until landing. A neutral jump goes straight up. You can punch, kick or **hold away from your opponent to block** in midair. If you cross over, switch which direction you hold to block. You can only guard between attacks.
 

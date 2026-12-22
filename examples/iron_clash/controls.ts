@@ -1,29 +1,32 @@
 import { Game } from "../shared";
 import type { Input } from "./combat";
 
+// The key, the arrow, the name, and the button of a gamepad if the arrow doesn't say it.
 const actions = {
-    left: ["A", "←", "Left"],
-    right: ["D", "→", "Right"],
-    jump: ["W", "↑", "Jump"],
-    crouch: ["S", "↓", "Crouch"],
-    punch: ["J", "", "Punch"],
-    kick: ["K", "", "Kick"],
-    special: ["L", "", "Special"],
+    left: ["A", "←", "Left", ""],
+    right: ["D", "→", "Right", ""],
+    jump: ["W", "↑", "Jump", ""],
+    crouch: ["S", "↓", "Crouch", ""],
+    punch: ["J", "", "Punch", "X"],
+    kick: ["K", "", "Kick", "A"],
+    special: ["L", "", "Special", "B"],
 } as const;
 
 type Action = keyof typeof actions;
 
 export function controls(parent: HTMLElement) {
     const keys = new Game.Input({
-        left: ["KeyA", "ArrowLeft"],
-        right: ["KeyD", "ArrowRight"],
-        jump: ["KeyW", "ArrowUp"],
-        crouch: ["KeyS", "ArrowDown"],
-        punch: "KeyJ",
-        kick: "KeyK",
-        special: "KeyL",
-        pause: ["Escape", "KeyP", "KeyM"],
-        help: "Slash",
+        left: ["KeyA", "ArrowLeft", "GamepadLeft", "GamepadLeftStickLeft"],
+        right: ["KeyD", "ArrowRight", "GamepadRight", "GamepadLeftStickRight"],
+        jump: ["KeyW", "ArrowUp", "GamepadUp", "GamepadLeftStickUp"],
+        crouch: ["KeyS", "ArrowDown", "GamepadDown", "GamepadLeftStickDown"],
+        punch: ["KeyJ", "GamepadX"],
+        kick: ["KeyK", "GamepadA"],
+        special: ["KeyL", "GamepadB", "GamepadY"],
+        pause: ["Escape", "KeyP", "KeyM", "GamepadStart"],
+        help: ["Slash", "GamepadBack"],
+        choose: "GamepadA",
+        back: "GamepadB",
         timed: "KeyT",
         idle: "Digit1",
         easy: "Digit2",
@@ -32,7 +35,7 @@ export function controls(parent: HTMLElement) {
         master: "Digit5",
         reset: "KeyR",
         boxes: "KeyH",
-        rewind: "KeyZ",
+        rewind: ["KeyZ", "GamepadLB"],
         freeze: "KeyF",
         previous: "Comma",
         next: "Period",
@@ -42,10 +45,10 @@ export function controls(parent: HTMLElement) {
     });
     const buttons = new Map<Action, HTMLButtonElement>();
     for (const action of Object.keys(actions) as Action[]) {
-        const [letter, arrow, label] = actions[action];
+        const [letter, arrow, label, onPad] = actions[action];
         const button = document.createElement("button");
         button.type = "button";
-        button.innerHTML = `<kbd>${letter}</kbd><span>${arrow || label}</span>`;
+        button.innerHTML = `<kbd data-pad="${onPad}">${letter}</kbd><span>${arrow || label}</span>`;
         button.title =
             label + " (" + letter + (arrow ? " or " + arrow : "") + ")";
         button.setAttribute("aria-label", label);

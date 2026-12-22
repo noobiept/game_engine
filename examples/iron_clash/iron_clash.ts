@@ -12,6 +12,7 @@ import {
     WIDTH,
 } from "./combat";
 import { controls } from "./controls";
+import { moveFocus } from "./navigation";
 import { Replay, type RoundTimeline } from "./replay";
 import { createSounds } from "./sound";
 import menu from "./menu.html?raw";
@@ -153,6 +154,35 @@ runOnLoad(async function () {
         setFrozen(false);
     }
 
+    // Name the buttons of the device in use. Each name waits in the attribute while the other one is shown.
+    function showDevice() {
+        if (root.classList.contains("gamepad") === keys.usesGamepad) return;
+        root.classList.toggle("gamepad");
+        for (const key of root.querySelectorAll<HTMLElement>("[data-pad]")) {
+            const { textContent, dataset } = key;
+            key.textContent = dataset.pad ?? "";
+            dataset.pad = textContent;
+        }
+    }
+
+    // Walk through a menu's buttons with the arrows or a gamepad.
+    function navigate(area: HTMLElement) {
+        const pressed = (action: "left" | "right" | "jump" | "crouch") =>
+            Number(keys.wasPressed(action));
+        const x = pressed("right") - pressed("left");
+        const y = pressed("crouch") - pressed("jump");
+        const { activeElement } = document;
+        if (x || y) moveFocus(area, x, x ? 0 : y);
+        else if (keys.wasPressed("choose")) {
+            if (
+                activeElement instanceof HTMLElement &&
+                area.contains(activeElement)
+            )
+                activeElement.click();
+            else moveFocus(area);
+        }
+    }
+
     function closeMenu() {
         pad.clear();
         paused = arena.camera.paused = arena.scene.paused = false;
@@ -239,6 +269,7 @@ runOnLoad(async function () {
         label.textContent = value;
         const shortcut = document.createElement("kbd");
         shortcut.textContent = String(i + 1);
+        shortcut.dataset.pad = "";
         shortcut.setAttribute("aria-hidden", "true");
         button.setAttribute("aria-keyshortcuts", String(i + 1));
         button.append(label, shortcut);
@@ -286,10 +317,17 @@ runOnLoad(async function () {
     window.addEventListener("blur", () => {
         if (!paused) togglePause();
     });
+    window.addEventListener("gamepaddisconnected", () => {
+        if (!paused && keys.usesGamepad) togglePause();
+    });
 
     function show(hits: readonly Hit[]) {
         for (const hit of hits) {
             arena.impact(hit);
+            if (!replay) {
+                if (hit.blocked) keys.vibrate(0.08, 0.3);
+                else keys.vibrate(0.16, 0.8);
+            }
             if (hit.blocked) sounds.block();
             else if (hit.kick) sounds.kick();
             else sounds.punch();
@@ -308,6 +346,7 @@ runOnLoad(async function () {
               : "Time!";
         pause.disabled = true;
         sounds.finish();
+        keys.vibrate(0.4);
     }
 
     function nextRound() {
@@ -387,6 +426,7 @@ runOnLoad(async function () {
 
     choose();
     Game.addToGameLoop(() => {
+        showDevice();
         if (keys.wasPressed("boxes")) toggleBoxes();
         if (keys.wasPressed("pause")) {
             togglePause();
@@ -412,12 +452,15 @@ runOnLoad(async function () {
                 if (keys.wasPressed("timed")) timed.click();
             }
             if (!reset.hidden && keys.wasPressed("reset")) reset.click();
+            else if (paused && keys.wasPressed("back")) togglePause();
+            else navigate(panel);
             return;
         }
         if (!select.hidden) {
             if (keys.wasPressed("kael") || keys.wasPressed("confirm"))
                 start("Kael");
             else if (keys.wasPressed("lian")) start("Lian");
+            else navigate(select);
             arena.update(round, 0, false);
             return;
         }

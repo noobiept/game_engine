@@ -2,11 +2,11 @@
     <h1>Iron Clash</h1>
     <h2>Training · Choose your fighter</h2>
     <button id="kael" class="kael">
-        <span><kbd>1</kbd> Kael <small>Fast striker</small></span>
+        <span><kbd data-pad="">1</kbd> Kael <small>Fast striker</small></span>
     </button>
     <strong class="versus">VS</strong>
     <button id="lian" class="lian">
-        <span><kbd>2</kbd> Lian <small>Power kicks</small></span>
+        <span><kbd data-pad="">2</kbd> Lian <small>Power kicks</small></span>
     </button>
 </section>
 <section id="hud" hidden aria-label="Training">
@@ -45,7 +45,8 @@
                 aria-controls="guide"
                 aria-keyshortcuts="/"
             >
-                Help &amp; moves <kbd aria-hidden="true">/</kbd>
+                Help &amp; moves
+                <kbd aria-hidden="true" data-pad="Select">/</kbd>
             </button>
         </div>
         <div id="options">
@@ -53,19 +54,28 @@
                 <strong>AI difficulty</strong>
             </div>
             <button id="boxes" aria-pressed="false" aria-keyshortcuts="H">
-                Show hitboxes <kbd aria-hidden="true">H</kbd>
+                Show hitboxes <kbd aria-hidden="true" data-pad="">H</kbd>
             </button>
             <button id="timed" aria-pressed="false" aria-keyshortcuts="T">
-                Timed rounds <kbd aria-hidden="true">T</kbd
+                Timed rounds <kbd aria-hidden="true" data-pad="">T</kbd
                 ><small>60s · First to 2</small>
             </button>
         </div>
         <div id="guide" hidden role="region" aria-labelledby="help">
             <div>
                 <h3>Movement &amp; guard</h3>
-                <p><kbd>A D</kbd> or <kbd>← →</kbd> Move</p>
-                <p><kbd>W</kbd> or <kbd>↑</kbd> Jump (fixed arc)</p>
-                <p><kbd>S</kbd> or <kbd>↓</kbd> Crouch</p>
+                <p>
+                    <span class="keyboard"><kbd>A D</kbd> or </span
+                    ><kbd>← →</kbd> Move
+                </p>
+                <p>
+                    <span class="keyboard"><kbd>W</kbd> or </span
+                    ><kbd>↑</kbd> Jump (fixed arc)
+                </p>
+                <p>
+                    <span class="keyboard"><kbd>S</kbd> or </span
+                    ><kbd>↓</kbd> Crouch
+                </p>
                 <p>
                     Attack or block midair. Hold back to block, down + back for
                     sweeps. Stand for specials.
@@ -73,10 +83,13 @@
             </div>
             <div>
                 <h3>Attacks</h3>
-                <p><kbd>J</kbd> Punch &nbsp; <kbd>K</kbd> Kick</p>
-                <p><kbd>↓ + J</kbd> Body strike</p>
-                <p><kbd>↓ + K</kbd> Leg sweep</p>
-                <p><kbd>L</kbd> Ground special</p>
+                <p>
+                    <kbd data-pad="X">J</kbd> Punch &nbsp;
+                    <kbd data-pad="A">K</kbd> Kick
+                </p>
+                <p><kbd data-pad="↓ + X">↓ + J</kbd> Body strike</p>
+                <p><kbd data-pad="↓ + A">↓ + K</kbd> Leg sweep</p>
+                <p><kbd data-pad="B">L</kbd> Ground special</p>
                 <p>
                     <b>Kael</b> Lunging punch<br /><b>Lian</b> Flying side kick
                 </p>
@@ -86,8 +99,9 @@
                 body strike into a sweep.
             </div>
             <div class="combo">
-                <strong>Rewind</strong> Hold <kbd>Z</kbd> to go back in time.
-                <span class="keys"
+                <strong>Rewind</strong> Hold <kbd data-pad="LB">Z</kbd> to go
+                back in time.
+                <span class="keyboard keys"
                     ><kbd>F</kbd> freezes, <kbd>,</kbd> <kbd>.</kbd> step
                     through frames.</span
                 >
@@ -97,7 +111,7 @@
     <div id="actions">
         <button id="continue"></button>
         <button id="reset" aria-keyshortcuts="R">
-            Reset <kbd aria-hidden="true">R</kbd>
+            Reset <kbd aria-hidden="true" data-pad="">R</kbd>
         </button>
         <button id="change">Change fighter</button>
     </div>
@@ -134,7 +148,7 @@
                 <circle cx="10" cy="7" r="2.5" />
                 <circle cx="14" cy="17" r="2.5" />
             </svg>
-            Settings <kbd aria-hidden="true">M</kbd>
+            Settings <kbd aria-hidden="true" data-pad="Start">M</kbd>
         </button>
     </div>
 </footer>

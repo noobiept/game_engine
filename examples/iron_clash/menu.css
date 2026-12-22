@@ -43,9 +43,14 @@ body:has(#iron-clash) {
 #iron-clash footer button[hidden] {
     display: none;
 }
-#iron-clash button:focus-visible {
+/* With a gamepad the browser can't tell that the focus has to be seen. */
+#iron-clash button:is(:focus-visible, .gamepad :focus) {
     outline: 2px solid white;
     outline-offset: -2px;
+}
+#iron-clash kbd:empty,
+#iron-clash.gamepad .keyboard {
+    display: none;
 }
 #iron-clash .kael {
     --accent: #ff5437;
@@ -141,14 +146,14 @@ body:has(#iron-clash) {
     width: 3cqw;
 }
 
-#select button:is(:hover, :focus-visible) span {
+#select button:is(:hover, :focus-visible, .gamepad :focus) span {
     translate: 0 -0.45cqw;
     box-shadow:
         0 0.5cqw 0 #0b0c19,
         0 0 2cqw var(--accent);
     color: var(--light);
 }
-#select button:focus-visible {
+#iron-clash #select button {
     outline: none;
 }
 #select .versus,
@@ -467,7 +472,7 @@ body:has(#iron-clash) {
     background: #ffbd47;
     border-color: #ffbd47;
 }
-#menu button:is(:hover, :focus-visible) {
+#menu button:is(:hover, :focus-visible, .gamepad :focus) {
     box-shadow: 0 0 0 0.25cqw #fff;
 }
 
