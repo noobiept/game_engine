@@ -12,8 +12,11 @@ import {
     WIDTH,
 } from "./combat";
 import { controls, join, type Player, shortcuts } from "./controls";
+import type { Duel } from "./duel";
+import { createLobby } from "./lobby";
 import { moveFocus } from "./navigation";
 import { Replay, Rewind, type RoundTimeline } from "./replay";
+import { Session } from "./session";
 import { createSounds } from "./sound";
 import menu from "./menu.html?raw";
 import "./menu.css";
@@ -110,10 +113,11 @@ runOnLoad(async function () {
     const level = element("level");
     const reset = element("reset");
     const change = element("change");
+    const leave = element("leave");
     const audio = element("sound");
     const rewind = element("rewind");
     keys.bindButton("rewind", rewind);
-    const resume = element("continue");
+    const resume = element("continue") as HTMLButtonElement;
     const player = element("player");
     const cpu = element("cpu");
     const health = hud.getElementsByTagName("progress");
@@ -135,6 +139,9 @@ runOnLoad(async function () {
     let paused = false;
     let versus = false; // Two players, instead of one against the CPU.
     let usesGamepad = false;
+    let online: Session | null = null; // With someone on another computer.
+    let expecting = false; // The next round starts when they're ready too.
+    let waited = 0;
 
     function showHelp(open: boolean) {
         guide.hidden = !open;
@@ -226,10 +233,13 @@ runOnLoad(async function () {
         select.inert = controlsBar.inert = true;
         showHelp(false);
         panel.hidden = false;
-        change.hidden = !select.hidden;
-        reset.hidden = !select.hidden || round.finished;
+        // An online match goes on behind the menu, so only leaving ends it.
+        change.hidden = !select.hidden || (!!online && paused);
+        reset.hidden = !select.hidden || round.finished || !!online;
+        leave.hidden = !online;
         element("result").textContent = result;
         resume.textContent = action;
+        resume.disabled = false;
         resume.focus({ preventScroll: true });
     }
 
@@ -240,6 +250,7 @@ runOnLoad(async function () {
         select.hidden = false;
         pause.disabled = false;
         rewind.hidden = true;
+        expecting = false;
         stopReplay();
         round = new Round("Kael", cpuRandom);
         arena.enter(round, true);
@@ -258,17 +269,21 @@ runOnLoad(async function () {
             cpu.dataset.wins = String(losses);
     }
 
-    function start(name: Name, newMatch = true) {
+    function start(name: Name, newMatch = true, duel?: Duel) {
         closeMenu();
         if (newMatch || !timedRounds) wins = losses = number = 0;
         number++;
         select.hidden = true;
         hud.hidden = pause.disabled = false;
         rewind.hidden = timedRounds || versus;
+        expecting = false;
+        waited = 0;
         stopReplay();
-        round = new Round(name, cpuRandom);
-        round.difficulty = difficulty;
-        round.timed = timedRounds;
+        round = duel?.round ?? new Round(name, cpuRandom);
+        if (!duel) {
+            round.difficulty = difficulty;
+            round.timed = timedRounds;
+        }
         timeline = new Game.Timeline(round, { interval: 30 });
         arena.enter(round);
         player.className = name.toLowerCase();
@@ -288,9 +303,10 @@ runOnLoad(async function () {
             closeMenu();
         } else {
             setFrozen(false);
-            paused = arena.camera.paused = arena.scene.paused = true;
+            paused = true;
+            arena.camera.paused = arena.scene.paused = !online;
             showMenu(
-                versus ? "Paused" : "Training",
+                online ? "Online match" : versus ? "Paused" : "Training",
                 select.hidden ? "Resume" : "Back",
             );
         }
@@ -334,19 +350,26 @@ runOnLoad(async function () {
     function showNames() {
         const [first, second] = versus
             ? ["Player 1", "Player 2"]
-            : ["You", "CPU · " + difficulty];
+            : !online
+              ? ["You", "CPU · " + difficulty]
+              : online.side
+                ? ["Friend", "You"]
+                : ["You", "Friend"];
         element("you").textContent = first;
         level.textContent = second;
-        health[0].setAttribute(
-            "aria-label",
-            versus ? "Player 1's health" : "Your health",
-        );
-        health[1].setAttribute(
-            "aria-label",
-            versus ? "Player 2's health" : "CPU health",
+        [first, second].forEach((name, i) =>
+            health[i].setAttribute(
+                "aria-label",
+                name === "You"
+                    ? "Your health"
+                    : versus || online
+                      ? name + "'s health"
+                      : "CPU health",
+            ),
         );
         element("mode").textContent =
-            (versus ? first : "Training") + " · Choose your fighter";
+            (versus ? first : online ? "Online" : "Training") +
+            " · Choose your fighter";
     }
     showNames();
 
@@ -367,8 +390,76 @@ runOnLoad(async function () {
         showNames();
     };
 
+    // Both see the same match, which is always timed.
+    const onlineButton = element("online");
+    function setOnline(session: Session | null) {
+        online = session;
+        root.classList.toggle("online", !!session);
+        onlineButton.setAttribute("aria-pressed", String(!!session));
+        onlineButton.firstChild?.replaceWith(
+            session ? "Leave online " : "Play online ",
+        );
+        choose();
+        if (timedRounds !== !!session) timed.click();
+        showNames();
+    }
+
+    const lobby = createLobby(
+        element("lobby") as HTMLDialogElement,
+        (peer, side) => {
+            if (versus) twoPlayers.click();
+            const session = new Session(peer, side, {
+                start: (duel, first) =>
+                    start(
+                        duel.round.player.name,
+                        first || wins === 2 || losses === 2,
+                        duel,
+                    ),
+                choose,
+                apart() {
+                    expecting = true;
+                    showMenu("Out of sync", "Next round");
+                },
+                end() {
+                    if (online !== session) return;
+                    setOnline(null);
+                    paused = true;
+                    showMenu("Friend left", "Back");
+                },
+            });
+            setOnline(session);
+        },
+    );
+
+    function leaveOnline() {
+        const session = online;
+        setOnline(null);
+        session?.leave();
+    }
+    onlineButton.onclick = () => (online ? leaveOnline() : lobby.open());
+    leave.onclick = leaveOnline;
+    window.addEventListener("pagehide", () => online?.leave());
+
+    // An invite is a link to this page.
+    function openInvite() {
+        const [, code] = /^#join=(.+)/.exec(location.hash) ?? [];
+        if (!code || online) return;
+        history.replaceState(null, "", location.pathname + location.search);
+        lobby.open(code);
+    }
+    window.addEventListener("hashchange", openInvite);
+
+    function readyForNext() {
+        expecting = true;
+        online?.next(); // This starts it if the other player was waiting.
+    }
+
     // The gamepad that chooses the fighter is the first player's.
     function pick(name: Name) {
+        if (online) {
+            online.pick(name);
+            return;
+        }
         if (versus && keys.lastGamepad !== undefined)
             join(players, keys.lastGamepad);
         start(name);
@@ -382,9 +473,18 @@ runOnLoad(async function () {
 
     element("kael").onclick = () => pick("Kael");
     element("lian").onclick = () => pick("Lian");
-    change.onclick = choose;
+    change.onclick = () => (online ? online.choose() : choose());
     reset.onclick = () => start(round.player.name);
-    resume.onclick = () => (paused ? togglePause() : start(round.player.name));
+    resume.onclick = () => {
+        if (paused) togglePause();
+        else if (!online) start(round.player.name);
+        else {
+            readyForNext();
+            if (!expecting) return;
+            resume.disabled = true;
+            resume.textContent = "Waiting for your friend";
+        }
+    };
     pause.onclick = togglePause;
     boxes.onclick = toggleBoxes;
     audio.onclick = () => {
@@ -393,7 +493,7 @@ runOnLoad(async function () {
         Game.Sound.setGlobalGain(on ? 1 : 0);
     };
     window.addEventListener("blur", () => {
-        if (!paused) togglePause();
+        if (!paused && !online && !lobby.isOpen) togglePause();
     });
     window.addEventListener("gamepaddisconnected", () => {
         const used = players.some((player) => player.onGamepad);
@@ -422,6 +522,7 @@ runOnLoad(async function () {
     }
 
     function finishRound() {
+        if (paused) closeMenu();
         setFrozen(false);
         countdown = 0;
         if (timedRounds && round.winner === round.player) wins++;
@@ -441,11 +542,14 @@ runOnLoad(async function () {
             call.textContent = "";
             const result = versus
                 ? `Player ${wins === 2 ? 1 : 2} wins!`
-                : wins === 2
+                : (online?.side ? losses : wins) === 2
                   ? "You win!"
-                  : "CPU wins";
+                  : online
+                    ? "You lose"
+                    : "CPU wins";
             showMenu(result, "Rematch");
-        } else start(round.player.name, false);
+        } else if (online) readyForNext();
+        else start(round.player.name, false);
     }
 
     // Let the loser fall, then rewind to the last attack. A round that ran out
@@ -459,7 +563,7 @@ runOnLoad(async function () {
                 return 1;
             }
             if (endTime < 45) return 1;
-            replay = new Replay(timeline, endTime);
+            replay = new Replay(online?.duel?.recording ?? timeline, endTime);
             arena.clearEffects();
             arena.closeUp(true);
             call.textContent = "";
@@ -525,9 +629,17 @@ runOnLoad(async function () {
         );
     }
 
+    /** Online, a knockout only counts when it can't change anymore. */
+    const isOver = () => online?.duel?.over ?? round.finished;
+
     choose();
+    openInvite();
     Game.addToGameLoop(() => {
         showDevice();
+        if (lobby.isOpen) {
+            arena.update(round, 0, false);
+            return;
+        }
         // Two players need the keys around these shortcuts for the fight.
         const crowded = versus && panel.hidden && !!select.hidden;
         const { lastGamepad } = keys;
@@ -554,33 +666,41 @@ runOnLoad(async function () {
                     "master",
                 ] as const;
                 choice.forEach((key, i) => {
-                    if (!versus && keys.wasPressed(key))
+                    if (!versus && !online && keys.wasPressed(key))
                         difficultyButtons[i].click();
                 });
-                if (keys.wasPressed("timed")) timed.click();
+                if (!online && keys.wasPressed("timed")) timed.click();
             }
             if (!reset.hidden && keys.wasPressed("reset")) reset.click();
             else if (paused && keys.wasPressed("back")) togglePause();
             else navigate(panel);
-            return;
+            if (!online || !select.hidden || expecting || isOver()) return;
         }
         if (!select.hidden) {
             if (keys.wasPressed("kael") || keys.wasPressed("confirm"))
                 pick("Kael");
             else if (keys.wasPressed("lian")) pick("Lian");
-            else if (keys.wasPressed("versus")) twoPlayers.click();
+            else if (!online && keys.wasPressed("versus")) twoPlayers.click();
+            else if (keys.wasPressed("online")) onlineButton.click();
             else navigate(select);
             arena.update(round, 0, false);
             return;
         }
 
-        if (!crowded && keys.wasPressed("reset")) {
+        if (expecting) {
+            showTape("Waiting for your friend");
+            arena.update(round, endTime, showBoxes);
+            return;
+        }
+        if (!crowded && !online && keys.wasPressed("reset")) {
             start(round.player.name);
             return;
         }
 
         // Without a second player, the CPU decides what the rival does.
-        const [input, rival] = players.map((player) => player.read());
+        const [input, rival] = players.map((player) =>
+            panel.hidden ? player.read() : {},
+        );
         if (countdown > 0) {
             countdown--;
             if (countdown === 27) {
@@ -599,8 +719,14 @@ runOnLoad(async function () {
         if (!held) rewinding = null;
         if (held) {
             direction = updateRewind();
-        } else if (replay || round.finished) {
+        } else if (replay || isOver()) {
             direction = updateEnd();
+        } else if (online?.duel) {
+            const { duel } = online;
+            show(duel.update(input));
+            waited = duel.waiting ? waited + 1 : 0;
+            showTape(waited > 20 ? "Waiting for your friend" : null);
+            if (duel.over) finishRound();
         } else {
             if (training && keys.wasPressed("freeze")) setFrozen(!frozen);
             if (frozen) {

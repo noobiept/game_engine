@@ -13,6 +13,11 @@ const BRAKING = 0.18;
 const STILL = 16;
 
 export type RoundTimeline = Timeline<Inputs, RoundState, Hit[]>;
+/** What's needed to watch a round again. */
+export type Recording = Pick<
+    RoundTimeline,
+    "start" | "end" | "position" | "seek" | "replay"
+>;
 
 /** Goes back in time: through the fall after a knockout, and then through the fight. */
 export class Rewind {
@@ -22,7 +27,7 @@ export class Rewind {
     moved = 0;
 
     constructor(
-        private readonly timeline: RoundTimeline,
+        private readonly timeline: Recording,
         public endTime: number,
         private readonly fastest = FASTEST,
     ) {
@@ -53,7 +58,7 @@ export class Replay {
     private readonly rewind: Rewind;
 
     constructor(
-        private readonly timeline: RoundTimeline,
+        private readonly timeline: Recording,
         public endTime: number,
     ) {
         this.rewind = new Rewind(timeline, endTime);

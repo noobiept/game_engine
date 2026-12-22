@@ -51,6 +51,7 @@ body:has(#iron-clash) {
 #iron-clash kbd:empty,
 #iron-clash.gamepad .keyboard,
 #iron-clash.versus .solo,
+#iron-clash.online .offline,
 #iron-clash:not(.versus) .duel {
     display: none;
 }
@@ -96,10 +97,17 @@ body:has(#iron-clash) {
     bottom: 3%;
     width: 38%;
 }
-#iron-clash #select #versus {
-    inset: 31.5% auto auto 50%;
-    width: auto;
+#modes {
+    position: absolute;
+    top: 31.5%;
+    left: 50%;
     translate: -50%;
+    display: flex;
+    gap: 1cqw;
+}
+#iron-clash #modes button {
+    position: static;
+    width: auto;
     padding: 0.35cqw 1.4cqw;
     font-size: max(10px, 1.4cqw);
     white-space: nowrap;
@@ -107,15 +115,15 @@ body:has(#iron-clash) {
     border: 0.17cqw solid #8994b3;
     border-radius: 0.5cqw;
 }
-#iron-clash #select #versus[aria-pressed="true"] {
+#iron-clash #modes [aria-pressed="true"] {
     background: #5de3d9;
     border-color: #0f1724;
     color: #0f1724;
 }
-#iron-clash #select #versus:is(:hover, :focus-visible, .gamepad :focus) {
+#iron-clash #modes button:is(:hover, :focus-visible, .gamepad :focus) {
     box-shadow: 0 0 0 0.25cqw #fff;
 }
-#iron-clash #versus kbd {
+#iron-clash #modes kbd {
     position: static;
     margin-left: 0.4em;
     padding: 0 0.35em;
@@ -488,6 +496,8 @@ body:has(#iron-clash) {
 }
 #actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 1.25cqw;
 }
 #actions button {
@@ -505,6 +515,82 @@ body:has(#iron-clash) {
 }
 #menu button:is(:hover, :focus-visible, .gamepad :focus) {
     box-shadow: 0 0 0 0.25cqw #fff;
+}
+
+#lobby {
+    width: min(94vw, 460px);
+    max-height: 96dvh;
+    padding: 18px 22px;
+    color: #dce0f1;
+    background: #14182b;
+    border: 2px solid #4a5576;
+    font:
+        500 14px/1.4 Arial,
+        sans-serif;
+}
+#lobby::backdrop {
+    background: #09091bd9;
+}
+#lobby h2 {
+    margin: 0 0 14px;
+    color: #fff4b0;
+    font:
+        italic 1000 26px/1 "Arial Black",
+        Arial,
+        sans-serif;
+    text-transform: uppercase;
+}
+#lobby label {
+    display: block;
+    margin: 14px 0 6px;
+    font-weight: 700;
+}
+#lobby .row {
+    display: flex;
+    gap: 8px;
+}
+#lobby input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px;
+    color: #fff;
+    background: #080c1c;
+    border: 1px solid #8994b3;
+    font: 14px monospace;
+    user-select: text;
+    -webkit-user-select: text;
+}
+#iron-clash #lobby button {
+    padding: 9px 16px;
+    background: #282f47;
+    border: 1px solid #4a5576;
+    font-weight: 800;
+    color: #fff8e8;
+}
+#iron-clash #lobby button.main {
+    color: #161020;
+    background: #ffbd47;
+    border-color: #ffbd47;
+}
+#iron-clash #lobby :is(button:hover, :focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+}
+#iron-clash #lobby button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+#lobby #lobby-status {
+    margin: 12px 0;
+    color: #ffcd70;
+    font-weight: 700;
+}
+#lobby #lobby-status:empty {
+    display: none;
+}
+#lobby .note {
+    font-size: 12px;
+    color: #b6bfd9;
 }
 
 #iron-clash footer #pause {
@@ -625,7 +711,7 @@ body:has(#iron-clash) {
     #select h2 {
         font-size: 2cqw;
     }
-    /* Below the button for two players, which can't get smaller. */
+    /* Below the buttons for two players, which can't get smaller. */
     #select button {
         top: 45%;
     }

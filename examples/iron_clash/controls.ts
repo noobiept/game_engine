@@ -201,6 +201,7 @@ export function shortcuts() {
         kael: "Digit1",
         lian: "Digit2",
         versus: "KeyV",
+        online: "KeyO",
         confirm: "Enter",
     });
 }

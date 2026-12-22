@@ -553,6 +553,8 @@ const { advanced, results } = rollback.update(input);
 
 Both games have to calculate exactly the same, also in different browsers. Avoid `Math.sin()`, `Math.pow()` and similar functions in the simulation, as their last digits can differ. The games compare checksums now and then, and `desynced` turns `true` if they went apart.
 
+[Iron Clash](examples/iron_clash/duel.ts) sends each input as a single number. It shows a hit as soon as it's likely, but only once, and waits for the confirmed step before it calls a knockout.
+
 ### Connect two browsers
 
 `Game.Peer` connects the browsers of two players directly, without a server for the game. They only send each other a code, for example in a chat.
@@ -576,6 +578,8 @@ Both get an `open` event when they're connected, a `message` event for each mess
 - **Strict networks:** some of them, mostly in companies, block direct connections. Then it only works with a TURN server that passes the messages on.
 - **Privacy:** the codes contain the network addresses of the players, so they should only share them with each other.
 - **Time:** a code works once, and only while the page that made it stays open.
+
+In Iron Clash, press **O** and invite a friend. They open the link and send you back the answer. The game puts the invite in the [link](examples/iron_clash/lobby.ts), and sends the choice of the fighters and the next rounds as [reliable messages](examples/iron_clash/session.ts). To try it with two windows on one computer, turn off a VPN first, as it can block the connection between them.
 
 ## Collision detection
 

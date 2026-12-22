@@ -87,6 +87,7 @@ try {
     await checkIronClashGamepad(page);
     await run("iron_clash");
     await checkIronClashVersus(page);
+    await checkIronClashOnline(browser, base);
     await run("tween_override");
     await checkTweenOverride(page);
     await checkInteractiveExamples(page, run);
@@ -492,6 +493,79 @@ async function checkIronClashVersus(page) {
     assert.match(await page.locator("#level").textContent(), /^CPU/);
     console.log(
         "Checked Iron Clash with two players: on one keyboard, joining with gamepads, and a whole match.",
+    );
+}
+
+// Two browsers that connect with the invite and the answer, in real time.
+async function checkIronClashOnline(browser, base) {
+    const open = async (address) => {
+        const context = await browser.newContext({
+            // Otherwise the browser hides its local address, which not every network can handle.
+            permissions: ["camera", "microphone"],
+        });
+        await context.addInitScript(() => {
+            navigator.getGamepads = () => [];
+            // Both are on this computer, so don't ask a public server for its address.
+            const Connection = globalThis.RTCPeerConnection;
+            globalThis.RTCPeerConnection = class extends Connection {
+                constructor() {
+                    super();
+                }
+            };
+        });
+        const page = await context.newPage();
+        page.on("pageerror", (error) => {
+            throw error;
+        });
+        await page.goto(address);
+        await page.locator("#select").waitFor();
+        return page;
+    };
+    const host = await open(
+        base +
+            "playground/examples/runner.html?module=/examples/iron_clash/iron_clash.ts",
+    );
+    await host.keyboard.press("o");
+    await host.getByRole("button", { name: "Invite a friend" }).click();
+    const invite = host.getByLabel("Send this link to your friend");
+    await invite.waitFor();
+    const guest = await open(await invite.inputValue());
+    const answer = guest.getByLabel("Send this answer back");
+    await answer.waitFor();
+    await host.getByLabel("Paste the answer").fill(await answer.inputValue());
+    await host.getByRole("button", { name: "Connect" }).click();
+    const players = [host, guest];
+    for (const page of players)
+        await page.getByRole("button", { name: "Leave online" }).waitFor();
+
+    // Whoever chooses gets that fighter. The host is on the left.
+    await guest.keyboard.press("2");
+    for (const page of players) {
+        await page.locator("#hud").waitFor();
+        assert.equal(await page.locator("#player b").textContent(), "Kael");
+    }
+    assert.equal(await host.locator("#you").textContent(), "You");
+    assert.equal(await guest.locator("#level").textContent(), "You");
+
+    // They walk to each other, and the guest kicks. Both see the same damage, in the page of each of them.
+    await host.keyboard.down("d");
+    await guest.keyboard.down("a");
+    const health = (page) =>
+        page.locator("#player progress").getAttribute("value");
+    for (let i = 0; i < 40 && (await health(guest)) === "100"; i++)
+        await guest.keyboard.press("k", { delay: 100 });
+    await host.keyboard.up("d");
+    await guest.keyboard.up("a");
+    await guest.waitForTimeout(1000);
+    assert.notEqual(await health(guest), "100");
+    assert.equal(await health(host), await health(guest));
+
+    await guest.keyboard.press("m");
+    await guest.getByRole("button", { name: "Leave", exact: true }).click();
+    await host.getByRole("heading", { name: "Friend left" }).waitFor();
+    for (const page of players) await page.context().close();
+    console.log(
+        "Checked Iron Clash online: two browsers connected, fought and left.",
     );
 }
 

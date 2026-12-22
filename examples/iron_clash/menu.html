@@ -8,9 +8,19 @@
     <button id="lian" class="lian">
         <span><kbd data-pad="">2</kbd> Lian <small>Power kicks</small></span>
     </button>
-    <button id="versus" aria-pressed="false" aria-keyshortcuts="V">
-        2 players <kbd aria-hidden="true" data-pad="">V</kbd>
-    </button>
+    <div id="modes">
+        <button
+            id="versus"
+            class="offline"
+            aria-pressed="false"
+            aria-keyshortcuts="V"
+        >
+            2 players <kbd aria-hidden="true" data-pad="">V</kbd>
+        </button>
+        <button id="online" aria-pressed="false" aria-keyshortcuts="O">
+            Play online <kbd aria-hidden="true" data-pad="">O</kbd>
+        </button>
+    </div>
 </section>
 <section id="hud" hidden aria-label="Training">
     <div id="player">
@@ -55,7 +65,7 @@
         <div id="options">
             <div
                 id="difficulty"
-                class="solo"
+                class="solo offline"
                 role="group"
                 aria-label="AI difficulty"
             >
@@ -64,7 +74,12 @@
             <button id="boxes" aria-pressed="false" aria-keyshortcuts="H">
                 Show hitboxes <kbd aria-hidden="true" data-pad="">H</kbd>
             </button>
-            <button id="timed" aria-pressed="false" aria-keyshortcuts="T">
+            <button
+                id="timed"
+                class="offline"
+                aria-pressed="false"
+                aria-keyshortcuts="T"
+            >
                 Timed rounds <kbd aria-hidden="true" data-pad="">T</kbd
                 ><small>60s · First to 2</small>
             </button>
@@ -112,7 +127,7 @@
                 <kbd>← → ↑ ↓</kbd> with <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd>.
                 Press a button on a gamepad to join.
             </div>
-            <div class="combo solo">
+            <div class="combo solo offline">
                 <strong>Rewind</strong> Hold <kbd data-pad="LB">Z</kbd> to go
                 back in time.
                 <span class="keyboard keys"
@@ -128,8 +143,58 @@
             Reset <kbd aria-hidden="true" data-pad="">R</kbd>
         </button>
         <button id="change">Change fighter</button>
+        <button id="leave">Leave</button>
     </div>
 </section>
+<dialog id="lobby" aria-labelledby="lobby-title">
+    <h2 id="lobby-title">Play online</h2>
+    <div data-step="start">
+        <button id="invite" class="main">Invite a friend</button>
+        <form id="join">
+            <label for="invite-code">
+                Or paste the invite that you got from a friend
+            </label>
+            <div class="row">
+                <input id="invite-code" required autocomplete="off" />
+                <button>Join</button>
+            </div>
+        </form>
+    </div>
+    <div data-step="host" hidden>
+        <label for="invite-link">1. Send this link to your friend</label>
+        <div class="row">
+            <input id="invite-link" readonly />
+            <button type="button" class="main">Copy</button>
+        </div>
+        <form id="accept">
+            <label for="answer-code">
+                2. Paste the answer that they send back
+            </label>
+            <div class="row">
+                <input id="answer-code" required autocomplete="off" />
+                <button id="connect">Connect</button>
+            </div>
+        </form>
+    </div>
+    <div data-step="guest" hidden>
+        <label for="answer">Send this answer back to your friend</label>
+        <div class="row">
+            <input id="answer" readonly />
+            <button type="button" class="main">Copy</button>
+        </div>
+        <p>
+            Then keep this page open. You're connected as soon as they paste it.
+        </p>
+    </div>
+    <p id="lobby-status" role="status"></p>
+    <p class="note">
+        You play directly with each other, without a server for the game. For
+        that, the codes contain your network address, so only send them to
+        someone you trust. Your browser gets this address from a public server
+        of Cloudflare.
+    </p>
+    <button id="lobby-close">Cancel</button>
+</dialog>
 <footer id="controls">
     <div id="pad" class="pad"></div>
     <div id="tools">
