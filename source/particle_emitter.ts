@@ -1,4 +1,5 @@
 import { Element, type ElementArgs } from "./element.js";
+import * as Game from "./game.js";
 import type { Renderer } from "./renderer/renderer.js";
 import type { SeededRandom } from "./random.js";
 import { hasReached } from "./time.js";
@@ -43,6 +44,7 @@ export class ParticleEmitter extends Element {
     private frequency = 0;
     private remainder = 0;
     private particles: Particle[] = [];
+    private elapsed = 0; // in the current logic step
     private readonly random: () => number;
     private readonly create: ParticleEmitterArgs["create"];
     private readonly drawParticle: NonNullable<
@@ -123,7 +125,14 @@ export class ParticleEmitter extends Element {
         p.vy += this.gravity * dt;
     }
 
+    /** @internal */
+    override _savePrevious() {
+        super._savePrevious();
+        this.elapsed = 0;
+    }
+
     override logic(deltaTime: number) {
+        this.elapsed += deltaTime;
         let live = 0;
         for (const p of this.particles) {
             if (hasReached(p.age + deltaTime, p.lifetime)) continue;
@@ -153,8 +162,19 @@ export class ParticleEmitter extends Element {
     override drawElement(renderer: Renderer) {
         renderer.save();
         this._applyTransform(renderer);
-        for (const particle of this.particles)
-            this.drawParticle(renderer, particle);
+        // With a fixed update rate, draw between the last two steps, like the other elements.
+        const behind = this._has_previous
+            ? (1 - Game._getRenderAlpha()) * this.elapsed
+            : 0;
+        for (const particle of this.particles) {
+            if (!behind) {
+                this.drawParticle(renderer, particle);
+            } else if (particle.age >= behind) {
+                const earlier = { ...particle };
+                this.move(earlier, -behind);
+                this.drawParticle(renderer, earlier);
+            }
+        }
         renderer.restore();
     }
 

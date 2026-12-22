@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as Game from "./game";
+import { Container } from "./container";
 import { Keyboard } from "./keyboard";
+import { ParticleEmitter } from "./particle_emitter";
 import { Rectangle } from "./rectangle";
 import { createFrameDriver, setDocumentHidden } from "../tests/helpers";
 
@@ -421,6 +423,55 @@ describe("Game.setFixedTimestep()", function () {
 
         controls.destroy();
         window.dispatchEvent(new Event("blur"));
+    });
+});
+
+describe("ParticleEmitter with a fixed timestep", () => {
+    function fall() {
+        const y: number[] = [];
+        const rain = new ParticleEmitter({
+            gravity: 200,
+            create: () => ({ vy: 100, lifetime: 0.35 }),
+            drawParticle: (_, particle) => y.push(particle.y),
+        });
+        const group = new Container({ children: rain });
+        Game.addElement(group);
+        Game.setFixedTimestep(0.1);
+        rain.burst(1);
+        return { y, group, rain };
+    }
+
+    test("particles are drawn along their path between the last two steps", () => {
+        const { y } = fall();
+        driver.frame(0);
+        y.length = 0;
+        for (let i = 0; i < 8; i++) driver.frame(25);
+        // Position at the drawn time, one step behind the simulation.
+        const path = (t: number) => 100 * t + 100 * t * t;
+        expect(y.slice(3)).toEqual(
+            [0, 0.025, 0.05, 0.075, 0.1].map((t) => expect.closeTo(path(t))),
+        );
+    });
+
+    test("paused particles stay in place, and new ones wait for their birth", () => {
+        const { y, group, rain } = fall();
+        for (let i = 0; i < 4; i++) driver.frame(50);
+        group.paused = true;
+        driver.frame(100);
+        y.length = 0;
+        for (let i = 0; i < 4; i++) driver.frame(25);
+        expect(new Set(y).size).toBe(1);
+        group.paused = false;
+        rain.clear();
+        rain.rate = 10;
+        y.length = 0;
+        // Born halfway through a step, so it's hidden until the drawing gets there.
+        rain.logic(0.05);
+        driver.frame(100);
+        expect(rain.count).toBe(1);
+        expect(y).toHaveLength(0);
+        driver.frame(75);
+        expect(y).toHaveLength(1);
     });
 });
 
