@@ -315,6 +315,99 @@ describe("Iron Clash", () => {
         }
     });
 
+    describe("a jump that's pressed too early", () => {
+        /** Kick, with other input for the steps that are left. The fighter is free again when there are none. */
+        function kick(during: (left: number) => Input) {
+            const r = duel();
+            r.cpu.x = 850;
+            const { windup, recovery } = r.player.stats.kick;
+            r.step({ attack: "kick" }, {});
+            for (let left = windup + 5 + recovery - 1; left >= 0; left--) {
+                expect(r.player.move).toBe("kick");
+                expect(r.player.y).toBe(FLOOR);
+                r.step(during(left), {});
+            }
+            return r;
+        }
+
+        test.each([
+            ["a tap up to eight frames before counts", [7, 7], true],
+            ["an earlier tap doesn't", [8, 8], false],
+            ["it waits while the key is held", [30, 0], true],
+            ["and a moment after that", [30, 7], true],
+            ["but no longer", [30, 8], false],
+        ] as const)("%s", (_, [from, to], jumps) => {
+            const r = kick((left) => ({ jump: left <= from && left >= to }));
+            expect(r.player.airborne).toBe(jumps);
+            expect(r.player.move).toBeNull();
+        });
+
+        test("holding the key jumps once, in the direction that's held", () => {
+            const r = kick(() => ({ jump: true, direction: 1 }));
+            const { x } = r.player;
+            let takeoffs = 1;
+            for (let i = 0; i < 120; i++) {
+                const { y } = r.player;
+                r.step({ jump: true, direction: i ? 0 : 1 }, {});
+                if (y === FLOOR && r.player.airborne) takeoffs++;
+            }
+            expect(r.player.x).toBeGreaterThan(x + 100);
+            expect(takeoffs).toBe(1);
+            // The next press works again, and what's only possible on the ground isn't held up by the key.
+            r.step({ jump: true, attack: "special" }, {});
+            expect(r.player.move).toBe("special");
+        });
+
+        test("time stands still for it while a hit freezes the fight", () => {
+            const r = duel();
+            r.step({}, { attack: "kick" });
+            advance(r, r.cpu.stats.kick.windup);
+            expect(r.freeze).toBe(7);
+            r.player.stun = 7;
+            r.step({ jump: true }, {});
+            advance(r, 6 + 7);
+            expect(r.player.airborne).toBe(false);
+            r.step({}, {});
+            expect(r.player.airborne).toBe(true);
+        });
+
+        test("a punch or kick after it becomes a jumping one", () => {
+            const { player } = kick((left) => ({
+                jump: left === 6,
+                attack: left === 3 ? "punch" : undefined,
+            }));
+            expect(player.airborne).toBe(true);
+            expect(player.move).toBe("punch");
+        });
+
+        test.each([
+            ["special", { attack: "special" }],
+            ["sweep", { attack: "kick", crouch: true }],
+        ] as const)("a %s after it replaces it", (move, input) => {
+            const r = kick((left) =>
+                left === 6 ? { jump: true } : left === 3 ? input : {},
+            );
+            expect(r.player.move).toBe(move);
+            advance(r, 3);
+            expect(r.player.airborne).toBe(false);
+        });
+
+        test("the kick of a combo stays on the ground, and the jump comes after it", () => {
+            const r = duel();
+            const { punch, kick } = r.player.stats;
+            r.step({ attack: "punch" }, {});
+            advance(r, punch.windup, { jump: true });
+            r.step({ jump: true, attack: "kick" }, {});
+            advance(r, r.freeze + 1, { jump: true });
+            expect(r.player.move).toBe("kick");
+            advance(r, kick.windup, { jump: true });
+            expect(r.player.y).toBe(FLOOR);
+            expect(r.cpu.health).toBe(100 - punch.damage - kick.damage);
+            advance(r, r.freeze + 5 + kick.recovery, { jump: true });
+            expect(r.player.airborne).toBe(true);
+        });
+    });
+
     test("untimed practice with an idle opponent can run past a minute and resume live AI", () => {
         const r = new Round("Kael");
         r.timed = false;
@@ -779,7 +872,8 @@ describe("Iron Clash rewind", () => {
         [player, cpu].map((f) => [
             [f.x, f.y, f.scaleX, f.health, f.move, f.frame, f.stun],
             [f.blockstun, f.guarding, f.crouching, f.crouchFrames, f.landing],
-            [f.body.y, f.body.height, f.stride, f.active, time, freeze],
+            // A saved zero has no sign.
+            [f.body.y, f.body.height, f.stride + 0, f.active, time, freeze],
             f.active && [f.strike.x, f.strike.y, f.strike.width],
         ]);
 

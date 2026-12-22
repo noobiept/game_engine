@@ -131,7 +131,7 @@ export function controls(
         }
         return {
             direction: Number(held("right")) - Number(held("left")),
-            jump: keys.wasPressed("jump"),
+            jump: held("jump"),
             crouch: held("crouch"),
             attack: (["special", "kick", "punch"] as const).find((attack) =>
                 keys.wasPressed(attack),

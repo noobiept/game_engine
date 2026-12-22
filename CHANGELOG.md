@@ -64,6 +64,7 @@ all of it. Games for 5.1 work as they are: see the
   Play online by sending a friend an invite link, without a server for the game.
   Press M for training settings or / for the controls and move list. Training
   offers an idle opponent, four CPU difficulties, visible hitboxes and timed rounds.
+  A jump or an attack that's pressed a bit too early starts once the current move ends.
   Blocking briefly holds the defender, strong attacks are easier to punish, and the
   CPU learns to block an attack you repeat. A knockout rewinds and shows the last
   attack again in slow motion. In training, rewind with Z or freeze with F.

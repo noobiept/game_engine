@@ -198,6 +198,8 @@ export class Planner {
         this.learn();
         const hidden = player.getState();
         hidden.attacks = [];
+        hidden.jumps = [];
+        hidden.jumpHeld = false;
         if (player.frame < NOTICE) hidden.move = null;
         const near = Math.abs(cpu.x - player.x) < 220 ? "near" : "far";
         this.practice ??= this.createRound(player.name);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { _endUpdate } from "../../source/keyboard";
 import { controls, join } from "./controls";
 import { resetGame } from "../../source/testing";
 
@@ -30,6 +31,20 @@ function twoPlayers() {
         pads: () => [first.keys.gamepad, second.keys.gamepad],
     };
 }
+
+test("a held jump key stays down, and an attack is a single press", () => {
+    const { read } = controls(document.createElement("div"), "solo");
+    const press = (type: string, code: string) =>
+        window.dispatchEvent(new KeyboardEvent(type, { code }));
+    press("keydown", "KeyW");
+    press("keydown", "KeyK");
+    expect(read()).toMatchObject({ jump: true, attack: "kick" });
+    _endUpdate(1 / 60);
+    expect(read()).toMatchObject({ jump: true, attack: undefined });
+    press("keyup", "KeyW");
+    _endUpdate(1 / 60);
+    expect(read().jump).toBe(false);
+});
 
 describe("Iron Clash players joining with gamepads", () => {
     test("each one goes to the first player who needs it, and stays with them", () => {

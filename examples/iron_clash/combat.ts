@@ -73,8 +73,10 @@ const blockAdvantage = { jab: 3, punch: 6, kick: 10, sweep: 13, special: 17 };
 
 export interface Input {
     direction?: number;
+    /** Whether the key is held. It only jumps again after letting go of it. */
     jump?: boolean;
     crouch?: boolean;
+    /** Only in the step when it's pressed. */
     attack?: Button;
 }
 
@@ -117,7 +119,10 @@ export class Fighter extends Container {
     private vy = 0;
     private jumpSpeed = 0;
     private push = 0;
+    private jumpHeld = false;
+    // What's pressed too early still counts if it's possible soon after.
     private readonly attacks = new InputBuffer<Move>(8 / FPS);
+    private readonly jumps = new InputBuffer<"jump">(8 / FPS);
 
     constructor(
         readonly name: Name,
@@ -160,10 +165,17 @@ export class Fighter extends Container {
             : 0;
     }
 
-    bufferAttack(input: Input) {
+    /** Remember what's pressed until it's possible, even during hitstop. */
+    buffer(input: Input) {
+        const { jump = false } = input;
+        // A jump waits for as long as the key is held.
+        if (jump && (!this.jumpHeld || this.jumps.wasPressedWithin("jump")))
+            this.jumps.press("jump");
+        this.jumpHeld = jump;
         if (!input.attack) return;
-        // Remember the stance at the button press, even during hitstop.
-        const grounded = this.y === FLOOR && !input.jump;
+        // Remember the stance at the button press.
+        const jumping = jump && this.jumps.wasPressedWithin("jump");
+        const grounded = this.y === FLOOR && !jumping;
         if (!grounded && input.attack === "special") return;
         let move: Move = input.attack;
         if (grounded && input.crouch) {
@@ -200,6 +212,7 @@ export class Fighter extends Container {
 
     advance(input: Input, opponentX: number, threatened: boolean) {
         const direction = input.direction ?? 0;
+        let chained = false;
         this.guarding = false;
         this.stride = 0;
         if (this.landing) this.landing--;
@@ -207,13 +220,15 @@ export class Fighter extends Container {
             const attack = this.stats[this.move];
             this.frame++;
             // Chain a clean punch into a kick, or a crouching jab into a sweep.
+            chained =
+                this.landed &&
+                ((this.move === "punch" &&
+                    this.attacks.wasPressedWithin("kick")) ||
+                    (this.move === "jab" &&
+                        this.attacks.wasPressedWithin("sweep")));
             if (
-                this.frame >= attack.windup + ACTIVE + attack.recovery ||
-                (this.landed &&
-                    ((this.move === "punch" &&
-                        this.attacks.wasPressedWithin("kick")) ||
-                        (this.move === "jab" &&
-                            this.attacks.wasPressedWithin("sweep"))))
+                chained ||
+                this.frame >= attack.windup + ACTIVE + attack.recovery
             ) {
                 this.move = null;
             }
@@ -231,8 +246,15 @@ export class Fighter extends Container {
             const attack = moves.find((move) =>
                 this.attacks.consumePress(move),
             );
-            const canJump = !attack || attack === "punch" || attack === "kick";
-            if (input.jump && canJump && this.y === FLOOR) {
+            // A combo stays on the ground. The jump can come after it.
+            const canJump =
+                !chained &&
+                (!attack || attack === "punch" || attack === "kick");
+            if (
+                canJump &&
+                this.y === FLOOR &&
+                this.jumps.consumePress("jump")
+            ) {
                 this.vy = -this.stats.jump;
                 // Keep world velocity even when crossing over changes which way we face.
                 this.jumpSpeed = this.horizontalSpeed(direction);
@@ -245,6 +267,7 @@ export class Fighter extends Container {
             }
         }
         this.attacks.advance(1 / FPS);
+        this.jumps.advance(1 / FPS);
 
         if (this.airborne) {
             // Attacks and blocks are available in the air, without their ground footwork.
@@ -323,13 +346,16 @@ export class Fighter extends Container {
             vy: this.vy,
             jumpSpeed: this.jumpSpeed,
             push: this.push,
+            jumpHeld: this.jumpHeld,
             attacks: this.attacks.getState(),
+            jumps: this.jumps.getState(),
         };
     }
 
-    setState({ attacks, ...state }: ReturnType<Fighter["getState"]>) {
+    setState({ attacks, jumps, ...state }: ReturnType<Fighter["getState"]>) {
         Object.assign(this, state);
         this.attacks.setState(attacks);
+        this.jumps.setState(jumps);
         // The boxes follow from the pose.
         if (this.move) this.updateStrike(this.move);
         this.updateBody();
@@ -656,12 +682,12 @@ export class Round {
         if (this.finished) return [];
         const { player, cpu } = this;
         const { rival } = input;
-        // The CPU doesn't decide anything while a hit freezes the fight, but both players can prepare an attack.
-        player.bufferAttack(input);
-        if (rival) cpu.bufferAttack(rival);
+        // The CPU doesn't decide anything while a hit freezes the fight, but both players can prepare their next move.
+        player.buffer(input);
+        if (rival) cpu.buffer(rival);
         if (!this.clock.advance(1 / FPS)) return [];
         const reply = rival ?? cpuInput ?? this.opponent.decide(cpu, player);
-        if (!rival) cpu.bufferAttack(reply);
+        if (!rival) cpu.buffer(reply);
         if (this.timed) this.time--;
         const startX = player.x;
         const cpuThreatened = player.threatens(cpu);

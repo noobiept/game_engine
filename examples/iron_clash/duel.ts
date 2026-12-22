@@ -70,8 +70,8 @@ export class Duel {
                 idle: pack({}),
                 send,
                 parse: (input) => pack(unpack(input)),
-                // Whoever walks or crouches probably goes on with it, but a jump or an attack is a single press.
-                predict: (last) => last & 11,
+                // Whatever is held probably stays held, but an attack is a single press.
+                predict: (last) => last & 15,
             },
         );
     }
