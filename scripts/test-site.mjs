@@ -105,6 +105,8 @@ async function checkIronClash(page) {
             .getByRole("button", { name, exact: true })
             .press("Enter");
     await press("m");
+    await press("5");
+    assert.equal(await page.locator("#level").textContent(), "CPU · Master");
     await press("4");
     assert.equal(await page.locator("#level").textContent(), "CPU · Hard");
     assert.ok(await page.locator("#select").isVisible());

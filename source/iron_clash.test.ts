@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
     FLOOR,
     FPS,
@@ -615,6 +615,161 @@ describe("Iron Clash CPU", () => {
     });
 });
 
+describe("Iron Clash Master CPU", () => {
+    const presses = {
+        jab: { crouch: true, attack: "punch" },
+        punch: { attack: "punch" },
+        kick: { attack: "kick" },
+        sweep: { crouch: true, attack: "kick" },
+        special: { attack: "special" },
+    } satisfies Record<string, Input>;
+
+    const reaction = 12;
+
+    function master(name: Name, seed = 1) {
+        const round = new Round(name, new RandomStreams(seed).get("cpu"));
+        round.difficulty = "Master";
+        return round;
+    }
+
+    test("tries its moves without changing the fight", () => {
+        const r = duel();
+        const before = JSON.stringify(
+            [r.player, r.cpu].map((f) => f.getState()),
+        );
+        new Opponent("Master", () => 0.5).decide(r.cpu, r.player);
+        expect(JSON.stringify([r.player, r.cpu].map((f) => f.getState()))).toBe(
+            before,
+        );
+    });
+
+    // It thinks all the time, so the attack starts at any point of that.
+    test.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])(
+        "takes a while to notice an attack, %i frames into the fight",
+        (delay) => {
+            // What it plans in each frame, too far away for its guard to come up by itself.
+            const plans = (input: Input) => {
+                const r = master("Kael");
+                r.player.x = 400;
+                r.cpu.x = 640;
+                for (let i = 0; i < delay; i++) r.step({});
+                r.step(input);
+                const seen = [];
+                for (let i = 0; i < 40; i++) {
+                    const { action, age } = r.getState().opponent.planner;
+                    seen.push(action + age);
+                    r.step({});
+                }
+                return seen;
+            };
+            const usual = plans({});
+            const kicked = plans({ attack: "kick" });
+            // Its thoughts are still about something else 3 frames before it reacts.
+            expect(kicked.slice(0, reaction - 2)).toEqual(
+                usual.slice(0, reaction - 2),
+            );
+            expect(kicked).not.toEqual(usual);
+        },
+    );
+
+    test.each(["Kael", "Lian"] as const)(
+        "sees %s's slow attacks coming, and avoids or guards them",
+        (name) => {
+            for (const attack of ["kick", "sweep", "special"] as const) {
+                const r = master(name);
+                if (r.player.stats[attack].windup <= reaction) continue;
+                r.player.x = 400;
+                r.cpu.x = 540;
+                r.step(presses[attack], {});
+                // Too late for the CPU to do anything else first.
+                advance(r, reaction - 3);
+                while (r.player.move) r.step({});
+                expect(r.cpu.health, attack).toBeGreaterThanOrEqual(98);
+            }
+        },
+    );
+
+    test("doesn't work out a decision again after a rewind", () => {
+        const r = master("Kael");
+        const timeline = new Timeline(r, { interval: 30 });
+        for (let i = 0; i < 240; i++) timeline.step({ direction: 1 });
+        const step = vi.spyOn(Round.prototype, "step");
+        timeline.seek(100);
+        while (timeline.position < timeline.end) timeline.replay();
+        // Only the fight's own steps, without any practice rounds.
+        expect(step.mock.calls.length).toBeLessThan(240);
+        step.mockRestore();
+    });
+
+    test("makes a missed special pay", () => {
+        const r = master("Kael");
+        r.player.x = 300;
+        r.cpu.x = 580;
+        r.step({ attack: "special" }, {});
+        advance(r, r.player.stats.special.windup + 5);
+        expect(r.cpu.health).toBe(100);
+        for (let i = 0; i < 40; i++) r.step({});
+        expect(r.player.health).toBeLessThan(100);
+    });
+
+    test.each([
+        ["standing", "sweep", {}],
+        ["crouching", "special", { crouch: true }],
+    ] as const)(
+        "gets around someone who is always on a %s guard with the %s",
+        (_, answer, stance) => {
+            const r = master("Kael");
+            const landed: string[] = [];
+            for (let i = 0; i < 30 * FPS && !r.finished; i++) {
+                const away = Math.sign(r.player.x - r.cpu.x);
+                for (const hit of r.step({ direction: away, ...stance }))
+                    if (!hit.blocked) landed.push(hit.move);
+            }
+            expect(r.winner).toBe(r.cpu);
+            expect(new Set(landed)).toContain(answer);
+        },
+    );
+
+    test.each(["Kael", "Lian"] as const)(
+        "%s can't beat it by repeating one attack",
+        (name) => {
+            for (const [move, press] of Object.entries(presses)) {
+                const range = { special: 230, kick: 160 }[move] ?? 120;
+                let won = 0;
+                for (let seed = 0; seed < 4; seed++) {
+                    const r = master(name, seed);
+                    while (!r.finished) {
+                        const gap = r.cpu.x - r.player.x;
+                        r.step(
+                            Math.abs(gap) > range
+                                ? { direction: Math.sign(gap) }
+                                : r.player.move
+                                  ? {}
+                                  : press,
+                        );
+                    }
+                    if (r.winner === r.player) won++;
+                }
+                expect(won, move).toBe(0);
+            }
+        },
+    );
+
+    test("beats Hard more often than not", () => {
+        let won = 0;
+        const fights = 40;
+        for (let seed = 0; seed < fights; seed++) {
+            const r = master(seed % 2 ? "Kael" : "Lian", seed);
+            const { next } = new RandomStreams(seed).get("player");
+            const hard = new Opponent("Hard", next);
+            while (!r.finished)
+                r.step(r.freeze ? {} : hard.decide(r.player, r.cpu));
+            if (r.winner === r.cpu) won++;
+        }
+        expect(won).toBeGreaterThan(fights / 2);
+    }, 30_000);
+});
+
 describe("Iron Clash rewind", () => {
     // Everything a later step or the drawing can depend on.
     const look = ({ player, cpu, time, freeze }: Round) =>
@@ -638,9 +793,10 @@ describe("Iron Clash rewind", () => {
         };
     }
 
-    function fight(name: Name, seed: number) {
+    function fight(name: Name, seed: number, level: Difficulty = "Normal") {
         const streams = new RandomStreams(seed);
         const round = new Round(name, streams.get("cpu"));
+        round.difficulty = level;
         const timeline = new Timeline(round, { interval: 45 });
         const frames = [look(round)];
         const hits = [0];
@@ -672,23 +828,33 @@ describe("Iron Clash rewind", () => {
         },
     );
 
-    test("a saved fight continues the same way in another round", () => {
-        const { round, timeline } = fight("Kael", 11);
-        for (const position of [50, 137, 200, 260]) {
-            timeline.seek(position);
-            const saved = JSON.parse(JSON.stringify(round.getState()));
-            const copy = new Round("Kael", new RandomStreams(99).get("cpu"));
-            copy.setState(saved);
-            expect(look(copy)).toEqual(look(round));
-            const inputs = new RandomStreams(3).get("inputs").next;
-            for (let i = 0; i < 200; i++) {
-                const input = press(inputs);
-                round.step(input);
-                copy.step(input);
+    test.each([
+        ["Normal", 11],
+        ["Master", 2],
+    ] as const)(
+        "a saved %s fight continues the same way in another round",
+        (level, seed) => {
+            const { round, timeline } = fight("Kael", seed, level);
+            expect(timeline.end).toBeGreaterThan(260);
+            for (const position of [50, 137, 200, 260]) {
+                timeline.seek(position);
+                const saved = JSON.parse(JSON.stringify(round.getState()));
+                const copy = new Round(
+                    "Kael",
+                    new RandomStreams(99).get("cpu"),
+                );
+                copy.setState(saved);
                 expect(look(copy)).toEqual(look(round));
+                const inputs = new RandomStreams(3).get("inputs").next;
+                for (let i = 0; i < 200; i++) {
+                    const input = press(inputs);
+                    round.step(input);
+                    copy.step(input);
+                    expect(look(copy)).toEqual(look(round));
+                }
             }
-        }
-    });
+        },
+    );
 
     test("a rewind undoes a knockout and keeps the CPU's level", () => {
         const r = new Round("Kael", new RandomStreams(1).get("cpu"));

@@ -29,6 +29,7 @@ export function controls(parent: HTMLElement) {
         easy: "Digit2",
         normal: "Digit3",
         hard: "Digit4",
+        master: "Digit5",
         reset: "KeyR",
         boxes: "KeyH",
         rewind: "KeyZ",

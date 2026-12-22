@@ -232,7 +232,7 @@ runOnLoad(async function () {
     }
 
     const choices = element("difficulty");
-    const levels = ["Idle", "Easy", "Normal", "Hard"] as const;
+    const levels = ["Idle", "Easy", "Normal", "Hard", "Master"] as const;
     const difficultyButtons = levels.map((value, i) => {
         const button = document.createElement("button");
         const label = document.createElement("span");
@@ -399,7 +399,13 @@ runOnLoad(async function () {
         }
         if (!panel.hidden) {
             if (!options.hidden) {
-                const shortcuts = ["idle", "easy", "normal", "hard"] as const;
+                const shortcuts = [
+                    "idle",
+                    "easy",
+                    "normal",
+                    "hard",
+                    "master",
+                ] as const;
                 shortcuts.forEach((key, i) => {
                     if (keys.wasPressed(key)) difficultyButtons[i].click();
                 });

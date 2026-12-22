@@ -5,6 +5,7 @@ import {
     Rectangle,
     type SeededRandom,
 } from "../../source/index";
+import { Planner } from "./planner";
 
 // One update is one frame of combat, including the windup, contact and recovery.
 export const FPS = 60;
@@ -144,6 +145,10 @@ export class Fighter extends Container {
         return elapsed >= 0 && elapsed < ACTIVE;
     }
 
+    get airborne() {
+        return this.y < FLOOR || this.vy < 0;
+    }
+
     /** Whether the current attack connected, which allows a follow-up. */
     get landed() {
         return !!this.move && this.result === "hit";
@@ -241,7 +246,7 @@ export class Fighter extends Container {
         }
         this.attacks.advance(1 / FPS);
 
-        if (this.y < FLOOR || this.vy < 0) {
+        if (this.airborne) {
             // Attacks and blocks are available in the air, without their ground footwork.
             this.x += this.jumpSpeed;
         } else if (
@@ -437,7 +442,8 @@ const levels = {
         learning: 1,
     },
 };
-export type Difficulty = "Idle" | keyof typeof levels;
+/** Master plans ahead instead (see `Planner`). */
+export type Difficulty = "Idle" | keyof typeof levels | "Master";
 
 // Commit to decisions for several frames. The CPU sees positions and poses,
 // never the player's input. After a swing it often leaves an opening. Repeating
@@ -449,11 +455,14 @@ export class Opponent {
     private repeats = 0;
     private followed = false;
     private reacted = false;
+    private readonly planner: Planner;
 
     constructor(
         public level: Difficulty,
         private readonly random: () => number,
-    ) {}
+    ) {
+        this.planner = new Planner((name) => new Round(name), random);
+    }
 
     getState() {
         return {
@@ -464,15 +473,18 @@ export class Opponent {
             repeats: this.repeats,
             followed: this.followed,
             reacted: this.reacted,
+            planner: this.planner.getState(),
         };
     }
 
-    setState(state: ReturnType<Opponent["getState"]>) {
+    setState({ planner, ...state }: ReturnType<Opponent["getState"]>) {
         Object.assign(this, state);
+        this.planner.setState(planner);
     }
 
     decide(cpu: Fighter, player: Fighter): Input {
         if (this.level === "Idle") return {};
+        if (this.level === "Master") return this.planner.decide(cpu, player);
         const level = levels[this.level];
         if (player.move && !player.frame) {
             this.repeats = player.move === this.lastMove ? this.repeats + 1 : 0;

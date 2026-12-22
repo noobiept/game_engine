@@ -33,11 +33,12 @@ entries of 3.0.0 first.
 - Iron Clash is a fighting example with two animated fighters, crouching,
   directional blocking, sweeps, combos and character-specific special moves.
   Press M for training settings or / for the controls and move list. Training
-  offers an idle opponent, three CPU difficulties, visible hitboxes and timed rounds.
+  offers an idle opponent, four CPU difficulties, visible hitboxes and timed rounds.
   Blocking briefly holds the defender, strong attacks are easier to punish, and the
   CPU learns to block an attack you repeat. A knockout rewinds and shows the last
   attack again in slow motion. In training, rewind with Z or freeze with F.
   Lanterns light the rooftop, which dims for special moves and their afterimages.
+  The Master CPU plays its moves ahead in a copy of the fight, and learns how you answer them.
   Special moves and knockouts send a shockwave through the picture.
 - Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
   and `scaleY`. A sprite can carry a stretched beam without a second tween.

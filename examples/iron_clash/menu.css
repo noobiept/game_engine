@@ -399,7 +399,7 @@ body:has(#iron-clash) {
 }
 #difficulty {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 0.6cqw;
     grid-column: 1/-1;
 }
