@@ -767,6 +767,8 @@ It bends everything on its canvas, lights included, and also what's added after 
 
 In a custom element, `renderer.drawShockwave(x, y, radius, thickness, strength)` draws a ring for one frame. WebGPU draws two more passes in a frame that has any, and nothing extra in the others. Canvas 2D draws the picture again from a copy, in thin rings, so each shockwave costs more there. They look the same to about a pixel.
 
+[Iron Clash](examples/iron_clash/arena.ts) sends one out from special moves and knockouts. Its health bars are in the page, so they stay still.
+
 To see how many lights a game draws, the renderer has the count of the last frame: `Game.getCanvas().getRenderer().lightCount`.
 
 Where nothing is drawn is dark too, so a lit canvas isn't transparent: draw what shouldn't be lit (the score, a menu) on another canvas on top of it, or in the page.

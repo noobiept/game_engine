@@ -402,6 +402,18 @@ export class Arena {
             }),
             ring,
         );
+        const knockout = !target.health;
+        if (special || knockout)
+            this.effects.addChild(
+                new Game.Shockwave({
+                    x,
+                    y,
+                    radius: knockout ? 520 : 320,
+                    thickness: knockout ? 150 : 110,
+                    strength: blocked ? 9 : knockout ? 36 : 24,
+                    duration: knockout ? 0.6 : 0.45,
+                }),
+            );
     }
 
     showBoxes(enabled: boolean) {
