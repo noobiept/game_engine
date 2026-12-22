@@ -233,7 +233,8 @@ describe("culling between fixed steps", () => {
         group.scaleY = 2;
         group.cullable = true;
         canvas.addChild(group);
-        const draw = vi.spyOn(group, "draw");
+        // Spy on the child so the group still uses the default drawing methods.
+        const draw = vi.spyOn(dot, "drawElement");
         Game.addToGameLoop(() => {
             dot.y = 15;
         });
@@ -257,7 +258,7 @@ describe("culling between fixed steps", () => {
         const group = new Container({ x: 220, y: 50, children: box });
         group.cullable = true;
         canvas.addChild(group);
-        const draw = vi.spyOn(group, "draw");
+        const draw = vi.spyOn(box, "drawElement");
         Game.addToGameLoop(() => {
             group.x = 240;
         });
@@ -321,7 +322,7 @@ describe("culling between fixed steps", () => {
         });
         group.cullable = true;
         canvas.addChild(group);
-        const draw = vi.spyOn(group, "draw");
+        const draw = vi.spyOn(box, "drawElement");
         canvas.draw();
         expect(draw).not.toHaveBeenCalled();
         inside.visible = true;
@@ -333,16 +334,47 @@ describe("culling between fixed steps", () => {
         expect(draw).toHaveBeenCalledTimes(2);
     });
 
-    test("a container without children that draws something itself stays visible", () => {
+    test("a nested custom drawing stays visible with no children or only offscreen children", () => {
         class Banner extends Container {
             override drawElement(renderer: Renderer) {
                 renderer.fillRect(0, 0, 10, 10, "blue");
             }
         }
-        const group = new Container({ x: 400, y: 50, children: new Banner() });
+        const banner = new Banner();
+        const group = new Container({ x: 10, y: 50, children: banner });
         group.cullable = true;
         canvas.addChild(group);
-        const draw = vi.spyOn(group, "draw");
+        const draw = vi.spyOn(banner, "drawElement");
+        canvas.draw();
+        expect(draw).toHaveBeenCalledOnce();
+        banner.addChild(
+            new Rectangle({ x: 400, width: 10, height: 10, color: "red" }),
+        );
+        canvas.draw();
+        expect(draw).toHaveBeenCalledTimes(2);
+    });
+
+    test("a custom drawing with explicit bounds can still be culled", () => {
+        class Badge extends Container {
+            override draw(renderer: Renderer) {
+                renderer.fillRect(this.x, this.y, 10, 10, "red");
+            }
+            override toAxisAligned() {
+                return {
+                    minX: this.x,
+                    minY: this.y,
+                    maxX: this.x + 10,
+                    maxY: this.y + 10,
+                };
+            }
+        }
+        const badge = new Badge({ x: 201, y: 20 });
+        badge.cullable = true;
+        canvas.addChild(badge);
+        const draw = vi.spyOn(badge, "draw");
+        canvas.draw();
+        expect(draw).not.toHaveBeenCalled();
+        badge.x = 199;
         canvas.draw();
         expect(draw).toHaveBeenCalledOnce();
     });

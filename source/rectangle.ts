@@ -67,7 +67,7 @@ export class Rectangle extends Element {
     }
 
     /** @internal */
-    protected override _outlineMargin() {
+    protected override _drawingMargin() {
         return this.fill ? 0 : 0.5; // half of the line
     }
 

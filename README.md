@@ -693,7 +693,9 @@ Game.addElement([mountains, player, grass, score]);
 
 The layers line up while the camera is where it starts, centered on half the canvas' size without zoom. Zooming in moves the camera closer, so close layers grow faster than distant ones. A layer that fills the canvas at the start keeps covering it while the camera stays inside `bounds` of the same size. Only direct children of the canvas have a depth of their own, and what's inside a container moves with it. Collisions ignore it. For a floor that goes into the distance, a custom element can draw row by row with `camera.worldToScreen(x, y, parallax)`, as the [stage of Iron Clash](examples/iron_clash/stage.ts) does.
 
-For a direct child whose bounds cover everything it draws, set `element.cullable = true` to skip offscreen rendering. Logic continues. The outline of a rectangle or a text is included in its bounds here. Leave this off for effects or lights that extend beyond their collision shapes.
+For a direct child whose bounds cover everything it draws, set `element.cullable = true` to skip offscreen rendering. Logic continues. Culling includes rectangle and text outlines and letters that extend beyond the text's layout box. This leaves the hit box unchanged. Leave culling off for effects or lights that extend beyond their collision shapes.
+
+A container normally uses its visible children's bounds. If it overrides `draw()` or `drawElement()`, the camera keeps it visible unless it also provides `toAxisAligned()` bounds that cover the entire drawing.
 
 Try [Culling](https://noobiept.github.io/game_engine/playground/#/examples/culling/culling.ts) in slow motion. The upper view skips offscreen objects and the lower one draws all of them. Watch the edges as the bars shrink, the arms rotate and the diamonds move inside containers. The pictures should match even between fixed steps. The counters show how many objects reached `drawElement()` in each view.
 

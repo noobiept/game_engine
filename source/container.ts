@@ -547,6 +547,8 @@ export class Container extends Element {
             return this._hasChildBetweenSteps()
                 ? null
                 : super._drawnBounds(parent);
+        // A custom drawing can cover more than the visible children, even when they have known bounds.
+        if (!this._drawsOnlyChildren()) return null;
         return this._childBounds(this._drawnTransform(parent));
     }
 
@@ -593,9 +595,8 @@ export class Container extends Element {
             }
         }
         // When nothing is drawn, the bounds stay empty: they're never in the view, and don't add to a parent's.
-        const known =
-            minX !== Infinity || (drawnTransform && this._drawsOnlyChildren());
-        return known ? { minX, maxX, minY, maxY } : null;
+        if (!drawnTransform && minX === Infinity) return null;
+        return { minX, maxX, minY, maxY };
     }
 
     /**

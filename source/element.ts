@@ -365,9 +365,9 @@ export abstract class Element extends EventDispatcher {
             this._boxOffsetX(),
             this._boxOffsetY(),
         );
-        const outline = this._outlineMargin();
-        const halfWidth = Math.abs(this._half_width) + outline;
-        const halfHeight = Math.abs(this._half_height) + outline;
+        const margin = this._drawingMargin();
+        const halfWidth = Math.abs(this._half_width) + margin;
+        const halfHeight = Math.abs(this._half_height) + margin;
         // Project both half-axes onto each world axis. This also covers mirrors and skew from a parent.
         const w =
             Math.abs(matrix.a) * halfWidth + Math.abs(matrix.c) * halfHeight;
@@ -382,10 +382,10 @@ export abstract class Element extends EventDispatcher {
     }
 
     /**
-     * How far an outline is drawn beyond the element's box, on each side (before it's scaled).
+     * How far the drawing can extend beyond the layout box, before scaling and rotation.
      * @internal
      */
-    protected _outlineMargin() {
+    protected _drawingMargin() {
         return 0;
     }
 

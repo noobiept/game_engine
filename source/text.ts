@@ -89,6 +89,7 @@ export class Text extends Element {
     protected _text_baseline: CanvasTextBaseline = "top";
     protected _box_top = 0; // where the box is, from the position (before it's scaled or turned)
     protected _box_bottom = 0;
+    private _overhang = 0; // glyphs can reach outside the layout box on any side
 
     constructor(args: TextArgs) {
         if (typeof args === "undefined") {
@@ -224,8 +225,8 @@ export class Text extends Element {
     }
 
     /** @internal */
-    protected override _outlineMargin() {
-        return textStrokeWidth(this) / 2;
+    protected override _drawingMargin() {
+        return this._overhang + textStrokeWidth(this) / 2;
     }
 
     /**
@@ -246,14 +247,34 @@ export class Text extends Element {
         const size = this._font_size;
         const lines = this._lines;
         let widest = 0;
+        let overhang = 0;
+        let inkTop = Infinity;
+        let inkBottom = -Infinity;
         let metrics: TextMetrics | null = null;
 
         ctx.font = this._font;
         ctx.textBaseline = this._text_baseline;
+        // Measure from the left of each line. Its overhang stays the same when alignment or page direction changes.
+        ctx.textAlign = "left";
 
-        for (const line of lines) {
-            metrics = ctx.measureText(line);
+        for (let i = 0; i < lines.length; i++) {
+            metrics = ctx.measureText(lines[i]);
             widest = Math.max(widest, metrics.width);
+            overhang = Math.max(
+                overhang,
+                metrics.actualBoundingBoxLeft ?? 0,
+                (metrics.actualBoundingBoxRight ?? 0) - metrics.width,
+            );
+            if (Number.isFinite(metrics.actualBoundingBoxAscent))
+                inkTop = Math.min(
+                    inkTop,
+                    i * size - metrics.actualBoundingBoxAscent,
+                );
+            if (Number.isFinite(metrics.actualBoundingBoxDescent))
+                inkBottom = Math.max(
+                    inkBottom,
+                    i * size + metrics.actualBoundingBoxDescent,
+                );
         }
 
         // the font's height (the same for any letters), from the baseline
@@ -267,6 +288,11 @@ export class Text extends Element {
 
         this._box_top = -ascent;
         this._box_bottom = (lines.length - 1) * size + descent;
+        this._overhang = Math.max(
+            overhang,
+            this._box_top - inkTop,
+            inkBottom - this._box_bottom,
+        );
         this._width = widest;
         this._height = this._box_bottom - this._box_top;
         this._half_width = this._width / 2;

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Text, TextArgs } from "./text";
+import { Camera } from "./camera";
 import { Container } from "./container";
 import { Rectangle } from "./rectangle";
 import * as Game from "./game";
@@ -49,6 +50,61 @@ function box(text: Text) {
 }
 
 describe("Text", function () {
+    // The layout is 40 by 40. On the side facing the view, the shorter line extends four
+    // pixels past the box. Only its outline reaches the view.
+    test.each([
+        { side: "left", text: "j\nwide", x: 105, y: 25 },
+        { side: "right", text: "wide\nj", x: -5, y: 25 },
+        { side: "top", text: "j\nwide", x: 25, y: 105 },
+        { side: "bottom", text: "wide\nj", x: 25, y: -45 },
+    ])(
+        "culling includes the $side overhang without enlarging the hit box",
+        ({ side, text, x, y }) => {
+            const measureText = vi.fn((line: string) => {
+                const width = line.length * 10;
+                const extra = line === "j" ? 4 : 0;
+                return {
+                    width,
+                    fontBoundingBoxAscent: 0,
+                    fontBoundingBoxDescent: 20,
+                    actualBoundingBoxLeft: side === "left" ? extra : 0,
+                    actualBoundingBoxRight:
+                        width + (side === "right" ? extra : 0),
+                    actualBoundingBoxAscent: side === "top" ? extra : 0,
+                    actualBoundingBoxDescent:
+                        20 + (side === "bottom" ? extra : 0),
+                };
+            });
+            vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+                { measureText } as any,
+            );
+            const canvas = Game.getCanvas();
+            canvas.camera = new Camera({ width: 100, height: 100 });
+            const label = hello({
+                text,
+                x,
+                y,
+                strokeColor: "blue",
+                strokeWidth: 4,
+            });
+            label.cullable = true;
+            if (side === "right") document.dir = "rtl";
+            const draw = vi.spyOn(label, "draw");
+            canvas.draw();
+            expect(draw).toHaveBeenCalledOnce();
+            expect(canvas.camera.isVisible(label.toAxisAligned())).toBe(false);
+            expect([label.width, label.height]).toEqual([40, 40]);
+            label.strokeWidth = 0;
+            canvas.draw();
+            expect(draw).toHaveBeenCalledOnce();
+            expect(measureText).toHaveBeenCalledTimes(2);
+            label.strokeWidth = 4;
+            label.text = text.replace("j", "i");
+            canvas.draw();
+            expect(draw).toHaveBeenCalledOnce();
+        },
+    );
+
     test("its dimensions come from the longest line and the number of lines", function () {
         const text = new Text({ text: "hi", fontSize: 20 });
 

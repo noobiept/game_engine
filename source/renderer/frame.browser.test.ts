@@ -102,6 +102,23 @@ for (const change of ["move", "shrink", "rotate", "move child"]) {
     );
 }
 
+// Count painted pixels with culling on and off, reading the same region in both cases.
+function compareCulling(canvas: Game.Canvas, element: Game.Element) {
+    const ctx = context(64, 64);
+    canvas.addChild(element);
+    const counts = [true, false].map((cullable) => {
+        element.cullable = cullable;
+        canvas.draw();
+        ctx.clearRect(0, 0, 64, 64);
+        ctx.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
+        return ctx
+            .getImageData(0, 0, 64, 64)
+            .data.filter((v, i) => i % 4 === 3 && v > 0).length;
+    });
+    canvas.removeChild(element);
+    return counts;
+}
+
 test.each(["2d", "webgpu"] as const)(
     "%s draws an outline that reaches into the view with culling on and off",
     async (type) => {
@@ -122,22 +139,66 @@ test.each(["2d", "webgpu"] as const)(
             new Game.Text({ ...outlined, strokeColor: "red" }),
             new Game.Text({ ...outlined, fill: false }),
         ];
-        const ctx = context(64, 64);
         for (const element of elements) {
-            canvas.addChild(element);
-            const [on, off] = [true, false].map((cullable) => {
-                element.cullable = cullable;
-                canvas.draw();
-                ctx.clearRect(0, 0, 64, 64);
-                ctx.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
-                return ctx
-                    .getImageData(0, 0, 64, 64)
-                    .data.filter((v, i) => i % 4 === 3 && v > 0).length;
-            });
+            const [on, off] = compareCulling(canvas, element);
             expect(off).toBeGreaterThan(0);
             expect(on).toBe(off);
-            canvas.removeChild(element);
         }
+    },
+);
+
+test.each(["2d", "webgpu"] as const)(
+    "%s keeps the outline of a glyph that overhangs its layout box",
+    async (type) => {
+        const canvas = await setup(type);
+        canvas.camera = new Game.Camera({ width: 64, height: 64 });
+        const text = new Game.Text({
+            text: "j",
+            fontFamily: "serif",
+            fontSize: 48,
+            textAlign: "left",
+            x: 69,
+            y: 1,
+            strokeWidth: 8,
+            strokeColor: "blue",
+        });
+        const [on, off] = compareCulling(canvas, text);
+        text.strokeWidth = 0;
+        const [, fill] = compareCulling(canvas, text);
+        expect(off).toBeGreaterThan(fill);
+        expect(on).toBe(off);
+    },
+);
+
+test.each(["2d", "webgpu"] as const)(
+    "%s keeps a custom background sized by a hidden child",
+    async (type) => {
+        const canvas = await setup(type);
+        canvas.camera = new Game.Camera({ width: 64, height: 64 });
+        class Panel extends Game.Container {
+            override draw(renderer: Game.Renderer) {
+                const box = this.toAxisAligned();
+                if (box)
+                    renderer.fillRect(
+                        box.minX,
+                        box.minY,
+                        box.maxX - box.minX,
+                        box.maxY - box.minY,
+                        "blue",
+                    );
+                super.draw(renderer);
+            }
+        }
+        const shape = { y: 20, width: 10, height: 10, color: "red" };
+        const left = new Game.Rectangle({ ...shape, x: 10 });
+        left.visible = false;
+        const right = new Game.Rectangle({ ...shape, x: 80 });
+        const [on, off] = compareCulling(
+            canvas,
+            new Panel({ children: [left, right] }),
+        );
+        expect(off).toBeGreaterThan(0);
+        expect(on).toBe(off);
     },
 );
 
