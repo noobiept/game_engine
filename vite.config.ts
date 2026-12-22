@@ -39,6 +39,11 @@ export default defineConfig({
                                     "--use-angle=swiftshader",
                                 ],
                             },
+                            // otherwise `Peer` hides its local addresses, and two pages on a computer with a VPN
+                            // can't connect
+                            contextOptions: {
+                                permissions: ["camera", "microphone"],
+                            },
                         }),
                         instances: [{ browser: "chromium" }],
                     },

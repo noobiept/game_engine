@@ -27,6 +27,7 @@ entries of 3.0.0 first.
 - Draw glows, flashes and trails with `blend: "add"` on any element, or `renderer.setBlend("add")` in a custom one.
 - Play a fast game over a network with `Rollback`: each side goes on with a guess of what the other player does, and
   corrects it when their input arrives.
+- Connect the browsers of two players directly with `Peer`. They send each other a short code instead of using a server.
 - Rewind, replay or branch off a fixed-step simulation with `Timeline`. `Clock`, `InputBuffer` and
   `RandomStreams` can save and restore their state with `getState()` and `setState()`.
 - Run the whole game in slow motion with `Game.setTimeScale()`. With a fixed timestep, elements still move smoothly.

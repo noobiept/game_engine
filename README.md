@@ -553,6 +553,30 @@ const { advanced, results } = rollback.update(input);
 
 Both games have to calculate exactly the same, also in different browsers. Avoid `Math.sin()`, `Math.pow()` and similar functions in the simulation, as their last digits can differ. The games compare checksums now and then, and `desynced` turns `true` if they went apart.
 
+### Connect two browsers
+
+`Game.Peer` connects the browsers of two players directly, without a server for the game. They only send each other a code, for example in a chat.
+
+```ts
+// The first player sends the invite to the second one.
+const host = new Game.Peer({ iceServers });
+const invite = await host.invite();
+
+// The second player sends the answer back.
+const guest = new Game.Peer({ iceServers });
+const answer = await guest.join(invite);
+
+// The first player connects with it.
+await host.accept(answer);
+```
+
+Both get an `open` event when they're connected, a `message` event for each message, and a `close` event when it's over. `send(message)` is fast but can lose messages, which is what `Rollback` needs. Use `send(message, true)` for what has to arrive, like the chosen fighter.
+
+- **Over the internet:** a browser needs a STUN server to find out its own address, like `iceServers: [{ urls: "stun:stun.example.com" }]`. It only sees that address, not the game. Without one, only players in the same network can connect.
+- **Strict networks:** some of them, mostly in companies, block direct connections. Then it only works with a TURN server that passes the messages on.
+- **Privacy:** the codes contain the network addresses of the players, so they should only share them with each other.
+- **Time:** a code works once, and only while the page that made it stays open.
+
 ## Collision detection
 
 Give elements a `category` bit flag and the categories they should collide with through `collidesWith`. Colliding elements receive a `collision` event. Only the elements added to a canvas (directly or through containers) take part in the collision detection.

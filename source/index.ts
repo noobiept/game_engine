@@ -80,6 +80,7 @@ export * from "./clock.js";
 export * from "./random.js";
 export * from "./input_buffer.js";
 export * from "./rollback.js";
+export * from "./peer.js";
 export * from "./timeline.js";
 export type { GamepadCode, GamepadStick } from "./gamepad.js";
 export {
