@@ -387,6 +387,42 @@ test("a null input is distinct from a missing input, including when predicting",
     expect(game.update(null).results[0].result).toEqual([null, null]);
 });
 
+describe("undefined as no button", () => {
+    type Button = string | undefined;
+    const simulation = {
+        step: (input: readonly [Button, Button]) => input,
+        getState: () => 0,
+        setState() {},
+    };
+
+    test("a wrong guess of it is corrected", () => {
+        const game = new Rollback(simulation, {
+            ...{ player: 0, idle: undefined, delay: 0, send() {} },
+            predict: () => undefined,
+        });
+        game.update("kick");
+        game.receive('{"at":0,"lead":0,"ack":0,"from":0,"inputs":["jump"]}');
+        expect(game.update("kick").results[0]).toEqual({
+            step: 0,
+            corrected: true,
+            result: ["kick", "jump"],
+        });
+    });
+
+    test("it isn't replaced by an idle input when parse() returns it", () => {
+        const game = new Rollback(simulation, {
+            ...{ player: 0, idle: "guard", delay: 0, send() {} },
+            parse: (input) => (typeof input === "string" ? input : undefined),
+        });
+        game.receive('{"at":0,"lead":0,"ack":0,"from":0,"inputs":[null]}');
+        const [known] = game.update(undefined).results;
+        expect(known.result).toEqual([undefined, undefined]);
+        // It's also what the next guess starts from.
+        const [guess] = game.update("kick").results;
+        expect(guess.result).toEqual(["kick", undefined]);
+    });
+});
+
 test("corrections reuse the original controls after the simulation consumes a button", () => {
     type Controls = { buttons: string[] };
     const game = new Rollback(

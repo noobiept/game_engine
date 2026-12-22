@@ -73,9 +73,9 @@ const PATIENCE = 20; // updates between two skipped steps, to see their effect
  *         // on each fixed step of the game
  *     const { results } = rollback.update( input );
  *
- * The simulation has to be deterministic (see `Timeline`), with inputs that `JSON.stringify()` can write. Avoid
- * functions like `Math.sin()` in it, which aren't exactly the same in every browser. `desynced` tells if the games
- * went apart anyway.
+ * The simulation has to be deterministic (see `Timeline`), with inputs that `JSON.stringify()` can write (it turns
+ * `undefined` into `null`). Avoid functions like `Math.sin()` in it, which aren't exactly the same in every browser.
+ * `desynced` tells if the games went apart anyway.
  *
  * Examples -- `iron_clash`
  */
@@ -95,7 +95,7 @@ export class Rollback<Input, State, Result = unknown> {
     private ownEnd = 0;
     private otherEnd = 0;
     private acknowledged = 0; // how many of the own ones have arrived
-    private readonly guesses = new Map<number, string>();
+    private readonly guesses = new Map<number, string | undefined>();
     private wrong: number | null = null; // the first step with a wrong guess
 
     private lead: number | null = null;
@@ -191,8 +191,7 @@ export class Rollback<Input, State, Result = unknown> {
             this.other.set(step, input);
             this.otherEnd = step + 1;
             const guess = this.guesses.get(step);
-            this.guesses.delete(step);
-            if (guess !== undefined && guess !== JSON.stringify(input))
+            if (this.guesses.delete(step) && guess !== JSON.stringify(input))
                 this.wrong = Math.min(this.wrong ?? step, step);
         }
         if (this.closed) {
@@ -237,8 +236,11 @@ export class Rollback<Input, State, Result = unknown> {
     /** Keep both players' controls intact for corrections, even if predict() or step() consumes a button. */
     private inputs(step: number): readonly [Input, Input] {
         const own = (this.own.get(step) ?? this.idle).value;
-        const last = this.other.get(Math.min(step, this.otherEnd - 1));
-        const other = last === undefined ? this.idle.value : last;
+        // An input can be `undefined` too, if parse() returns it.
+        const last = Math.min(step, this.otherEnd - 1);
+        const other = this.other.has(last)
+            ? (this.other.get(last) as Input)
+            : this.idle.value;
         const pair: readonly [Input, Input] = this.player
             ? [other, own]
             : [own, other];
