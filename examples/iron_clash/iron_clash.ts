@@ -11,7 +11,7 @@ import {
     Round,
     WIDTH,
 } from "./combat";
-import { controls } from "./controls";
+import { controls, join, type Player, shortcuts } from "./controls";
 import { moveFocus } from "./navigation";
 import { Replay, Rewind, type RoundTimeline } from "./replay";
 import { createSounds } from "./sound";
@@ -59,7 +59,7 @@ runOnLoad(async function () {
         container: root,
         width: WIDTH,
         height: HEIGHT,
-        label: "Iron Clash, rooftop duel against the CPU",
+        label: "Iron Clash, rooftop duel",
         renderer: exampleRenderer,
     });
     Game.setFixedTimestep(1 / FPS);
@@ -81,8 +81,8 @@ runOnLoad(async function () {
     }
     const controlsBar = element("controls");
     root.append(controlsBar);
-    const pad = controls(element("pad"));
-    const { keys } = pad;
+    const keys = shortcuts();
+    let players: Player[] = [controls(element("pad"), "solo")];
     const hud = element("hud");
     const time = element("time");
     const call = element("call");
@@ -103,7 +103,7 @@ runOnLoad(async function () {
     const change = element("change");
     const audio = element("sound");
     const rewind = element("rewind");
-    pad.bind("rewind", rewind);
+    keys.bindButton("rewind", rewind);
     const resume = element("continue");
     const player = element("player");
     const cpu = element("cpu");
@@ -124,6 +124,8 @@ runOnLoad(async function () {
     let timedRounds = false;
     let difficulty: Difficulty = "Normal";
     let paused = false;
+    let versus = false; // Two players, instead of one against the CPU.
+    let usesGamepad = false;
 
     function showHelp(open: boolean) {
         guide.hidden = !open;
@@ -156,22 +158,41 @@ runOnLoad(async function () {
     }
 
     // Name the buttons of the device in use. Each name waits in the attribute while the other one is shown.
-    function showDevice() {
-        if (root.classList.contains("gamepad") === keys.usesGamepad) return;
-        root.classList.toggle("gamepad");
-        for (const key of root.querySelectorAll<HTMLElement>("[data-pad]")) {
+    function nameButtons(area: HTMLElement, onGamepad: boolean) {
+        if (area.classList.contains("gamepad") === onGamepad) return;
+        area.classList.toggle("gamepad");
+        for (const key of area.querySelectorAll<HTMLElement>("[data-pad]")) {
+            if (area === root && key.closest(".pad")) continue;
             const { textContent, dataset } = key;
             key.textContent = dataset.pad ?? "";
             dataset.pad = textContent;
         }
     }
 
+    function showDevice() {
+        if (keys.getPresses().length) usesGamepad = keys.usesGamepad;
+        for (const player of players) {
+            if (!player.keys.getPresses().length) continue;
+            usesGamepad = player.onGamepad = player.keys.usesGamepad;
+        }
+        nameButtons(root, usesGamepad);
+        for (const { parent, onGamepad } of players)
+            nameButtons(parent, versus ? onGamepad : usesGamepad);
+    }
+
+    function clearInput() {
+        keys.clear();
+        for (const player of players) player.clear();
+    }
+    window.addEventListener("blur", clearInput);
+    Game.addEventListener("pause", clearInput);
+
     // Walk through a menu's buttons with the arrows or a gamepad.
     function navigate(area: HTMLElement) {
-        const pressed = (action: "left" | "right" | "jump" | "crouch") =>
+        const pressed = (action: "left" | "right" | "up" | "down") =>
             Number(keys.wasPressed(action));
         const x = pressed("right") - pressed("left");
-        const y = pressed("crouch") - pressed("jump");
+        const y = pressed("down") - pressed("up");
         const { activeElement } = document;
         if (x || y) moveFocus(area, x, x ? 0 : y);
         else if (keys.wasPressed("choose")) {
@@ -185,14 +206,14 @@ runOnLoad(async function () {
     }
 
     function closeMenu() {
-        pad.clear();
+        clearInput();
         paused = arena.camera.paused = arena.scene.paused = false;
         select.inert = controlsBar.inert = false;
         panel.hidden = true;
     }
 
     function showMenu(result: string, action: string) {
-        pad.clear();
+        clearInput();
         select.inert = controlsBar.inert = true;
         showHelp(false);
         panel.hidden = false;
@@ -234,7 +255,7 @@ runOnLoad(async function () {
         number++;
         select.hidden = true;
         hud.hidden = pause.disabled = false;
-        rewind.hidden = timedRounds;
+        rewind.hidden = timedRounds || versus;
         stopReplay();
         round = new Round(name, cpuRandom);
         round.difficulty = difficulty;
@@ -258,7 +279,10 @@ runOnLoad(async function () {
         } else {
             setFrozen(false);
             paused = arena.camera.paused = arena.scene.paused = true;
-            showMenu("Training", select.hidden ? "Resume" : "Back");
+            showMenu(
+                versus ? "Paused" : "Training",
+                select.hidden ? "Resume" : "Back",
+            );
         }
     }
 
@@ -279,7 +303,7 @@ runOnLoad(async function () {
             difficulty = value;
             round.difficulty = value;
             timeline.capture();
-            level.textContent = "CPU · " + value;
+            showNames();
             for (const option of choices.querySelectorAll("button")) {
                 option.setAttribute("aria-pressed", String(option === button));
             }
@@ -287,24 +311,67 @@ runOnLoad(async function () {
         choices.append(button);
         return button;
     });
-    level.textContent = "CPU · " + difficulty;
     timed.onclick = () => {
         timedRounds = !timedRounds;
         timed.setAttribute("aria-pressed", String(timedRounds));
         round.timed = timedRounds;
-        rewind.hidden = timedRounds || !select.hidden;
+        rewind.hidden = timedRounds || versus || !select.hidden;
         timeline.capture();
         hud.classList.toggle("timed", timedRounds);
         status();
     };
+
+    function showNames() {
+        const [first, second] = versus
+            ? ["Player 1", "Player 2"]
+            : ["You", "CPU · " + difficulty];
+        element("you").textContent = first;
+        level.textContent = second;
+        health[0].setAttribute(
+            "aria-label",
+            versus ? "Player 1's health" : "Your health",
+        );
+        health[1].setAttribute(
+            "aria-label",
+            versus ? "Player 2's health" : "CPU health",
+        );
+        element("mode").textContent =
+            (versus ? first : "Training") + " · Choose your fighter";
+    }
+    showNames();
+
+    // A match between two players is timed, and training isn't. Both can be changed in the settings.
+    const twoPlayers = element("versus");
+    twoPlayers.onclick = () => {
+        versus = !versus;
+        twoPlayers.setAttribute("aria-pressed", String(versus));
+        root.classList.toggle("versus", versus);
+        for (const player of players) player.destroy();
+        players = versus
+            ? [
+                  controls(element("pad"), "first"),
+                  controls(element("rival-pad"), "second"),
+              ]
+            : [controls(element("pad"), "solo")];
+        if (timedRounds !== versus) timed.click();
+        showNames();
+    };
+
+    // The gamepad that chooses the fighter is the first player's.
+    function pick(name: Name) {
+        if (versus && keys.lastGamepad !== undefined)
+            join(players, keys.lastGamepad);
+        start(name);
+    }
+
     function toggleBoxes() {
         showBoxes = !showBoxes;
         boxes.setAttribute("aria-pressed", String(showBoxes));
         arena.showBoxes(showBoxes && select.hidden && !round.finished);
     }
 
-    element("kael").onclick = () => start("Kael");
-    element("lian").onclick = () => start("Lian");
+    element("kael").onclick = () => pick("Kael");
+    element("lian").onclick = () => pick("Lian");
     change.onclick = choose;
     reset.onclick = () => start(round.player.name);
     resume.onclick = () => (paused ? togglePause() : start(round.player.name));
@@ -319,15 +386,20 @@ runOnLoad(async function () {
         if (!paused) togglePause();
     });
     window.addEventListener("gamepaddisconnected", () => {
-        if (!paused && keys.usesGamepad) togglePause();
+        const used = players.some((player) => player.onGamepad);
+        if (!paused && (usesGamepad || used)) togglePause();
     });
+
+    function vibrate(seconds: number, strength?: number) {
+        for (const player of players) player.keys.vibrate(seconds, strength);
+    }
 
     function show(hits: readonly Hit[]) {
         for (const hit of hits) {
             arena.impact(hit);
             if (!replay) {
-                if (hit.blocked) keys.vibrate(0.08, 0.3);
-                else keys.vibrate(0.16, 0.8);
+                if (hit.blocked) vibrate(0.08, 0.3);
+                else vibrate(0.16, 0.8);
             }
             if (hit.blocked) sounds.block();
             else if (hit.kick) sounds.kick();
@@ -347,13 +419,18 @@ runOnLoad(async function () {
               : "Time!";
         pause.disabled = true;
         sounds.finish();
-        keys.vibrate(0.4);
+        vibrate(0.4);
     }
 
     function nextRound() {
         if (timedRounds && (wins === 2 || losses === 2)) {
             call.textContent = "";
-            showMenu(wins === 2 ? "You win!" : "CPU wins", "Rematch");
+            const result = versus
+                ? `Player ${wins === 2 ? 1 : 2} wins!`
+                : wins === 2
+                  ? "You win!"
+                  : "CPU wins";
+            showMenu(result, "Rematch");
         } else start(round.player.name, false);
     }
 
@@ -382,10 +459,12 @@ runOnLoad(async function () {
             replay.rewinding ? "◀◀ Rewind" : "▶ Replay",
             "Attack or Enter to skip",
         );
-        const skip = (["punch", "kick", "special", "confirm"] as const).some(
-            (action) => keys.wasPressed(action),
+        const skip = players.some((player) =>
+            (["punch", "kick", "special"] as const).some((attack) =>
+                player.keys.wasPressed(attack),
+            ),
         );
-        if (skip || replay.done) {
+        if (skip || keys.wasPressed("confirm") || replay.done) {
             stopReplay();
             nextRound();
         }
@@ -435,27 +514,34 @@ runOnLoad(async function () {
     choose();
     Game.addToGameLoop(() => {
         showDevice();
-        if (keys.wasPressed("boxes")) toggleBoxes();
-        if (keys.wasPressed("pause")) {
+        // Two players need the keys around these shortcuts for the fight.
+        const crowded = versus && panel.hidden && !!select.hidden;
+        const { lastGamepad } = keys;
+        // When the first player is on the keyboard, a gamepad is for the second one.
+        if (crowded && keys.getPresses().length && lastGamepad !== undefined)
+            join([players[1], players[0]], lastGamepad);
+        if (!crowded && keys.wasPressed("boxes")) toggleBoxes();
+        if (keys.wasPressed("pause") || (!crowded && keys.wasPressed("menu"))) {
             togglePause();
             return;
         }
-        if (keys.wasPressed("help")) {
+        if (keys.wasPressed("help") && (!crowded || keys.usesGamepad)) {
             if (panel.hidden) togglePause();
             if (!panel.hidden) showHelp(!!guide.hidden);
             return;
         }
         if (!panel.hidden) {
             if (!options.hidden) {
-                const shortcuts = [
+                const choice = [
                     "idle",
                     "easy",
                     "normal",
                     "hard",
                     "master",
                 ] as const;
-                shortcuts.forEach((key, i) => {
-                    if (keys.wasPressed(key)) difficultyButtons[i].click();
+                choice.forEach((key, i) => {
+                    if (!versus && keys.wasPressed(key))
+                        difficultyButtons[i].click();
                 });
                 if (keys.wasPressed("timed")) timed.click();
             }
@@ -466,19 +552,21 @@ runOnLoad(async function () {
         }
         if (!select.hidden) {
             if (keys.wasPressed("kael") || keys.wasPressed("confirm"))
-                start("Kael");
-            else if (keys.wasPressed("lian")) start("Lian");
+                pick("Kael");
+            else if (keys.wasPressed("lian")) pick("Lian");
+            else if (keys.wasPressed("versus")) twoPlayers.click();
             else navigate(select);
             arena.update(round, 0, false);
             return;
         }
 
-        if (keys.wasPressed("reset")) {
+        if (!crowded && keys.wasPressed("reset")) {
             start(round.player.name);
             return;
         }
 
-        const input = pad.read();
+        // Without a second player, the CPU decides what the rival does.
+        const [input, rival] = players.map((player) => player.read());
         if (countdown > 0) {
             countdown--;
             if (countdown === 27) {
@@ -492,7 +580,7 @@ runOnLoad(async function () {
             return;
         }
         let direction = 1;
-        const training = !timedRounds;
+        const training = !timedRounds && !versus;
         const held = training && keys.isHeld("rewind");
         if (!held) rewinding = null;
         if (held) {
@@ -507,7 +595,7 @@ runOnLoad(async function () {
                 direction = timeline.position - before;
             } else {
                 showTape(null);
-                show(timeline.step(input));
+                show(timeline.step({ ...input, rival }));
             }
             if (round.finished) finishRound();
         }

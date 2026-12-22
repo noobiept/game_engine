@@ -1,6 +1,6 @@
 <section id="select" aria-label="Choose your fighter">
     <h1>Iron Clash</h1>
-    <h2>Training · Choose your fighter</h2>
+    <h2 id="mode"></h2>
     <button id="kael" class="kael">
         <span><kbd data-pad="">1</kbd> Kael <small>Fast striker</small></span>
     </button>
@@ -8,16 +8,19 @@
     <button id="lian" class="lian">
         <span><kbd data-pad="">2</kbd> Lian <small>Power kicks</small></span>
     </button>
+    <button id="versus" aria-pressed="false" aria-keyshortcuts="V">
+        2 players <kbd aria-hidden="true" data-pad="">V</kbd>
+    </button>
 </section>
 <section id="hud" hidden aria-label="Training">
     <div id="player">
-        <b></b><small>You</small>
-        <progress max="100" value="100" aria-label="Your health"></progress>
+        <b></b><small id="you"></small>
+        <progress max="100" value="100"></progress>
         <i></i><i></i>
     </div>
     <div id="cpu">
         <b></b><small id="level"></small>
-        <progress max="100" value="100" aria-label="CPU health"></progress>
+        <progress max="100" value="100"></progress>
         <i></i><i></i>
     </div>
     <strong id="time"></strong>
@@ -50,7 +53,12 @@
             </button>
         </div>
         <div id="options">
-            <div id="difficulty" role="group" aria-label="AI difficulty">
+            <div
+                id="difficulty"
+                class="solo"
+                role="group"
+                aria-label="AI difficulty"
+            >
                 <strong>AI difficulty</strong>
             </div>
             <button id="boxes" aria-pressed="false" aria-keyshortcuts="H">
@@ -98,7 +106,13 @@
                 <strong>Combo</strong> Punch, then kick on hit. Hold down for a
                 body strike into a sweep.
             </div>
-            <div class="combo">
+            <div class="combo duel">
+                <strong>Two players</strong> <kbd>A D W S</kbd> with
+                <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd>, against
+                <kbd>← → ↑ ↓</kbd> with <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd>.
+                Press a button on a gamepad to join.
+            </div>
+            <div class="combo solo">
                 <strong>Rewind</strong> Hold <kbd data-pad="LB">Z</kbd> to go
                 back in time.
                 <span class="keyboard keys"
@@ -117,7 +131,7 @@
     </div>
 </section>
 <footer id="controls">
-    <div id="pad"></div>
+    <div id="pad" class="pad"></div>
     <div id="tools">
         <button id="sound" title="Sound" aria-label="Sound" aria-pressed="true">
             <svg viewBox="0 0 24 24">
@@ -138,7 +152,8 @@
         </button>
         <button
             id="pause"
-            title="Training settings (M, P or Esc)"
+            title="Settings (P or Esc)"
+            aria-label="Settings"
             aria-keyshortcuts="M P Escape"
             aria-controls="menu"
             aria-haspopup="dialog"
@@ -148,7 +163,10 @@
                 <circle cx="10" cy="7" r="2.5" />
                 <circle cx="14" cy="17" r="2.5" />
             </svg>
-            Settings <kbd aria-hidden="true" data-pad="Start">M</kbd>
+            <span>Settings</span>
+            <kbd class="solo" aria-hidden="true" data-pad="Start">M</kbd>
+            <kbd class="duel" aria-hidden="true" data-pad="Start">Esc</kbd>
         </button>
     </div>
+    <div id="rival-pad" class="pad"></div>
 </footer>

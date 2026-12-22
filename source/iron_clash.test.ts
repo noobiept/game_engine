@@ -6,7 +6,9 @@ import {
     Round,
     type Difficulty,
     type Input,
+    type Inputs,
     type Name,
+    type RoundState,
 } from "../examples/iron_clash/combat";
 import { Replay, Rewind } from "../examples/iron_clash/replay";
 import { getTimeScale, setTimeScale } from "./game";
@@ -991,5 +993,104 @@ describe("Iron Clash knockout replay", () => {
             expect(r.finished).toBe(true);
             expect(getTimeScale()).toBe(1);
         }
+    });
+});
+
+describe("Iron Clash with two players", () => {
+    const seeded = (seed: number) => new RandomStreams(seed).get("test").next;
+
+    // Hold each choice for a while, like a person does.
+    function play(random: () => number): () => Input {
+        let left = 0;
+        let held: Input = {};
+        return () => {
+            const roll = random();
+            if (left-- <= 0) {
+                left = Math.floor(random() * 25);
+                held = {
+                    direction: Math.floor(random() * 3) - 1,
+                    crouch: random() < 0.25,
+                };
+            }
+            return {
+                ...held,
+                jump: roll > 0.97,
+                attack:
+                    roll < 0.05
+                        ? "punch"
+                        : roll < 0.09
+                          ? "kick"
+                          : roll < 0.11
+                            ? "special"
+                            : undefined,
+            };
+        };
+    }
+
+    test("the rival does what the second player presses", () => {
+        for (const difficulty of ["Hard", "Master"] as const) {
+            const r = duel(seeded(1));
+            r.difficulty = difficulty;
+            for (let i = 0; i < 200; i++) r.step({ rival: {} });
+            expect(r.cpu.x).toBe(530);
+            expect(r.player.health).toBe(100);
+            r.step({ rival: { attack: "punch" } });
+            expect(r.cpu.move).toBe("punch");
+            expect(r.player.move).toBeNull();
+        }
+    });
+
+    test("both players can prepare an attack while a hit freezes the fight", () => {
+        const r = duel();
+        r.step({ attack: "punch", rival: {} });
+        while (!r.freeze) r.step({ rival: {} });
+        r.step({ rival: { attack: "kick" } });
+        expect(r.freeze).toBeGreaterThan(0);
+        // It waits for the end of the hit, for up to eight steps.
+        r.cpu.stun = 3;
+        for (let i = 0; i < 12; i++) r.step({ rival: {} });
+        expect(r.cpu.move).toBe("kick");
+    });
+
+    test("neither side has an advantage", () => {
+        const flip = (input: Input): Input => ({
+            ...input,
+            direction: -(input.direction ?? 0),
+        });
+        const look = (f: Round["player"], mirrored = false) => ({
+            x: +(mirrored ? 960 - f.x : f.x).toFixed(6),
+            y: +f.y.toFixed(6),
+            ...{ health: f.health, move: f.move, frame: f.frame },
+            ...{ stun: f.stun, blockstun: f.blockstun },
+        });
+        let hits = 0;
+        for (let seed = 0; seed < 20; seed++) {
+            const [one, two] = [play(seeded(seed)), play(seeded(seed + 100))];
+            // The same fight, and its reflection in a mirror.
+            const [a, b] = [new Round("Kael"), new Round("Lian")];
+            while (!a.finished) {
+                const [kael, lian] = [one(), two()];
+                hits += a.step({ ...kael, rival: lian }).length;
+                b.step({ ...flip(lian), rival: flip(kael) });
+                expect(look(b.cpu, true)).toEqual(look(a.player));
+                expect(look(b.player, true)).toEqual(look(a.cpu));
+            }
+            expect(b.finished).toBe(true);
+            expect(b.winner?.name).toBe(a.winner?.name);
+        }
+        expect(hits).toBeGreaterThan(200);
+    });
+
+    test("a rewind repeats what both players did", () => {
+        const r = duel(new RandomStreams(3).get("cpu"));
+        const timeline = new Timeline<Inputs, RoundState>(r, { interval: 30 });
+        const [one, two] = [play(seeded(5)), play(seeded(6))];
+        for (let i = 0; i < 500; i++) timeline.step({ ...one(), rival: two() });
+        const end = r.getState();
+        expect(end.player.health + end.cpu.health).toBeLessThan(200);
+        timeline.seek(120);
+        expect(r.getState()).not.toEqual(end);
+        while (timeline.position < timeline.end) timeline.replay();
+        expect(r.getState()).toEqual(end);
     });
 });

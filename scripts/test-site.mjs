@@ -85,6 +85,8 @@ try {
     await checkIronClash(page);
     await run("iron_clash");
     await checkIronClashGamepad(page);
+    await run("iron_clash");
+    await checkIronClashVersus(page);
     await run("tween_override");
     await checkTweenOverride(page);
     await checkInteractiveExamples(page, run);
@@ -365,6 +367,131 @@ async function checkIronClashGamepad(page) {
     assert.equal(await punch.innerText(), "J");
     console.log(
         "Checked Iron Clash with a gamepad: menus, moves, rewind, vibration and its button names.",
+    );
+}
+
+// Two players on one keyboard, and then with the gamepads that join.
+async function checkIronClashVersus(page) {
+    await page.locator("#select").waitFor();
+    await page.evaluate(() => {
+        globalThis.pads = [0, 1, 2].map((index) => ({
+            index,
+            connected: true,
+            mapping: "standard",
+            axes: [0, 0, 0, 0],
+            buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
+            vibrations: 0,
+            vibrationActuator: {
+                async playEffect() {
+                    globalThis.pads[index].vibrations++;
+                },
+            },
+        }));
+        navigator.getGamepads = () => globalThis.pads;
+    });
+    const wait = (ms) => page.clock.runFor(ms);
+    const press = async (key) => {
+        await page.keyboard.press(key);
+        await wait(48);
+    };
+    const hold = async (keys, ms) => {
+        for (const key of keys) await page.keyboard.down(key);
+        await wait(ms);
+        for (const key of keys) await page.keyboard.up(key);
+    };
+    const X = 2;
+    const pressPad = async (pad, button) => {
+        for (const pressed of [true, false]) {
+            await page.evaluate(
+                ([pad, button, pressed]) => {
+                    globalThis.pads[pad].buttons[button].pressed = pressed;
+                },
+                [pad, button, pressed],
+            );
+            await wait(48);
+        }
+    };
+    const healths = async () => [
+        Number(await page.locator("#player progress").getAttribute("value")),
+        Number(await page.locator("#cpu progress").getAttribute("value")),
+    ];
+    const menu = page.locator("#menu");
+    const punch = (player) =>
+        page
+            .getByRole("button", { name: `Player ${player}: Punch` })
+            .locator("kbd");
+    // How much health each player loses.
+    const damage = async (attack) => {
+        await hold(["d", "ArrowLeft"], 400);
+        const before = await healths();
+        await attack();
+        await wait(700);
+        const after = await healths();
+        return before.map((health, i) => health - after[i]);
+    };
+
+    await press("v");
+    assert.match(await page.locator("#mode").innerText(), /Player 1/i);
+    await press("1");
+    assert.equal(await page.locator("#you").textContent(), "Player 1");
+    assert.equal(await page.locator("#level").textContent(), "Player 2");
+    assert.ok(await page.locator("#rewind").isHidden());
+    await wait(1200);
+    await hold(["d", "ArrowLeft"], 600);
+    assert.deepEqual(await damage(() => press("f")), [0, 7]);
+    assert.deepEqual(await damage(() => press(",")), [9, 0]);
+    // These shortcuts are too close to the players' keys (the last one is an attack here).
+    for (const key of ["r", "m", "t", "/"]) await press(key);
+    assert.ok(await menu.isHidden());
+    await wait(900);
+    assert.ok((await healths())[0] < 100);
+    await press("Escape");
+    assert.equal(await page.locator("#result").textContent(), "Paused");
+    assert.ok(await page.locator("#difficulty").isHidden());
+    await press("Escape");
+
+    // The first player uses the keyboard, so the first gamepad is for the second one. There's no place for a third one.
+    assert.equal(await punch(2).textContent(), ",");
+    await pressPad(1, X);
+    assert.equal(await punch(2).textContent(), "X");
+    assert.equal(await punch(1).textContent(), "F");
+    await pressPad(0, X);
+    assert.equal(await punch(1).textContent(), "X");
+    await pressPad(2, X);
+    await press("Escape");
+    await press("r");
+    await wait(1200);
+    await hold(["d", "ArrowLeft"], 600);
+    assert.deepEqual(await damage(() => pressPad(2, X)), [0, 0]);
+    assert.deepEqual(await damage(() => pressPad(0, X)), [0, 7]);
+    assert.deepEqual(await damage(() => pressPad(1, X)), [9, 0]);
+    assert.deepEqual(
+        await page.evaluate(() =>
+            globalThis.pads.map((pad) => pad.vibrations > 0),
+        ),
+        [true, true, false],
+    );
+
+    const call = page.locator("#call");
+    for (let i = 0; i < 60 && (await menu.isHidden()); i++) {
+        // An attack also skips the replay of a knockout.
+        if ((await call.innerText()) === "K.O.") await wait(900);
+        await hold(["ArrowLeft"], 200);
+        await press("/");
+        await wait(700);
+    }
+    assert.equal(await page.locator("#result").textContent(), "Player 2 wins!");
+    await press("Enter");
+    assert.deepEqual(await healths(), [100, 100]);
+    await press("Escape");
+    await page.getByRole("button", { name: "Change fighter" }).press("Enter");
+    // Back to one player, against the CPU.
+    await press("v");
+    assert.match(await page.locator("#mode").innerText(), /Training/i);
+    await press("2");
+    assert.match(await page.locator("#level").textContent(), /^CPU/);
+    console.log(
+        "Checked Iron Clash with two players: on one keyboard, joining with gamepads, and a whole match.",
     );
 }
 

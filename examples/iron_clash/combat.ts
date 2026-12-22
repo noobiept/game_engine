@@ -578,11 +578,16 @@ export class Opponent {
     }
 }
 
+/** What both players do in a step. Without a rival, the CPU controls the second fighter. */
+export interface Inputs extends Input {
+    rival?: Input;
+}
+
 export type RoundState = ReturnType<Round["getState"]>;
 
 export class Round {
     readonly player: Fighter;
-    readonly cpu: Fighter;
+    readonly cpu: Fighter; // Or the second player's.
     private opponent: Opponent;
     timed = true;
     time = ROUND_TIME;
@@ -646,13 +651,17 @@ export class Round {
         return this.player.health > this.cpu.health ? this.player : this.cpu;
     }
 
-    step(input: Input, cpuInput?: Input): Hit[] {
+    /** The CPU can practise with a `cpuInput`. */
+    step(input: Inputs, cpuInput?: Input): Hit[] {
         if (this.finished) return [];
-        this.player.bufferAttack(input);
-        if (!this.clock.advance(1 / FPS)) return [];
         const { player, cpu } = this;
-        const reply = cpuInput ?? this.opponent.decide(cpu, player);
-        cpu.bufferAttack(reply);
+        const { rival } = input;
+        // The CPU doesn't decide anything while a hit freezes the fight, but both players can prepare an attack.
+        player.bufferAttack(input);
+        if (rival) cpu.bufferAttack(rival);
+        if (!this.clock.advance(1 / FPS)) return [];
+        const reply = rival ?? cpuInput ?? this.opponent.decide(cpu, player);
+        if (!rival) cpu.bufferAttack(reply);
         if (this.timed) this.time--;
         const startX = player.x;
         const cpuThreatened = player.threatens(cpu);

@@ -1,5 +1,5 @@
 import { setTimeScale, type Timeline } from "../../source/index";
-import type { Hit, Input, RoundState } from "./combat";
+import type { Hit, Inputs, RoundState } from "./combat";
 
 const LEAD = 60; // Steps shown before the last contact, enough for a combo.
 const FALL = 60;
@@ -12,7 +12,7 @@ const BRAKING = 0.18;
 // From here on a fighter who fell lies still, so a rewind can start at this moment without a visible jump.
 const STILL = 16;
 
-export type RoundTimeline = Timeline<Input, RoundState, Hit[]>;
+export type RoundTimeline = Timeline<Inputs, RoundState, Hit[]>;
 
 /** Goes back in time: through the fall after a knockout, and then through the fight. */
 export class Rewind {
