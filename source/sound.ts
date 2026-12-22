@@ -209,13 +209,18 @@ export function decodeAudio(
 export interface PlayOptions {
     loop?: boolean;
     volume?: number; // value between 0 and 1
+    /**
+     * How fast it plays, which changes its pitch too: `2` is twice as fast and an octave higher (`1` by default).
+     * A slightly different one each time keeps a sound that's often repeated from getting boring.
+     */
+    rate?: number;
 }
 
 /**
  * Play a sound.
  *
  * @param audioBuffer The audio buffer of the sound we want to play.
- * @param options Optional playback options (loop and per-sound volume).
+ * @param options Optional playback options (loop, per-sound volume and rate).
  * @return A `SoundInstance` you can use to control the playback, or `null` if it wasn't possible to play the sound
  *         (audio isn't available, or `audioBuffer` isn't an audio buffer, like for a file that failed to load).
  */
@@ -283,6 +288,14 @@ export function isAvailable() {
     return false;
 }
 
+function validRate(rate: number) {
+    if (!(Number.isFinite(rate) && rate > 0)) {
+        throw new RangeError("Expected a finite, positive sound rate.");
+    }
+
+    return rate;
+}
+
 /**
  * Represents a single playing sound. Returned by `Game.Sound.play()`.
  *
@@ -298,6 +311,7 @@ export class SoundInstance {
     protected _source: AudioBufferSourceNode | null;
 
     protected _loop: boolean;
+    protected _rate: number;
     protected _playing: boolean;
     protected _offset: number; // buffer time (in seconds) where the current source started
     protected _startedAt: number; // ctx.currentTime when the current source started
@@ -310,6 +324,7 @@ export class SoundInstance {
     ) {
         this._ctx = ctx;
         this._buffer = buffer;
+        this._rate = validRate(options?.rate ?? 1);
 
         this._gain = ctx.createGain();
         this._gain.gain.value = options?.volume ?? 1;
@@ -335,6 +350,7 @@ export class SoundInstance {
 
         source.buffer = this._buffer;
         source.loop = this._loop;
+        source.playbackRate.value = this._rate;
         source.connect(this._gain);
 
         // when the sound finishes on its own (only happens when not looping)
@@ -367,6 +383,17 @@ export class SoundInstance {
     }
 
     /**
+     * Move the offset to what's playing now.
+     */
+    protected _updateOffset() {
+        const now = this._ctx.currentTime;
+        const played = (now - this._startedAt) * this._rate;
+
+        this._offset = (this._offset + played) % this._buffer.duration;
+        this._startedAt = now;
+    }
+
+    /**
      * Suspend the playback, remembering the current offset so it can be resumed later.
      */
     pause() {
@@ -374,9 +401,7 @@ export class SoundInstance {
             return;
         }
 
-        const played = this._ctx.currentTime - this._startedAt;
-        this._offset = (this._offset + played) % this._buffer.duration;
-
+        this._updateOffset();
         this._stopSource();
         this._playing = false;
     }
@@ -419,6 +444,24 @@ export class SoundInstance {
 
     get volume() {
         return this._gain.gain.value;
+    }
+
+    /**
+     * How fast it plays, which changes its pitch too (see `PlayOptions.rate`).
+     */
+    set rate(rate: number) {
+        validRate(rate);
+
+        if (this._source) {
+            this._updateOffset(); // what was played until now was at the previous rate
+            this._source.playbackRate.value = rate;
+        }
+
+        this._rate = rate;
+    }
+
+    get rate() {
+        return this._rate;
     }
 
     /**

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { SoundInstance } from "./sound";
+import { type PlayOptions, SoundInstance } from "./sound";
 
 // Minimal fakes for the bits of the web audio api that SoundInstance uses, so the
 // pause/resume offset logic and state transitions can be tested without a real AudioContext.
@@ -20,6 +20,7 @@ class FakeGain {
 class FakeSource {
     buffer: object | null = null;
     loop = false;
+    playbackRate = new FakeParam();
     onended: (() => void) | null = null;
     started: { when: number; offset: number } | null = null;
     stopped = false;
@@ -55,7 +56,7 @@ class FakeContext {
     }
 }
 
-function setup(options?: { loop?: boolean; volume?: number }) {
+function setup(options?: PlayOptions) {
     const ctx = new FakeContext();
     const master = new FakeGain();
     const buffer = { duration: 10 };
@@ -171,5 +172,48 @@ describe("SoundInstance", function () {
 
         // after stop, the source's handler was detached
         expect(source.onended).toBeNull();
+    });
+});
+
+describe("rate", function () {
+    test("plays at normal speed by default, or at the given one", function () {
+        expect(setup().ctx.sources[0].playbackRate.value).toBe(1);
+
+        const { ctx, instance } = setup({ rate: 1.5 });
+        expect(instance.rate).toBe(1.5);
+        expect(ctx.sources[0].playbackRate.value).toBe(1.5);
+    });
+
+    test("resume() continues from what was heard, at the same speed", function () {
+        const { ctx, instance } = setup({ rate: 2 });
+        ctx.currentTime = 3;
+        instance.pause();
+        instance.resume();
+
+        expect(ctx.sources[1].started).toEqual({ when: 0, offset: 6 });
+        expect(ctx.sources[1].playbackRate.value).toBe(2);
+    });
+
+    test("can change while the sound plays", function () {
+        const { ctx, instance } = setup();
+        ctx.currentTime = 2; // 2 seconds of the sound
+        instance.rate = 0.5;
+        expect(ctx.sources[0].playbackRate.value).toBe(0.5);
+
+        ctx.currentTime = 6; // and 2 more, in 4 seconds
+        instance.pause();
+        instance.rate = 3; // nothing is heard while it's paused
+        ctx.currentTime = 9;
+        instance.resume();
+        expect(ctx.sources[1].started).toEqual({ when: 0, offset: 4 });
+        expect(ctx.sources[1].playbackRate.value).toBe(3);
+    });
+
+    test.each([0, -1, NaN, Infinity])("can't be %s", function (rate) {
+        expect(() => setup({ rate })).toThrow(RangeError);
+
+        const { instance } = setup();
+        expect(() => (instance.rate = rate)).toThrow(RangeError);
+        expect(instance.rate).toBe(1);
     });
 });

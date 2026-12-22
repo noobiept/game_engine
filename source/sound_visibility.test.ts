@@ -32,6 +32,7 @@ class FakeAudioContext {
         return {
             buffer: null,
             loop: false,
+            playbackRate: { value: 1 },
             onended: null,
             connect() {},
             start() {},
