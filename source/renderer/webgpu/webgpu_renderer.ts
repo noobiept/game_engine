@@ -20,7 +20,10 @@ import {
     SAMPLE_COUNT,
     TEXTURE_USAGE,
     WebGPUBackend,
+    MOVES_FORMAT,
+    SHOCKWAVE_VERTEX_FLOATS,
 } from "./webgpu_backend.js";
+import { movesPicture } from "../shockwave_ring.js";
 
 const TEXT_MARGIN = 2; // around the text that's measured, for its smooth edges and its outline (in pixels)
 const PRECISION = 4096; // the coordinate system of the kept texts and drawings is rounded to this fraction, for their keys
@@ -164,6 +167,12 @@ export class WebGPURenderer implements FrameRenderer {
     protected _light_map: GPUTexture | null = null;
     protected _composite_group: GPUBindGroup | null = null; // with the scene and the light map
 
+    protected _waves: number[] = []; // the vertices of the shockwaves of this frame
+    protected _wave_vertices: GPUBuffer | null = null;
+    protected _picture: GPUTexture | null = null; // the finished picture, before the shockwaves bend it
+    protected _moves: GPUTexture | null = null; // how far each pixel moves
+    protected _distort_group: GPUBindGroup | null = null; // with the picture and the moves
+
     // the coordinate system and the opacity, and the ones kept with `save()` (8 values each)
     protected _transform: Transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     protected _opacity = 1;
@@ -210,6 +219,10 @@ export class WebGPURenderer implements FrameRenderer {
         this._scene = null;
         this._light_map = null;
         this._composite_group = null;
+        this._wave_vertices = null;
+        this._picture = null;
+        this._moves = null;
+        this._distort_group = null;
         this._scratch = [];
         this._atlas = null; // its textures were the previous device's
         this._transient = [];
@@ -255,6 +268,7 @@ export class WebGPURenderer implements FrameRenderer {
         this._frame_ambient =
             ambientLight === null ? null : parseColor(ambientLight);
         this._lights.length = 0;
+        this._waves.length = 0;
         this._gpu_pending.length = 0;
     }
 
@@ -334,9 +348,13 @@ export class WebGPURenderer implements FrameRenderer {
 
         // a lit frame is drawn on a texture first, and multiplied by the light map on the canvas
         const ambient = this._frame_ambient;
+        const finished =
+            this._waves.length === 0
+                ? target
+                : this._pictureTexture(device, target.width, target.height);
         const drawnOn =
             ambient === null
-                ? target
+                ? finished
                 : this._sceneTexture(device, target.width, target.height);
         const drawings = this._renderDrawings(device);
         const encoder = device.createCommandEncoder();
@@ -374,7 +392,11 @@ export class WebGPURenderer implements FrameRenderer {
         pass.end();
 
         if (ambient !== null) {
-            this._light(device, encoder, target, ambient);
+            this._light(device, encoder, finished, ambient);
+        }
+
+        if (this._waves.length > 0) {
+            this._distort(device, encoder, target);
         }
 
         device.queue.submit([encoder.finish()]);
@@ -545,25 +567,15 @@ export class WebGPURenderer implements FrameRenderer {
         });
 
         if (this._lights.length > 0) {
-            const data = new Float32Array(this._lights);
-            let buffer = this._light_vertices;
-
-            if (buffer === null || buffer.size < data.byteLength) {
-                const size = Math.max(data.byteLength, (buffer?.size ?? 0) * 2);
-
-                buffer?.destroy();
-                buffer = device.createBuffer({
-                    size,
-                    usage: BUFFER_USAGE.VERTEX | BUFFER_USAGE.COPY_DST,
-                });
-                this._light_vertices = buffer;
-            }
-
-            device.queue.writeBuffer(buffer, 0, data);
+            this._light_vertices = this._writeVertices(
+                device,
+                this._light_vertices,
+                this._lights,
+            );
             lightPass.setPipeline(gpu.lightPipeline);
             lightPass.setBindGroup(0, this._uniform_group);
-            lightPass.setVertexBuffer(0, buffer);
-            lightPass.draw(data.length / LIGHT_VERTEX_FLOATS);
+            lightPass.setVertexBuffer(0, this._light_vertices);
+            lightPass.draw(this._lights.length / LIGHT_VERTEX_FLOATS);
             if (this.frameStats) this.frameStats.drawCalls++;
         }
 
@@ -585,6 +597,164 @@ export class WebGPURenderer implements FrameRenderer {
         composite.draw(3);
         if (this.frameStats) this.frameStats.drawCalls++;
         composite.end();
+    }
+
+    /**
+     * Write vertices in a buffer, or in a bigger one if they don't fit (at least twice its size).
+     *
+     * @return The buffer with them.
+     */
+    protected _writeVertices(
+        device: GPUDevice,
+        buffer: GPUBuffer | null,
+        vertices: readonly number[],
+    ) {
+        const data = new Float32Array(vertices);
+
+        if (buffer === null || buffer.size < data.byteLength) {
+            const size = Math.max(data.byteLength, (buffer?.size ?? 0) * 2);
+
+            buffer?.destroy();
+            buffer = device.createBuffer({
+                size,
+                usage: BUFFER_USAGE.VERTEX | BUFFER_USAGE.COPY_DST,
+            });
+        }
+
+        device.queue.writeBuffer(buffer, 0, data);
+        return buffer;
+    }
+
+    drawShockwave(
+        x: number,
+        y: number,
+        radius: number,
+        thickness: number,
+        strength: number,
+    ) {
+        strength *= this._opacity;
+
+        if (!this._drawing || !movesPicture(radius, thickness, strength)) {
+            return;
+        }
+
+        const t = this._transform;
+        const reach = radius + thickness / 2;
+
+        for (const [cornerX, cornerY] of LIGHT_CORNERS) {
+            const localX = cornerX * reach;
+            const localY = cornerY * reach;
+            const awayX = t.a * localX + t.c * localY;
+            const awayY = t.b * localX + t.d * localY;
+
+            this._waves.push(
+                t.a * x + t.c * y + t.e + awayX,
+                t.b * x + t.d * y + t.f + awayY,
+                localX,
+                localY,
+                awayX,
+                awayY,
+                radius,
+                thickness / 2,
+                strength,
+            );
+        }
+    }
+
+    /**
+     * The texture that a frame with shockwaves is finished on, of the canvas' size (with the map of how far its pixels
+     * move, of the same size).
+     */
+    protected _pictureTexture(
+        device: GPUDevice,
+        width: number,
+        height: number,
+    ) {
+        let picture = this._picture;
+
+        if (
+            picture === null ||
+            picture.width !== width ||
+            picture.height !== height
+        ) {
+            const usage =
+                TEXTURE_USAGE.RENDER_ATTACHMENT | TEXTURE_USAGE.TEXTURE_BINDING;
+
+            picture?.destroy();
+            this._moves?.destroy();
+
+            picture = device.createTexture({
+                size: [width, height],
+                format: this._gpu.format,
+                usage,
+            });
+
+            const moves = device.createTexture({
+                size: [width, height],
+                format: MOVES_FORMAT,
+                usage,
+            });
+
+            this._picture = picture;
+            this._moves = moves;
+            this._distort_group = device.createBindGroup({
+                layout: this._gpu.distortLayout,
+                entries: [
+                    { binding: 0, resource: picture.createView() },
+                    { binding: 1, resource: moves.createView() },
+                    { binding: 2, resource: this._gpu.sampler },
+                ],
+            });
+        }
+
+        return picture;
+    }
+
+    /**
+     * Draw the shockwaves on the map of how far the pixels move, and the finished picture through it, on the canvas.
+     */
+    protected _distort(
+        device: GPUDevice,
+        encoder: GPUCommandEncoder,
+        target: GPUTexture,
+    ) {
+        const gpu = this._gpu;
+        const moves = this._moves;
+        const group = this._distort_group;
+
+        if (moves === null || group === null) {
+            return;
+        }
+
+        const clear = {
+            clearValue: { r: 0, g: 0, b: 0, a: 0 },
+            loadOp: "clear",
+            storeOp: "store",
+        } as const;
+        const wavePass = encoder.beginRenderPass({
+            colorAttachments: [{ view: moves.createView(), ...clear }],
+        });
+
+        this._wave_vertices = this._writeVertices(
+            device,
+            this._wave_vertices,
+            this._waves,
+        );
+        wavePass.setPipeline(gpu.shockwavePipeline);
+        wavePass.setBindGroup(0, this._uniform_group);
+        wavePass.setVertexBuffer(0, this._wave_vertices);
+        wavePass.draw(this._waves.length / SHOCKWAVE_VERTEX_FLOATS);
+        wavePass.end();
+
+        const distort = encoder.beginRenderPass({
+            colorAttachments: [{ view: target.createView(), ...clear }],
+        });
+
+        distort.setPipeline(gpu.distortPipeline);
+        distort.setBindGroup(0, group);
+        distort.draw(3);
+        distort.end();
+        if (this.frameStats) this.frameStats.drawCalls += 2;
     }
 
     save() {

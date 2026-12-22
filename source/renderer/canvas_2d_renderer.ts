@@ -8,6 +8,7 @@ import type {
     TextStyle,
 } from "./renderer.js";
 import { parseColor } from "./webgpu/color.js";
+import { movesPicture, shiftAt } from "./shockwave_ring.js";
 import { resolveTextAlign } from "./text_align.js";
 
 // the color stops of a light's gradient, closer together towards its edge (where it changes the most when it stays
@@ -21,6 +22,20 @@ for (let a = 0; a <= LIGHT_STOP_COUNT; a++) {
     LIGHT_STOPS.push(1 - fromEdge * fromEdge);
 }
 
+// a shockwave is drawn as thin rings, each one about this many pixels wide
+const RING_PIXELS = 3;
+const MAX_RINGS = 64;
+
+/** A shockwave, and the coordinate system it's drawn in. */
+interface Wave {
+    transform: DOMMatrix;
+    x: number;
+    y: number;
+    radius: number;
+    thickness: number;
+    strength: number;
+}
+
 /**
  * A CSS color from red, green and blue values from `0` to `1` (more is `1`).
  */
@@ -28,6 +43,17 @@ function rgb(red: number, green: number, blue: number) {
     const channel = (value: number) => Math.round(Math.min(value, 1) * 255);
 
     return `rgb(${channel(red)}, ${channel(green)}, ${channel(blue)})`;
+}
+
+/** The 2D context of a new canvas, which isn't in the page. */
+function newContext(use: string) {
+    const ctx = document.createElement("canvas").getContext("2d");
+
+    if (ctx === null) {
+        throw new Error(`Unable to create the 2D context of the ${use}.`);
+    }
+
+    return ctx;
 }
 
 /** Width of the outline to draw, or zero for fill only. */
@@ -90,6 +116,9 @@ export function drawTextLines(
  *
  * A lit canvas (with an ambient light) has a light map, another canvas of its size: each frame starts it with the
  * ambient light, adds the lights to it (each one a radial gradient), and multiplies what was drawn by it at the end.
+ *
+ * Then each shockwave bends the picture: it's drawn again from a copy, in thin rings that are scaled around the
+ * shockwave's center by how far they move.
  */
 export class Canvas2DRenderer implements FrameRenderer {
     readonly type = "2d";
@@ -101,6 +130,8 @@ export class Canvas2DRenderer implements FrameRenderer {
     protected _light_map: CanvasRenderingContext2D | null = null; // made when the canvas is lit
     protected _lit = false; // the current frame is lit (the canvas had an ambient light when it started)
     protected _frame_lights = 0; // the lights drawn in the current frame
+    protected _waves: Wave[] = []; // the shockwaves of the current frame
+    protected _picture: CanvasRenderingContext2D | null = null; // the copy to bend, made with the first shockwave
 
     constructor(canvas: HTMLCanvasElement) {
         const ctx = canvas.getContext("2d");
@@ -118,6 +149,7 @@ export class Canvas2DRenderer implements FrameRenderer {
         const height = this._canvas.height;
 
         this._frame_lights = 0;
+        this._waves.length = 0;
         this._ctx.clearRect(0, 0, width, height);
         this._lit = ambientLight !== null;
 
@@ -138,9 +170,19 @@ export class Canvas2DRenderer implements FrameRenderer {
     }
 
     endFrame() {
-        const lights = this._light_map;
-
         this.lightCount = this._frame_lights;
+        this._light();
+
+        for (const wave of this._waves) {
+            this._distort(wave);
+        }
+    }
+
+    /**
+     * Multiply what was drawn by the light map, on a lit canvas.
+     */
+    protected _light() {
+        const lights = this._light_map;
 
         if (!this._lit || lights === null) {
             return;
@@ -210,25 +252,135 @@ export class Canvas2DRenderer implements FrameRenderer {
         this._frame_lights++;
     }
 
+    drawShockwave(
+        x: number,
+        y: number,
+        radius: number,
+        thickness: number,
+        strength: number,
+    ) {
+        strength *= this._ctx.globalAlpha;
+
+        if (movesPicture(radius, thickness, strength)) {
+            const transform = this._ctx.getTransform();
+
+            this._waves.push({ transform, x, y, radius, thickness, strength });
+        }
+    }
+
+    /**
+     * Bend the picture with a shockwave.
+     */
+    protected _distort({ transform, x, y, radius, thickness, strength }: Wave) {
+        const { a, b, c, d, e, f } = transform;
+        const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d));
+        const half = thickness / 2;
+        const inner = Math.max(radius - half, 0);
+        const reach = radius + half - inner;
+        const rings = Math.min(
+            Math.ceil((reach * scale) / RING_PIXELS),
+            MAX_RINGS,
+        );
+
+        if (!(rings > 0)) {
+            return;
+        }
+
+        const ctx = this._ctx;
+        const { picture, margin } = this._copyPicture(
+            Math.abs(strength) * Math.hypot(a, b, c, d),
+        );
+        const centerX = a * x + c * y + e;
+        const centerY = b * x + d * y + f;
+
+        // From the outside in. Each ring reaches a pixel under the next one, so that their smooth edges have no gaps.
+        for (let index = rings - 1; index >= 0; index--) {
+            const start = inner + (index / rings) * reach;
+            const end = inner + ((index + 1) / rings) * reach;
+            const middle = (start + end) / 2;
+            const zoom =
+                middle / (middle - shiftAt(middle, radius, half, strength));
+            const hole = Math.max(start - 1 / scale, 0);
+
+            ctx.save();
+            ctx.setTransform(a, b, c, d, e, f);
+            ctx.beginPath();
+            ctx.arc(x, y, end, 0, 2 * Math.PI);
+            ctx.moveTo(x + hole, y);
+            ctx.arc(x, y, hole, 0, 2 * Math.PI);
+            ctx.clip("evenodd");
+            ctx.setTransform(
+                zoom,
+                0,
+                0,
+                zoom,
+                centerX * (1 - zoom),
+                centerY * (1 - zoom),
+            );
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "copy"; // replaces what's see-through too
+            ctx.drawImage(picture, -margin, -margin);
+            ctx.restore();
+        }
+
+        if (this.frameStats) this.frameStats.drawCalls += rings;
+    }
+
+    /**
+     * Copy the canvas, with its edges stretched around it, for what comes from outside of it.
+     *
+     * @param reach How far from the canvas it's going to be read, in pixels.
+     */
+    protected _copyPicture(reach: number) {
+        const { width, height } = this._canvas;
+        const margin = Math.min(Math.ceil(reach) + 1, Math.max(width, height));
+        const copy = (this._picture ??= newContext("shockwaves"));
+        const picture = copy.canvas;
+
+        // it only grows: a shockwave needs less as it weakens
+        if (picture.width < width + 2 * margin)
+            picture.width = width + 2 * margin;
+        if (picture.height < height + 2 * margin)
+            picture.height = height + 2 * margin;
+        copy.clearRect(0, 0, picture.width, picture.height);
+
+        // where each part is on the canvas and on the copy, and its size on them
+        const columns = [
+            [0, 1, 0, margin],
+            [0, width, margin, width],
+            [width - 1, 1, margin + width, margin],
+        ];
+        const rows = [
+            [0, 1, 0, margin],
+            [0, height, margin, height],
+            [height - 1, 1, margin + height, margin],
+        ];
+
+        for (const [fromX, fromWidth, toX, toWidth] of columns) {
+            for (const [fromY, fromHeight, toY, toHeight] of rows) {
+                copy.drawImage(
+                    this._canvas,
+                    fromX,
+                    fromY,
+                    fromWidth,
+                    fromHeight,
+                    toX,
+                    toY,
+                    toWidth,
+                    toHeight,
+                );
+            }
+        }
+
+        if (this.frameStats) this.frameStats.drawCalls += 9;
+        return { picture, margin };
+    }
+
     /**
      * The light map, of the canvas' size (made the first time).
      */
     protected _lightMap() {
-        let lights = this._light_map;
-
-        if (lights === null) {
-            const ctx = document.createElement("canvas").getContext("2d");
-
-            if (ctx === null) {
-                throw new Error(
-                    "Unable to create the 2D context of the lights.",
-                );
-            }
-
-            lights = ctx;
-            this._light_map = lights;
-        }
-
+        const lights = (this._light_map ??= newContext("lights"));
         const canvas = lights.canvas;
 
         if (

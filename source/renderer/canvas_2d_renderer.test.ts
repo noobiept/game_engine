@@ -338,6 +338,22 @@ interface FakeGradient {
     addColorStop(offset: number, color: string): void;
 }
 
+describe("Canvas2DRenderer shockwaves", function () {
+    test("one that moves nothing isn't drawn", function () {
+        const start = log.length;
+
+        renderer.beginFrame();
+        renderer.drawShockwave(0, 0, 10, 0, 5);
+        renderer.drawShockwave(0, 0, 10, 10, 0);
+        renderer.drawShockwave(0, 0, -1, 10, 5);
+        renderer.drawShockwave(0, 0, NaN, 10, 5);
+        renderer.drawShockwave(0, 0, 10, Infinity, 5);
+        renderer.drawShockwave(0, 0, 10, 10, NaN);
+        renderer.endFrame();
+        expect(log.slice(start).map(([name]) => name)).toEqual(["clearRect"]);
+    });
+});
+
 describe("Canvas2DRenderer lights", function () {
     let lights: ReturnType<typeof fakeContext>;
     let gradients: FakeGradient[];

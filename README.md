@@ -744,6 +744,29 @@ car.light = {
 
 `offsetX` and `offsetY` default to zero. The light's `scaleX` and `scaleY` default to one and stretch the beam around its own center, leaving its offset and the image's collision shape unchanged. The beam follows the image's interpolated transform, opacity and visibility. Set `car.light = null` to switch it off. Removing the image also removes its light.
 
+## Shockwaves
+
+A `Game.Shockwave` is a ring that spreads out from its position and bends the picture where it passes, like glass. It weakens until it's gone, and then destroys itself.
+
+```ts
+Game.addElement(
+    new Game.Shockwave({
+        x,
+        y,
+        radius: 200, // how far it spreads
+        thickness: 60, // how thick its ring is (60 by default)
+        strength: 16, // how far it moves the picture at the start, in pixels (12 by default)
+        duration: 0.5, // in seconds (0.5 by default)
+    }),
+);
+```
+
+A negative `strength` pulls the picture in. Keep it under about a third of the `thickness`, or the ring starts to show parts of the picture twice.
+
+It bends everything on its canvas, lights included, and also what's added after it. Put what should stay still, like a score, on another canvas or in the page.
+
+In a custom element, `renderer.drawShockwave(x, y, radius, thickness, strength)` draws a ring for one frame. WebGPU draws two more passes in a frame that has any, and nothing extra in the others. Canvas 2D draws the picture again from a copy, in thin rings, so each shockwave costs more there. They look the same to about a pixel.
+
 To see how many lights a game draws, the renderer has the count of the last frame: `Game.getCanvas().getRenderer().lightCount`.
 
 Where nothing is drawn is dark too, so a lit canvas isn't transparent: draw what shouldn't be lit (the score, a menu) on another canvas on top of it, or in the page.

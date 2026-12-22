@@ -111,6 +111,16 @@ fn lightFragment(input: LightOutput) -> @location(0) vec4<f32> {
 }
 `;
 
+const COVER_VERTEX = /* wgsl */ `
+@vertex
+fn coverVertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+    // a triangle that covers the canvas
+    var corners = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+
+    return vec4<f32>(corners[index], 0.0, 1.0);
+}
+`;
+
 /**
  * Multiply what was drawn (on a texture) by the light map, with a triangle over the whole canvas. What isn't drawn is
  * dark too, as the colors are premultiplied by their alpha (they're over black).
@@ -118,15 +128,7 @@ fn lightFragment(input: LightOutput) -> @location(0) vec4<f32> {
 export const COMPOSITE_SHADER = /* wgsl */ `
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var lightMap: texture_2d<f32>;
-
-@vertex
-fn compositeVertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
-    // a triangle that covers the canvas
-    var corners = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
-
-    return vec4<f32>(corners[index], 0.0, 1.0);
-}
-
+${COVER_VERTEX}
 @fragment
 fn compositeFragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let pixel = vec2<i32>(position.xy);
@@ -134,5 +136,70 @@ fn compositeFragment(@builtin(position) position: vec4<f32>) -> @location(0) vec
     let light = textureLoad(lightMap, pixel, 0);
 
     return vec4<f32>(color.rgb * light.rgb, 1.0);
+}
+`;
+
+/**
+ * The shader of the shockwaves: quads on a map of how far each pixel moves (in pixels), where they add up. It
+ * calculates the same as `shiftAt()`.
+ */
+export const SHOCKWAVE_SHADER = /* wgsl */ `
+struct Uniforms {
+    size: vec2<f32>, // the canvas' width and height, in pixels
+};
+
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+
+struct WaveInput {
+    @location(0) position: vec2<f32>,
+    @location(1) local: vec2<f32>, // from its center, in the coordinate system it's drawn in
+    @location(2) away: vec2<f32>, // from its center, on the canvas
+    @location(3) ring: vec3<f32>, // its radius, half its thickness and its strength
+};
+
+struct WaveOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) local: vec2<f32>,
+    @location(1) away: vec2<f32>,
+    @location(2) @interpolate(flat) ring: vec3<f32>,
+};
+
+@vertex
+fn waveVertex(input: WaveInput) -> WaveOutput {
+    var output: WaveOutput;
+    let clip = input.position / uniforms.size * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0);
+
+    output.position = vec4<f32>(clip, 0.0, 1.0);
+    output.local = input.local;
+    output.away = input.away;
+    output.ring = input.ring;
+
+    return output;
+}
+
+@fragment
+fn waveFragment(input: WaveOutput) -> @location(0) vec4<f32> {
+    let distance = length(input.local);
+    let fromRing = (distance - input.ring.x) / input.ring.y;
+    let fade = max(1.0 - fromRing * fromRing, 0.0);
+    let shift = clamp(input.ring.z * fade * fade, -distance / 2.0, distance / 2.0);
+
+    return vec4<f32>(input.away * shift / max(distance, 0.0001), 0.0, 0.0);
+}
+`;
+
+/**
+ * Read the finished picture (a texture) through the map of how far its pixels moved, on the canvas.
+ */
+export const DISTORT_SHADER = /* wgsl */ `
+@group(0) @binding(0) var picture: texture_2d<f32>;
+@group(0) @binding(1) var moves: texture_2d<f32>;
+@group(0) @binding(2) var smoothly: sampler;
+${COVER_VERTEX}
+@fragment
+fn distortFragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let pixel = position.xy - textureLoad(moves, vec2<i32>(position.xy), 0).xy;
+
+    return textureSampleLevel(picture, smoothly, pixel / vec2<f32>(textureDimensions(picture)), 0.0);
 }
 `;

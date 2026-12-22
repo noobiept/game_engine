@@ -1217,6 +1217,137 @@ describe("WebGPURenderer lights", function () {
     });
 });
 
+describe("WebGPURenderer shockwaves", function () {
+    /**
+     * How many render passes there were.
+     */
+    function passCount() {
+        return fake.device.createCommandEncoder.mock.results.reduce(
+            (count, result) =>
+                count + result.value.beginRenderPass.mock.calls.length,
+            0,
+        );
+    }
+
+    /**
+     * The textures to draw on and read from.
+     */
+    function layers() {
+        return fake.device.createTexture.mock.calls
+            .map(
+                ([descriptor]) =>
+                    descriptor as {
+                        size: number[];
+                        format: string;
+                        usage: number;
+                    },
+            )
+            .filter((descriptor) => descriptor.usage === 0x14)
+            .map((descriptor) => [descriptor.format, ...descriptor.size]);
+    }
+
+    function frame(waves: number, ambient: string | null = null) {
+        renderer.beginFrame(ambient);
+
+        for (let a = 0; a < waves; a++) {
+            renderer.drawShockwave(10, 10, 20, 10, 4);
+        }
+
+        renderer.endFrame();
+    }
+
+    test("a frame without one has no more passes nor textures", function () {
+        frame(0);
+        expect(passCount()).toBe(1);
+        expect(layers()).toEqual([]);
+    });
+
+    test("it's drawn on a map of how far the pixels move, which the finished picture is read through", function () {
+        renderer.beginFrame();
+        renderer.save();
+        renderer.translate(100, 50);
+        renderer.scale(2, 1);
+        renderer.multiplyOpacity(0.5);
+        renderer.drawShockwave(0, 0, 20, 10, 8);
+        renderer.restore();
+        renderer.endFrame();
+
+        expect(passCount()).toBe(3);
+        expect(layers()).toEqual([
+            ["bgra8unorm", 200, 100],
+            ["rg16float", 200, 100],
+        ]);
+
+        const pipelines = fake.pass.setPipeline.mock.calls.map(
+            ([pipeline]) => pipeline,
+        );
+
+        expect(pipelines[0]).toBe(gpu.shockwavePipeline);
+        expect(pipelines[1]).toBe(gpu.distortPipeline);
+        expect(fake.pass.draw.mock.calls).toEqual([[6], [3]]);
+
+        // the first corner: on the canvas, in the coordinate system, and from the center on the canvas, then the
+        // ring's radius, half its thickness, and its strength times the opacity
+        const data = fake.device.queue.writeBuffer.mock.calls
+            .map((args: unknown[]) => args[2])
+            .filter(
+                (value): value is Float32Array =>
+                    value instanceof Float32Array && value.length !== 4,
+            )
+            .pop();
+
+        expect(data).toHaveLength(6 * 9);
+        expect(Array.from(data?.slice(0, 9) ?? [])).toEqual([
+            50, 25, -25, -25, -50, -25, 20, 5, 4,
+        ]);
+    });
+
+    test("a lit frame is lit first", function () {
+        frame(1, "#000000");
+        expect(passCount()).toBe(5);
+
+        const pipelines = fake.pass.setPipeline.mock.calls.map(
+            ([pipeline]) => pipeline,
+        );
+
+        expect(pipelines).toEqual([
+            gpu.compositePipeline,
+            gpu.shockwavePipeline,
+            gpu.distortPipeline,
+        ]);
+    });
+
+    test("one that moves nothing isn't drawn", function () {
+        renderer.beginFrame();
+        renderer.drawShockwave(0, 0, 10, 0, 5);
+        renderer.drawShockwave(0, 0, 10, 10, 0);
+        renderer.drawShockwave(0, 0, -1, 10, 5);
+        renderer.drawShockwave(0, 0, NaN, 10, 5);
+        renderer.drawShockwave(0, 0, 10, Infinity, 5);
+        renderer.drawShockwave(0, 0, 10, 10, NaN);
+        renderer.multiplyOpacity(0);
+        renderer.drawShockwave(0, 0, 10, 10, 5);
+        renderer.endFrame();
+        expect(passCount()).toBe(1);
+    });
+
+    test("they last one frame, and the textures are kept until the canvas' size changes", function () {
+        frame(1);
+        frame(0);
+        expect(passCount()).toBe(4);
+
+        frame(3);
+        expect(layers()).toHaveLength(2);
+
+        canvas.width = 300;
+        frame(1);
+        expect(layers().slice(2)).toEqual([
+            ["bgra8unorm", 300, 100],
+            ["rg16float", 300, 100],
+        ]);
+    });
+});
+
 /**
  * A `GPUDrawing` that records the devices it's set up with and what it renders with, and throws its `failure` (in
  * `setUp()` or `render()`) while it has one.

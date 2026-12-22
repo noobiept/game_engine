@@ -1,7 +1,13 @@
 import type { GPUDrawing } from "../gpu_drawing.js";
 import type { FrameStats, RendererImage } from "../renderer.js";
 import { quadIndices, VERTEX_SIZE } from "./quad_batch.js";
-import { COMPOSITE_SHADER, LIGHT_SHADER, SHADER } from "./shader.js";
+import {
+    COMPOSITE_SHADER,
+    LIGHT_SHADER,
+    SHADER,
+    DISTORT_SHADER,
+    SHOCKWAVE_SHADER,
+} from "./shader.js";
 
 // WebGPU's flags (`GPUBufferUsage`, `GPUTextureUsage` and `GPUShaderStage`), which TypeScript doesn't declare
 export const BUFFER_USAGE = {
@@ -49,6 +55,13 @@ export const LIGHT_FORMAT: GPUTextureFormat = "rgba8unorm";
 
 // the size of a light's vertex: its position, its position in the light, its color and its falloff
 export const LIGHT_VERTEX_FLOATS = 8;
+
+// the format of the map of how far the shockwaves move each pixel (in x and y, with fractions and below 0)
+export const MOVES_FORMAT: GPUTextureFormat = "rg16float";
+
+// the size of a shockwave's vertex: its position, its position from the center (in the coordinate system, and on the
+// canvas), and the ring's radius, half its thickness and its strength
+export const SHOCKWAVE_VERTEX_FLOATS = 9;
 
 /**
  * A texture on the GPU, ready to draw (with its bind group).
@@ -109,11 +122,14 @@ export class WebGPUBackend {
     uniformLayout!: GPUBindGroupLayout;
     textureLayout!: GPUBindGroupLayout;
     compositeLayout!: GPUBindGroupLayout; // what's drawn, and the light map
+    shockwavePipeline!: GPURenderPipeline; // draws the shockwaves on the map of how far the pixels move
+    distortPipeline!: GPURenderPipeline; // draws the finished picture through that map, on the canvas
+    distortLayout!: GPUBindGroupLayout; // the finished picture, the map, and the sampler
     white!: GPUImage; // a 1 pixel white texture, for what's drawn with a color only
 
     protected _replacement: Promise<WebGPUBackend | null> | null = null;
     protected _oversized = new WeakSet<object>();
-    protected _sampler!: GPUSampler;
+    sampler!: GPUSampler;
     protected _images = new WeakMap<object, CachedImage>();
     protected _failed = new WeakSet<object>(); // the images that can't be uploaded (from another site)
     protected _warned_taint = false;
@@ -245,9 +261,10 @@ export class WebGPUBackend {
         });
 
         this._setUpLights(device);
+        this._setUpShockwaves(device);
 
         // the images are smoothed when they're scaled, like with the 2d context's `imageSmoothingEnabled`
-        this._sampler = device.createSampler({
+        this.sampler = device.createSampler({
             magFilter: "linear",
             minFilter: "linear",
         });
@@ -332,10 +349,92 @@ export class WebGPUBackend {
             layout: device.createPipelineLayout({
                 bindGroupLayouts: [this.compositeLayout],
             }),
-            vertex: { module: composite, entryPoint: "compositeVertex" },
+            vertex: { module: composite, entryPoint: "coverVertex" },
             fragment: {
                 module: composite,
                 entryPoint: "compositeFragment",
+                targets: [{ format: this.format }],
+            },
+            primitive: { topology: "triangle-list" },
+        });
+    }
+
+    /**
+     * Create the pipelines that bend the finished picture.
+     */
+    protected _setUpShockwaves(device: GPUDevice) {
+        const waves = device.createShaderModule({ code: SHOCKWAVE_SHADER });
+        const distort = device.createShaderModule({ code: DISTORT_SHADER });
+
+        this.shockwavePipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({
+                bindGroupLayouts: [this.uniformLayout],
+            }),
+            vertex: {
+                module: waves,
+                entryPoint: "waveVertex",
+                buffers: [
+                    {
+                        arrayStride: SHOCKWAVE_VERTEX_FLOATS * 4,
+                        attributes: [
+                            {
+                                shaderLocation: 0,
+                                offset: 0,
+                                format: "float32x2",
+                            },
+                            {
+                                shaderLocation: 1,
+                                offset: 8,
+                                format: "float32x2",
+                            },
+                            {
+                                shaderLocation: 2,
+                                offset: 16,
+                                format: "float32x2",
+                            },
+                            {
+                                shaderLocation: 3,
+                                offset: 24,
+                                format: "float32x3",
+                            },
+                        ],
+                    },
+                ],
+            },
+            fragment: {
+                module: waves,
+                entryPoint: "waveFragment",
+                targets: [{ format: MOVES_FORMAT, blend: ADD }],
+            },
+            primitive: { topology: "triangle-list" },
+        });
+        this.distortLayout = device.createBindGroupLayout({
+            entries: [
+                {
+                    binding: 0,
+                    visibility: SHADER_STAGE.FRAGMENT,
+                    texture: {},
+                },
+                {
+                    binding: 1,
+                    visibility: SHADER_STAGE.FRAGMENT,
+                    texture: {},
+                },
+                {
+                    binding: 2,
+                    visibility: SHADER_STAGE.FRAGMENT,
+                    sampler: {},
+                },
+            ],
+        });
+        this.distortPipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({
+                bindGroupLayouts: [this.distortLayout],
+            }),
+            vertex: { module: distort, entryPoint: "coverVertex" },
+            fragment: {
+                module: distort,
+                entryPoint: "distortFragment",
                 targets: [{ format: this.format }],
             },
             primitive: { topology: "triangle-list" },
@@ -407,7 +506,7 @@ export class WebGPUBackend {
             layout: this.textureLayout,
             entries: [
                 { binding: 0, resource: texture.createView() },
-                { binding: 1, resource: this._sampler },
+                { binding: 1, resource: this.sampler },
             ],
         });
 

@@ -1177,6 +1177,186 @@ describe("an element's shape (its collisions and mouse events) is where it's dra
     });
 });
 
+describe("the shockwaves", function () {
+    /**
+     * An image over the whole canvas, whose red goes up and down in x and whose green does in y, by 10 for each pixel:
+     * a color tells how far it was moved.
+     */
+    async function pattern() {
+        const ramp = (at: number) => 10 * Math.abs((at % 40) - 20) + 28;
+        const image = await makeImage(WIDTH, HEIGHT, (ctx) => {
+            const colors = ctx.createImageData(WIDTH, HEIGHT);
+
+            for (let y = 0; y < HEIGHT; y++) {
+                for (let x = 0; x < WIDTH; x++) {
+                    colors.data.set(
+                        [ramp(x), ramp(y), 90, 255],
+                        (y * WIDTH + x) * 4,
+                    );
+                }
+            }
+
+            ctx.putImageData(colors, 0, 0);
+        });
+
+        return new Game.Bitmap({ x: WIDTH / 2, y: HEIGHT / 2, image });
+    }
+
+    /**
+     * An element that draws one shockwave around its position.
+     */
+    class Ring extends Game.Light {
+        ring: [radius: number, width: number, strength: number];
+
+        constructor(
+            x: number,
+            y: number,
+            ...ring: [radius: number, width: number, strength: number]
+        ) {
+            super({ x, y, radius: 1 });
+            this.ring = ring;
+        }
+
+        override drawElement(renderer: Game.Renderer) {
+            renderer.save();
+            this._applyTransform(renderer);
+            renderer.drawShockwave(0, 0, ...this.ring);
+            renderer.restore();
+        }
+    }
+
+    // moved as far, to about a pixel
+    const MOVED: CompareOptions = {
+        tolerance: 12,
+        around: 0,
+        maxDifferent: 0.01,
+    };
+
+    test("outwards and inwards, from its center, and see-through", async function () {
+        const rings: Ring["ring"][] = [
+            [45, 40, 10],
+            [45, 40, -10],
+            [5, 60, 12],
+        ];
+
+        for (const values of rings) {
+            await expectSameWithBoth(async function () {
+                const ring = new Ring(100, 75, ...values);
+
+                ring.opacity = 0.8;
+                Game.addElement([await pattern(), ring]);
+            }, MOVED);
+        }
+    });
+
+    test("stretched and turned in a container, and over the canvas' edges", async function () {
+        await expectSameWithBoth(async function () {
+            const container = new Game.Container({ x: 60, y: 60 });
+
+            container.scaleX = 1.6;
+            container.rotation = 0.5;
+            container.addChild(new Ring(0, 0, 25, 30, 6));
+            Game.addElement([
+                await pattern(),
+                container,
+                new Ring(205, 155, 30, 40, 9),
+            ]);
+        }, MOVED);
+    });
+
+    test("over a lit canvas", async function () {
+        await expectSameWithBoth(async function () {
+            Game.getCanvas().ambientLight = "#506070";
+            Game.addElement([
+                await pattern(),
+                new Game.Light({ x: 70, y: 60, radius: 70, color: "orange" }),
+                new Ring(100, 75, 45, 40, 10),
+            ]);
+        }, MOVED);
+    });
+
+    test.each(["2d", "webgpu"] as const)(
+        "the picture is moved away from the center by the strength at the ring, and only there (%s)",
+        async function (renderer) {
+            const red = [255, 0, 0];
+            const blue = [0, 0, 255];
+            let wave = true;
+
+            await Game.init({
+                container: document.body,
+                width: 200,
+                height: 150,
+                renderer,
+                backgroundColor: "blue",
+            });
+            Game.stopGameLoop();
+
+            const canvas = Game.getCanvas();
+            const row = () => {
+                canvas.draw((r) => {
+                    // drawn before what it moves: it moves the whole picture
+                    if (wave) r.drawShockwave(100, 75, 50, 60, 10);
+                    r.fillRect(0, 0, 140, 150, "red"); // 40 pixels to the right of the center
+                });
+
+                const { data } = pixels(canvas.getHtmlCanvasElement());
+
+                return (x: number) => {
+                    const index = (75 * 200 + x) * 4;
+                    return Array.from(data.slice(index, index + 3));
+                };
+            };
+            const moved = row();
+
+            expect(moved(147)).toEqual(red);
+            expect(moved(152)).toEqual(blue);
+            expect(moved(100)).toEqual(red);
+            expect(moved(190)).toEqual(blue);
+
+            wave = false;
+
+            const still = row();
+
+            expect(still(138)).toEqual(red);
+            expect(still(141)).toEqual(blue);
+        },
+    );
+
+    test.each(["2d", "webgpu"] as const)(
+        "what's see-through stays as see-through where it's moved (%s)",
+        async function (renderer) {
+            await Game.init({
+                container: document.body,
+                width: 200,
+                height: 150,
+                renderer,
+            });
+            Game.stopGameLoop();
+
+            const canvas = Game.getCanvas();
+
+            canvas.draw((r) => {
+                r.fillRect(0, 0, 200, 150, "rgba(255, 0, 0, 0.5)");
+                // up to the corners, and with its center outside of the canvas
+                r.drawShockwave(100, 75, 60, 130, 20);
+                r.drawShockwave(220, 170, 40, 60, 15);
+            });
+
+            const copy = context2D(document.createElement("canvas"));
+
+            copy.canvas.width = 200;
+            copy.canvas.height = 150;
+            copy.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
+
+            const { data } = copy.getImageData(0, 0, 200, 150);
+            const alphas = data.filter((_, index) => index % 4 === 3);
+
+            expect(Math.min(...alphas)).toBeGreaterThanOrEqual(126);
+            expect(Math.max(...alphas)).toBeLessThanOrEqual(130);
+        },
+    );
+});
+
 describe("the lights", function () {
     test("the ambient light, and lights in colors, falloffs, intensities, scales and opacities", async function () {
         await expectSameWithBoth(async function () {

@@ -288,4 +288,8 @@ export class RecordingRenderer implements Renderer {
     drawLight(...args: Parameters<Renderer["drawLight"]>) {
         this.calls.push({ method: "drawLight", args });
     }
+
+    drawShockwave(...args: Parameters<Renderer["drawShockwave"]>) {
+        this.calls.push({ method: "drawShockwave", args });
+    }
 }

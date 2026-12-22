@@ -60,6 +60,7 @@ export * from "./circle.js";
 export * from "./light.js";
 export * from "./flash.js";
 export * from "./sparks.js";
+export * from "./shockwave.js";
 export * from "./particle_emitter.js";
 export * from "./rectangle.js";
 export * from "./grid.js";

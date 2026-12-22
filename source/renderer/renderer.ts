@@ -260,6 +260,24 @@ export interface Renderer extends RendererInfo {
         intensity: number,
         falloff: number,
     ): void;
+
+    /**
+     * Bend the finished picture along a ring, centered on the given position in the current coordinate system (its
+     * scale makes it an ellipse). It moves everything that's drawn in the frame (before or after it), once it's lit.
+     * Where rings cross, their moves add up. Colors at the canvas' edge are stretched into what comes from outside it.
+     *
+     * @param radius The ring's radius, where it moves the picture the most.
+     * @param thickness How thick the ring is: it moves nothing half of it away from the radius.
+     * @param strength How far it moves the picture, away from the center (or towards it, below 0). Multiplied by the
+     *        current opacity.
+     */
+    drawShockwave(
+        x: number,
+        y: number,
+        radius: number,
+        thickness: number,
+        strength: number,
+    ): void;
 }
 
 /** The canvas controls the frame and supplies its ambient light once per frame. */
