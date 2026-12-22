@@ -476,6 +476,8 @@ timeline.step(input);
 
 The simulation needs three methods. `step(input)` advances it and returns what the game shows, like the hits. `getState()` returns a copy of everything that later steps depend on, and `setState()` restores it. `Clock`, `InputBuffer`, `RandomStreams` and the seeded generators have the same two methods for their part of the state.
 
+[Iron Clash](examples/iron_clash/replay.ts) uses it to rewind each knockout and repeat the last attack in slow motion. In training, hold **Z** to go back and play on from there. Press **F** to freeze the fight, then **,** and **.** to step through its frames.
+
 Call `timeline.capture()` after changing the simulation outside of `step()`, like its difficulty. By default it keeps at least the last 3600 steps, a minute at 60 steps per second. The same inputs have to give the same result, so use a fixed timestep and seeded random numbers.
 
 ## Collision detection

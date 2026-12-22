@@ -2,16 +2,41 @@ import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Arena } from "./arena";
 import {
     type Difficulty,
+    type Fighter,
     FPS,
     HEIGHT,
+    type Hit,
+    type Input,
     type Name,
     Round,
     WIDTH,
 } from "./combat";
 import { controls } from "./controls";
+import { Replay, type RoundTimeline } from "./replay";
 import { createSounds } from "./sound";
 import menu from "./menu.html?raw";
 import "./menu.css";
+
+/** What a fighter is doing, for frame by frame training. */
+function describe(f: Fighter) {
+    if (f.move) {
+        const { windup, recovery } = f.stats[f.move];
+        const part = f.active
+            ? "active"
+            : f.frame < windup
+              ? `windup ${f.frame}/${windup}`
+              : `recovery ${f.recoveryFrame}/${recovery}`;
+        return `${f.name}: ${f.move} ${part}`;
+    }
+    const state = f.stun
+        ? "hit " + f.stun
+        : f.blockstun
+          ? "block " + f.blockstun
+          : f.guarding
+            ? "guard"
+            : "ready";
+    return `${f.name}: ${state}`;
+}
 
 runOnLoad(async function () {
     const images = new Game.Preload();
@@ -44,7 +69,7 @@ runOnLoad(async function () {
         seed && Number.isFinite(Number(seed)) ? Number(seed) : undefined,
     );
     root.dataset.seed = String(random.seed);
-    const cpuRandom = random.get("cpu").next;
+    const cpuRandom = random.get("cpu");
     const arena = new Arena(images, random);
     const sounds = createSounds(random.get("sound").next);
     const stage = Game.getCanvasContainer();
@@ -61,6 +86,8 @@ runOnLoad(async function () {
     const hud = element("hud");
     const time = element("time");
     const call = element("call");
+    const tape = element("tape");
+    const [tapeLabel, tapeInfo] = tape.children;
     const panel = element("menu");
     const settings = element("settings");
     const help = element("help");
@@ -75,12 +102,18 @@ runOnLoad(async function () {
     const reset = element("reset");
     const change = element("change");
     const audio = element("sound");
+    const rewind = element("rewind");
+    pad.bind("rewind", rewind);
     const resume = element("continue");
     const player = element("player");
     const cpu = element("cpu");
     const health = hud.getElementsByTagName("progress");
 
     let round = new Round("Kael", cpuRandom);
+    let timeline: RoundTimeline = new Game.Timeline(round);
+    let replay: Replay | null = null;
+    let frozen = false;
+    let queued: Input["attack"];
     let wins = 0;
     let losses = 0;
     let number = 0;
@@ -101,6 +134,25 @@ runOnLoad(async function () {
 
     settings.onclick = () => showHelp(false);
     help.onclick = () => showHelp(true);
+
+    function showTape(label: string | null, info = "") {
+        tape.hidden = label === null;
+        if (tapeLabel.textContent !== label) tapeLabel.textContent = label;
+        if (tapeInfo.textContent !== info) tapeInfo.textContent = info;
+    }
+
+    function setFrozen(value: boolean) {
+        frozen = value;
+        queued = undefined;
+        arena.scene.paused = arena.camera.paused = value;
+        if (!value) showTape(null);
+    }
+
+    function stopReplay() {
+        replay?.skip();
+        replay = null;
+        setFrozen(false);
+    }
 
     function closeMenu() {
         pad.clear();
@@ -127,6 +179,8 @@ runOnLoad(async function () {
         call.textContent = "";
         select.hidden = false;
         pause.disabled = false;
+        rewind.hidden = true;
+        stopReplay();
         round = new Round("Kael", cpuRandom);
         arena.enter(round, true);
     }
@@ -150,9 +204,12 @@ runOnLoad(async function () {
         number++;
         select.hidden = true;
         hud.hidden = pause.disabled = false;
+        rewind.hidden = timedRounds;
+        stopReplay();
         round = new Round(name, cpuRandom);
         round.difficulty = difficulty;
         round.timed = timedRounds;
+        timeline = new Game.Timeline(round, { interval: 30 });
         arena.enter(round);
         player.className = name.toLowerCase();
         cpu.className = round.cpu.name.toLowerCase();
@@ -169,6 +226,7 @@ runOnLoad(async function () {
         if (paused) {
             closeMenu();
         } else {
+            setFrozen(false);
             paused = arena.camera.paused = arena.scene.paused = true;
             showMenu("Training", select.hidden ? "Resume" : "Back");
         }
@@ -189,6 +247,7 @@ runOnLoad(async function () {
         button.onclick = () => {
             difficulty = value;
             round.difficulty = value;
+            timeline.capture();
             level.textContent = "CPU · " + value;
             for (const option of choices.querySelectorAll("button")) {
                 option.setAttribute("aria-pressed", String(option === button));
@@ -202,6 +261,8 @@ runOnLoad(async function () {
         timedRounds = !timedRounds;
         timed.setAttribute("aria-pressed", String(timedRounds));
         round.timed = timedRounds;
+        rewind.hidden = timedRounds || !select.hidden;
+        timeline.capture();
         hud.classList.toggle("timed", timedRounds);
         status();
     };
@@ -226,6 +287,104 @@ runOnLoad(async function () {
     window.addEventListener("blur", () => {
         if (!paused) togglePause();
     });
+
+    function show(hits: readonly Hit[]) {
+        for (const hit of hits) {
+            arena.impact(hit);
+            if (hit.blocked) sounds.block();
+            else if (hit.kick) sounds.kick();
+            else sounds.punch();
+        }
+    }
+
+    function finishRound() {
+        setFrozen(false);
+        countdown = 0;
+        if (timedRounds && round.winner === round.player) wins++;
+        if (timedRounds && round.winner === round.cpu) losses++;
+        call.textContent = !round.winner
+            ? "Draw"
+            : round.time
+              ? "K.O."
+              : "Time!";
+        pause.disabled = true;
+        sounds.finish();
+    }
+
+    function nextRound() {
+        if (timedRounds && (wins === 2 || losses === 2)) {
+            call.textContent = "";
+            showMenu(wins === 2 ? "You win!" : "CPU wins", "Rematch");
+        } else start(round.player.name, false);
+    }
+
+    // Let the loser fall, then rewind to the last attack. A round that ran out
+    // of time has no final hit to show.
+    function updateEnd() {
+        const knockout = !round.player.health || !round.cpu.health;
+        if (!replay) {
+            endTime++;
+            if (!knockout) {
+                if (endTime >= (timedRounds ? 100 : 55)) nextRound();
+                return 1;
+            }
+            if (endTime < 45) return 1;
+            replay = new Replay(timeline, endTime);
+            arena.clearEffects();
+            arena.closeUp(true);
+            call.textContent = "";
+        }
+        const { direction } = replay;
+        const hits = replay.update();
+        endTime = replay.endTime;
+        show(hits);
+        if (hits.length && round.finished) sounds.finish();
+        showTape(
+            replay.rewinding ? "◀◀ Rewind" : "▶ Replay",
+            "Attack or Enter to skip",
+        );
+        const skip = (["punch", "kick", "special", "confirm"] as const).some(
+            (action) => keys.wasPressed(action),
+        );
+        if (skip || replay.done) {
+            stopReplay();
+            nextRound();
+        }
+        return direction;
+    }
+
+    // Go back in time and play on from there, even after a knockout.
+    function updateRewind() {
+        if (replay) arena.closeUp(false);
+        stopReplay();
+        timeline.seek(timeline.position - 2);
+        arena.clearEffects();
+        endTime = countdown = 0;
+        call.textContent = "";
+        pause.disabled = false;
+        const left = (timeline.position - timeline.start) / FPS;
+        showTape("◀◀ Rewind", `${left.toFixed(1)} s left`);
+    }
+
+    function updateFrozen(input: Input) {
+        queued = input.attack ?? queued;
+        if (keys.wasPressed("previous")) {
+            timeline.seek(timeline.position - 1);
+            arena.clearEffects();
+        } else if (keys.wasPressed("next")) {
+            const recorded = timeline.position < timeline.end;
+            show(
+                recorded && !queued
+                    ? (timeline.replay() ?? [])
+                    : timeline.step({ ...input, attack: queued }),
+            );
+            queued = undefined;
+        }
+        showTape(
+            "❚❚ Frame " + timeline.position,
+            describe(round.player) + "  ·  " + describe(round.cpu),
+        );
+    }
 
     choose();
     Game.addToGameLoop(() => {
@@ -276,37 +435,26 @@ runOnLoad(async function () {
             arena.update(round, 0, showBoxes);
             return;
         }
-        if (round.finished) {
-            endTime++;
-            if (endTime >= (timedRounds ? 100 : 55)) {
-                if (timedRounds && (wins === 2 || losses === 2)) {
-                    call.textContent = "";
-                    showMenu(wins === 2 ? "You win!" : "CPU wins", "Rematch");
-                } else start(round.player.name, false);
-                return;
-            }
+        let direction = 1;
+        const training = !timedRounds;
+        if (training && keys.isHeld("rewind")) {
+            updateRewind();
+            direction = -2;
+        } else if (replay || round.finished) {
+            direction = updateEnd();
         } else {
-            const hits = round.step(input);
-            for (const hit of hits) {
-                arena.impact(hit);
-                if (hit.blocked) sounds.block();
-                else if (hit.kick) sounds.kick();
-                else sounds.punch();
+            if (training && keys.wasPressed("freeze")) setFrozen(!frozen);
+            if (frozen) {
+                const before = timeline.position;
+                updateFrozen(input);
+                direction = timeline.position - before;
+            } else {
+                showTape(null);
+                show(timeline.step(input));
             }
-            if (round.finished) {
-                countdown = 0;
-                if (timedRounds && round.winner === round.player) wins++;
-                if (timedRounds && round.winner === round.cpu) losses++;
-                call.textContent = !round.winner
-                    ? "Draw"
-                    : round.time
-                      ? "K.O."
-                      : "Time!";
-                pause.disabled = true;
-                sounds.finish();
-            }
-            status();
+            if (round.finished) finishRound();
         }
-        arena.update(round, endTime, showBoxes);
+        status();
+        arena.update(round, endTime, showBoxes, direction);
     });
 });

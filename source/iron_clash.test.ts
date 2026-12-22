@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import {
     FLOOR,
     FPS,
@@ -8,10 +8,12 @@ import {
     type Input,
     type Name,
 } from "../examples/iron_clash/combat";
+import { Replay } from "../examples/iron_clash/replay";
+import { getTimeScale, setTimeScale } from "./game";
 import { RandomStreams } from "./random";
 import { Timeline } from "./timeline";
 
-function duel(random?: () => number) {
+function duel(random?: ConstructorParameters<typeof Round>[1]) {
     const round = new Round("Kael", random);
     round.player.x = 400;
     round.cpu.x = 530;
@@ -698,5 +700,72 @@ describe("Iron Clash rewind", () => {
         expect(r.finished).toBe(false);
         expect(r.player.health).toBeGreaterThan(0);
         expect(r.getState().opponent.level).toBe("Hard");
+    });
+});
+
+describe("Iron Clash knockout replay", () => {
+    afterEach(() => setTimeScale(1));
+
+    function knockout(steps = 200) {
+        const r = duel(new RandomStreams(8).get("cpu"));
+        r.difficulty = "Idle";
+        r.cpu.health = 1;
+        const timeline = new Timeline(r, { interval: 45 });
+        for (let i = 0; i < steps; i++) timeline.step({});
+        timeline.step({ attack: "kick" });
+        while (!r.finished) timeline.step({});
+        return { r, timeline };
+    }
+
+    test("rewinds to a second before the last contact, then repeats it slowly", () => {
+        const { r, timeline } = knockout();
+        const end = timeline.end;
+        const replay = new Replay(timeline, 30);
+        let last = end;
+        // The fall plays backwards first, then the fight.
+        while (replay.rewinding) {
+            expect(replay.update()).toEqual([]);
+            expect(timeline.position).toBeLessThanOrEqual(last);
+            if (timeline.position < end) expect(replay.endTime).toBe(0);
+            last = timeline.position;
+        }
+        expect(timeline.position).toBe(end - 60);
+        expect(r.finished).toBe(false);
+        expect(getTimeScale()).toBeLessThan(1);
+        const scales: number[] = [];
+        let hits = replay.update();
+        while (!hits.length) {
+            scales.push(getTimeScale());
+            hits = replay.update();
+        }
+        expect(hits[0]).toMatchObject({ move: "kick", blocked: false });
+        expect(timeline.position).toBe(end);
+        expect(r.finished).toBe(true);
+        expect(scales).toEqual([...scales].sort((a, b) => b - a));
+        expect(getTimeScale()).toBeLessThan(0.3);
+        while (!replay.done) expect(replay.update()).toEqual([]);
+        expect(replay.endTime).toBeGreaterThan(30);
+        expect(getTimeScale()).toBe(1);
+    });
+
+    test("a short round replays from its first step", () => {
+        const { timeline } = knockout(5);
+        const replay = new Replay(timeline, 10);
+        while (replay.rewinding) replay.update();
+        expect(timeline.position).toBe(0);
+        expect(timeline.end).toBeLessThan(60);
+    });
+
+    test("skipping returns to the end of the round in real time", () => {
+        for (const updates of [0, 5, 20, 40, 90]) {
+            const { r, timeline } = knockout();
+            const replay = new Replay(timeline, 30);
+            for (let i = 0; i < updates; i++) replay.update();
+            replay.skip();
+            expect(replay.done).toBe(true);
+            expect(timeline.position).toBe(timeline.end);
+            expect(r.finished).toBe(true);
+            expect(getTimeScale()).toBe(1);
+        }
     });
 });

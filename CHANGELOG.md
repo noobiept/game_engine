@@ -31,7 +31,8 @@ entries of 3.0.0 first.
   Press M for training settings or / for the controls and move list. Training
   offers an idle opponent, three CPU difficulties, visible hitboxes and timed rounds.
   Blocking briefly holds the defender, strong attacks are easier to punish, and the
-  CPU learns to block an attack you repeat.
+  CPU learns to block an attack you repeat. A knockout rewinds and shows the last
+  attack again in slow motion. In training, rewind with Z or freeze with F.
 - Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
   and `scaleY`. A sprite can carry a stretched beam without a second tween.
 - `Element.deltaX` and `deltaY` report local movement during the current

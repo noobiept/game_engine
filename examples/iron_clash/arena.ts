@@ -79,6 +79,7 @@ class Actor {
     constructor(
         readonly fighter: Fighter,
         images: Game.Preload,
+        private readonly selecting: boolean,
     ) {
         this.sheets = [fighter.name, fighter.name + "Moves"].map((id) => {
             const sheet = {
@@ -106,20 +107,23 @@ class Actor {
 
     update(tick: number, round: Round, endTime: number) {
         const f = this.fighter;
-        if (endTime) {
-            f.y = Math.min(FLOOR, f.y + 16);
+        // Only the drawing falls, so that rewinding also lifts it back up.
+        const drop = Math.min(FLOOR - f.y, 16 * endTime);
+        if (!this.selecting) {
+            f.art.y = drop;
             // The prone sprite is wider than the standing one.
-            if (!f.health)
-                f.art.x =
-                    (Math.max(134, Math.min(WIDTH - 134, f.x)) - f.x) *
-                    f.scaleX;
+            f.art.x =
+                endTime && !f.health
+                    ? (Math.max(134, Math.min(WIDTH - 134, f.x)) - f.x) *
+                      f.scaleX
+                    : 0;
         }
         // Advance on distance travelled. Backpedalling plays the steps in reverse.
         if (f.stride && f.y === FLOOR) {
             this.distance += f.deltaX * f.scaleX;
         }
         const frame = pose(f, tick, this.distance, round, endTime);
-        const lift = FLOOR - f.y;
+        const lift = FLOOR - f.y - drop;
         for (const [index, { sprite, reflection }] of this.sheets.entries()) {
             sprite.visible = reflection.visible =
                 index === (frame >= 32 ? 1 : 0);
@@ -199,6 +203,7 @@ export class Arena {
     readonly effects = new Game.Container();
     private readonly rain: Game.ParticleEmitter;
     private actors: Actor[] = [];
+    private fighters: Fighter[] = [];
     readonly camera: Game.Camera;
     private tick = 0;
 
@@ -226,17 +231,14 @@ export class Arena {
 
     enter(round: Round, selecting = false) {
         this.scene.removeAllChildren();
-        this.effects.destroyAllChildren();
+        this.clearEffects();
         this.effects.timeScale = 1;
-        this.camera.shake({ duration: 0, intensity: 0 });
         this.camera.zoom = 1;
         this.camera.x = WIDTH / 2;
         this.camera.y = HEIGHT / 2;
-        this.camera.follow(selecting ? null : [round.player, round.cpu], {
-            offsetY: -165,
-            damping: 7,
-            fit: { minZoom: 1, maxZoom: 1.12, padding: 148 },
-        });
+        this.fighters = [round.player, round.cpu];
+        if (selecting) this.camera.follow(null);
+        else this.closeUp(false);
         this.actors = [round.player, round.cpu].map((f, index) => {
             if (selecting) {
                 f.x = WIDTH * (index ? 0.75 : 0.25);
@@ -244,10 +246,26 @@ export class Arena {
                 f.art.scaleX = f.art.scaleY = 1.25;
             }
             this.scene.addChild(f);
-            return new Actor(f, this.images);
+            return new Actor(f, this.images, selecting);
         });
         this.scene.addChild(this.effects, this.rain);
         this.update(round, 0, false);
+    }
+
+    /** Move in on the last exchange, or show both fighters with room to move. */
+    closeUp(enabled: boolean) {
+        this.camera.follow(this.fighters, {
+            offsetY: enabled ? -120 : -165,
+            damping: 7,
+            fit: enabled
+                ? { minZoom: 1.3, maxZoom: 1.7, padding: 130 }
+                : { minZoom: 1, maxZoom: 1.12, padding: 148 },
+        });
+    }
+
+    clearEffects() {
+        this.effects.destroyAllChildren();
+        this.camera.shake({ duration: 0, intensity: 0 });
     }
 
     impact({ x, y, kick, blocked, move }: Hit) {
@@ -298,11 +316,15 @@ export class Arena {
         Game.getCanvas().debug.showCollisions = enabled;
     }
 
-    update(round: Round, endTime: number, boxes: boolean) {
+    /** Pass a negative direction to play the animations backwards. */
+    update(round: Round, endTime: number, boxes: boolean, direction = 1) {
         this.showBoxes(boxes && !round.finished);
         // Let the final impact linger while the rematch countdown runs at full speed.
-        this.effects.timeScale = round.finished && endTime < 16 ? 0.35 : 1;
-        if (!round.freeze) this.tick++;
+        this.effects.timeScale =
+            round.finished && endTime < 16 && Game.getTimeScale() === 1
+                ? 0.35
+                : 1;
+        if (!round.freeze) this.tick += direction;
         for (const [i, actor] of this.actors.entries()) {
             actor.update(this.tick + i * 13, round, endTime);
         }

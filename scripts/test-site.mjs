@@ -147,6 +147,41 @@ async function checkIronClash(page) {
     await press("l");
     await page.clock.runFor(600);
     assert.equal(await health.getAttribute("value"), "68");
+    // Rewind to before the special, then freeze and step through a kick.
+    const tape = page.locator("#tape");
+    await page.keyboard.down("z");
+    await page.clock.runFor(500);
+    assert.match(await tape.innerText(), /Rewind/);
+    await page.keyboard.up("z");
+    await page.clock.runFor(32);
+    assert.equal(await health.getAttribute("value"), "88");
+    assert.ok(await tape.isHidden());
+    await page.clock.runFor(500); // Finish the sweep that came before it.
+    await press("f");
+    await press("k");
+    for (let i = 0; i < 3; i++) await press(".");
+    assert.match(await tape.innerText(), /Lian: kick windup 2\/18/);
+    await press(",");
+    assert.match(await tape.innerText(), /Lian: kick windup 1\/18/);
+    await press("f");
+    // A knockout rewinds, repeats the last attack in slow motion and moves on.
+    const call = page.locator("#call");
+    for (let i = 0; i < 12 && (await call.innerText()) !== "K.O."; i++) {
+        await press("l");
+        await page.clock.runFor(650);
+    }
+    assert.equal(await health.getAttribute("value"), "0");
+    const seen = [];
+    for (let i = 0; i < 40; i++) {
+        await page.clock.runFor(250);
+        const label = (await tape.isVisible())
+            ? (await tape.innerText()).match(/Rewind|Replay/)[0]
+            : null;
+        if (label && seen.at(-1) !== label) seen.push(label);
+        if (seen.length === 2 && !label) break;
+    }
+    assert.deepEqual(seen, ["Rewind", "Replay"]);
+    assert.equal(await health.getAttribute("value"), "100");
     await press("r");
     assert.equal(await health.getAttribute("value"), "100");
     await press("h");

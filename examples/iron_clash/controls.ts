@@ -31,6 +31,10 @@ export function controls(parent: HTMLElement) {
         hard: "Digit4",
         reset: "KeyR",
         boxes: "KeyH",
+        rewind: "KeyZ",
+        freeze: "KeyF",
+        previous: "Comma",
+        next: "Period",
         kael: "Digit1",
         lian: "Digit2",
         confirm: "Enter",
@@ -75,5 +79,5 @@ export function controls(parent: HTMLElement) {
                     : undefined,
         };
     }
-    return { keys, read, clear };
+    return { keys, read, clear, bind: keys.bindButton.bind(keys) };
 }
