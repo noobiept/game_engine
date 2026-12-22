@@ -214,13 +214,18 @@ export interface PlayOptions {
      * A slightly different one each time keeps a sound that's often repeated from getting boring.
      */
     rate?: number;
+    /**
+     * Where it comes from: `-1` is the left, `0` the middle (the default) and `1` the right. Values beyond the sides
+     * count as the side, like the position of something that's off the screen. It's as loud everywhere.
+     */
+    pan?: number;
 }
 
 /**
  * Play a sound.
  *
  * @param audioBuffer The audio buffer of the sound we want to play.
- * @param options Optional playback options (loop, per-sound volume and rate).
+ * @param options Optional playback options (loop, per-sound volume, rate and pan).
  * @return A `SoundInstance` you can use to control the playback, or `null` if it wasn't possible to play the sound
  *         (audio isn't available, or `audioBuffer` isn't an audio buffer, like for a file that failed to load).
  */
@@ -310,6 +315,10 @@ export class SoundInstance {
     protected _gain: GainNode;
     protected _source: AudioBufferSourceNode | null;
 
+    protected _master: GainNode;
+    protected _panner: StereoPannerNode | null; // only when it isn't in the middle
+    protected _pan: number;
+
     protected _loop: boolean;
     protected _rate: number;
     protected _playing: boolean;
@@ -329,6 +338,11 @@ export class SoundInstance {
         this._gain = ctx.createGain();
         this._gain.gain.value = options?.volume ?? 1;
         this._gain.connect(master);
+
+        this._master = master;
+        this._panner = null;
+        this._pan = 0;
+        this.pan = options?.pan ?? 0;
 
         this._loop = options?.loop ?? false;
         this._playing = false;
@@ -462,6 +476,47 @@ export class SoundInstance {
 
     get rate() {
         return this._rate;
+    }
+
+    /**
+     * Where it comes from, from the left (`-1`) to the right (`1`), see `PlayOptions.pan`.
+     */
+    set pan(pan: number) {
+        if (Number.isNaN(pan)) {
+            throw new RangeError("Expected a number for the pan of a sound.");
+        }
+
+        this._pan = Math.max(-1, Math.min(pan, 1));
+
+        if (this._pan !== 0) {
+            this._panner ??= this._addPanner();
+        }
+
+        if (this._panner) {
+            this._panner.pan.value = this._pan;
+        }
+    }
+
+    get pan() {
+        return this._pan;
+    }
+
+    /**
+     * Put a panner between the sound and the master gain.
+     */
+    protected _addPanner() {
+        const panner = this._ctx.createStereoPanner();
+        const level = this._ctx.createGain();
+
+        // a panner splits the power of a mono sound between both sides, so in the middle it'd be quieter than without it
+        level.gain.value = this._buffer.numberOfChannels === 1 ? Math.SQRT2 : 1;
+
+        this._gain.disconnect();
+        this._gain.connect(panner);
+        panner.connect(level);
+        level.connect(this._master);
+
+        return panner;
     }
 
     /**

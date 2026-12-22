@@ -218,6 +218,13 @@ Play a sound faster and higher, or slower and lower, with `rate`. A slightly dif
 Game.Sound.play(hit, { rate: 0.95 + Math.random() * 0.1 });
 ```
 
+Let a sound come from where it happens with `pan`, from `-1` (left) to `1` (right). It's as loud everywhere, and can move while it plays:
+
+```ts
+const { x } = camera.worldToScreen(enemy.x, enemy.y);
+const engine = Game.Sound.play(rumble, { pan: (2 * x) / canvas.width - 1 });
+```
+
 The sounds pause while the page is hidden, like the game loop (see `Game.Sound.setPauseWhenHidden()`). Browsers only play audio after the player interacts with the page, so the sounds played before that (the music, when the game starts) start on the first key press, click or touch.
 
 ## Sprites and animation
