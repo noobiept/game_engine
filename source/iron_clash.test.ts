@@ -8,7 +8,7 @@ import {
     type Input,
     type Name,
 } from "../examples/iron_clash/combat";
-import { Replay } from "../examples/iron_clash/replay";
+import { Replay, Rewind } from "../examples/iron_clash/replay";
 import { getTimeScale, setTimeScale } from "./game";
 import { RandomStreams } from "./random";
 import { Timeline } from "./timeline";
@@ -913,6 +913,63 @@ describe("Iron Clash knockout replay", () => {
         while (!replay.done) expect(replay.update()).toEqual([]);
         expect(replay.endTime).toBeGreaterThan(30);
         expect(getTimeScale()).toBe(1);
+    });
+
+    test("the rewind speeds up and slows down gradually", () => {
+        const { timeline } = knockout();
+        const replay = new Replay(timeline, 45);
+        const speeds: number[] = [];
+        while (replay.rewinding) {
+            replay.update();
+            if (replay.rewinding) speeds.push(-replay.direction);
+        }
+        expect(speeds[0]).toBeLessThan(0.5);
+        expect(Math.max(...speeds)).toBeGreaterThan(2.5);
+        expect(speeds.at(-1)).toBeLessThan(1);
+        for (let i = 1; i < speeds.length; i++)
+            expect(Math.abs(speeds[i] - speeds[i - 1])).toBeLessThan(0.6);
+        // Nothing moves in the first part of the fall, so it doesn't wait for that.
+        expect(speeds.length).toBeLessThan(60);
+    });
+
+    test("rewinding by hand lifts the fighter up before it goes back into the fight", () => {
+        const { r, timeline } = knockout();
+        const rewind = new Rewind(timeline, 45, 2);
+        let lifting = 0;
+        for (; rewind.endTime > 0; lifting++) {
+            expect(timeline.position).toBe(timeline.end);
+            const { endTime } = rewind;
+            rewind.update();
+            expect(rewind.endTime).toBeLessThan(endTime);
+            if (lifting) expect(endTime - rewind.endTime).toBeLessThan(2);
+        }
+        expect(lifting).toBeGreaterThan(12);
+        for (let i = 0; i < 20; i++) rewind.update();
+        expect(timeline.position).toBeLessThan(timeline.end - 20);
+        expect(r.finished).toBe(false);
+    });
+
+    test("rewinding by hand in the middle of a fight responds at once", () => {
+        const { timeline } = knockout();
+        timeline.seek(timeline.end - 10);
+        const { position } = timeline;
+        const rewind = new Rewind(timeline, 0, 2);
+        for (let i = 1; i <= 20; i++) {
+            rewind.update();
+            expect(timeline.position).toBe(position - 2 * i);
+        }
+    });
+
+    test("rewinding by hand stops at the start of the recording", () => {
+        const { timeline } = knockout(5);
+        timeline.seek(10);
+        const rewind = new Rewind(timeline, 0, 2);
+        for (let i = 0; i < 40; i++) {
+            const { position } = timeline;
+            rewind.update();
+            expect(position - timeline.position).toBeLessThanOrEqual(2);
+        }
+        expect(timeline.position).toBe(timeline.start);
     });
 
     test("a short round replays from its first step", () => {

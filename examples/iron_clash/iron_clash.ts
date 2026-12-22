@@ -13,7 +13,7 @@ import {
 } from "./combat";
 import { controls } from "./controls";
 import { moveFocus } from "./navigation";
-import { Replay, type RoundTimeline } from "./replay";
+import { Replay, Rewind, type RoundTimeline } from "./replay";
 import { createSounds } from "./sound";
 import menu from "./menu.html?raw";
 import "./menu.css";
@@ -112,6 +112,7 @@ runOnLoad(async function () {
     let round = new Round("Kael", cpuRandom);
     let timeline: RoundTimeline = new Game.Timeline(round);
     let replay: Replay | null = null;
+    let rewinding: Rewind | null = null; // By hand, while the button is held.
     let frozen = false;
     let queued: Input["attack"];
     let wins = 0;
@@ -150,7 +151,7 @@ runOnLoad(async function () {
 
     function stopReplay() {
         replay?.skip();
-        replay = null;
+        replay = rewinding = null;
         setFrozen(false);
     }
 
@@ -372,8 +373,8 @@ runOnLoad(async function () {
             arena.closeUp(true);
             call.textContent = "";
         }
-        const { direction } = replay;
         const hits = replay.update();
+        const { direction } = replay;
         endTime = replay.endTime;
         show(hits);
         if (hits.length && round.finished) sounds.finish();
@@ -393,15 +394,22 @@ runOnLoad(async function () {
 
     // Go back in time and play on from there, even after a knockout.
     function updateRewind() {
-        if (replay) arena.closeUp(false);
-        stopReplay();
-        timeline.seek(timeline.position - 2);
+        if (!rewinding) {
+            rewinding = new Rewind(timeline, endTime, 2);
+            if (replay) arena.closeUp(false);
+            replay?.leave();
+            replay = null;
+            setFrozen(false);
+        }
+        rewinding.update();
+        endTime = rewinding.endTime;
         arena.clearEffects();
-        endTime = countdown = 0;
-        call.textContent = "";
-        pause.disabled = false;
+        countdown = 0;
+        if (!round.finished) call.textContent = "";
+        pause.disabled = round.finished;
         const left = (timeline.position - timeline.start) / FPS;
         showTape("◀◀ Rewind", `${left.toFixed(1)} s left`);
+        return -rewinding.moved;
     }
 
     function updateFrozen(input: Input) {
@@ -485,9 +493,10 @@ runOnLoad(async function () {
         }
         let direction = 1;
         const training = !timedRounds;
-        if (training && keys.isHeld("rewind")) {
-            updateRewind();
-            direction = -2;
+        const held = training && keys.isHeld("rewind");
+        if (!held) rewinding = null;
+        if (held) {
+            direction = updateRewind();
         } else if (replay || round.finished) {
             direction = updateEnd();
         } else {

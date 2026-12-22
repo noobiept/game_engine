@@ -172,13 +172,27 @@ async function checkIronClash(page) {
     await press(",");
     assert.match(await tape.innerText(), /Lian: kick windup 1\/18/);
     await press("f");
-    // A knockout rewinds, repeats the last attack in slow motion and moves on.
     const call = page.locator("#call");
-    for (let i = 0; i < 12 && (await call.innerText()) !== "K.O."; i++) {
-        await press("l");
-        await page.clock.runFor(650);
-    }
+    const knockOut = async () => {
+        for (let i = 0; i < 12 && (await call.innerText()) !== "K.O."; i++) {
+            await press("l");
+            await page.clock.runFor(650);
+        }
+        assert.equal(await health.getAttribute("value"), "0");
+    };
+    // Rewinding after a knockout first lifts the loser up, then goes back into the fight.
+    await knockOut();
+    await page.keyboard.down("z");
+    await page.clock.runFor(150);
+    assert.match(await tape.innerText(), /Rewind/);
     assert.equal(await health.getAttribute("value"), "0");
+    await page.clock.runFor(1000);
+    assert.notEqual(await health.getAttribute("value"), "0");
+    await page.keyboard.up("z");
+    await page.clock.runFor(1000);
+    assert.ok(await tape.isHidden());
+    // A knockout rewinds, repeats the last attack in slow motion and moves on.
+    await knockOut();
     const seen = [];
     for (let i = 0; i < 40; i++) {
         await page.clock.runFor(250);

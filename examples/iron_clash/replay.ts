@@ -2,20 +2,62 @@ import { setTimeScale, type Timeline } from "../../source/index";
 import type { Hit, Input, RoundState } from "./combat";
 
 const LEAD = 60; // Steps shown before the last contact, enough for a combo.
-const REWIND_SPEED = 3; // Steps back per update.
 const FALL = 60;
 
+// How far a rewind goes back per update: slowly at first, a bit further each time, and slower again before it stops.
+const SLOWEST = 0.3;
+const FASTEST = 3;
+const ACCELERATION = 0.07;
+const BRAKING = 0.18;
+// From here on a fighter who fell lies still, so a rewind can start at this moment without a visible jump.
+const STILL = 16;
+
 export type RoundTimeline = Timeline<Input, RoundState, Hit[]>;
+
+/** Goes back in time: through the fall after a knockout, and then through the fight. */
+export class Rewind {
+    private speed: number;
+    private position: number; // In steps, with the updates of the fall after the last one.
+    /** How far the last update went back. */
+    moved = 0;
+
+    constructor(
+        private readonly timeline: RoundTimeline,
+        public endTime: number,
+        private readonly fastest = FASTEST,
+    ) {
+        this.endTime = Math.min(endTime, STILL);
+        this.position = timeline.position + this.endTime;
+        // Only someone lying still needs a slow start.
+        this.speed = this.endTime ? SLOWEST : fastest;
+    }
+
+    update(from = this.timeline.start) {
+        const { timeline } = this;
+        const left = this.position - from;
+        this.moved = Math.min(this.speed, SLOWEST + left * BRAKING, left);
+        this.position -= this.moved;
+        this.speed = Math.min(this.fastest, this.speed + ACCELERATION);
+        this.endTime = Math.max(0, this.position - timeline.end);
+        // The fight only has whole steps.
+        const step = Math.round(this.position);
+        if (step < timeline.position) timeline.seek(step);
+    }
+}
 
 // Play a knockout backwards, then again in slow motion. The fight ends on the
 // step of the last contact, and `endTime` counts the updates of the fall after it.
 export class Replay {
     private phase: "rewind" | "fight" | "fall" | "done" = "rewind";
 
+    private readonly rewind: Rewind;
+
     constructor(
         private readonly timeline: RoundTimeline,
         public endTime: number,
-    ) {}
+    ) {
+        this.rewind = new Rewind(timeline, endTime);
+    }
 
     get rewinding() {
         return this.phase === "rewind";
@@ -25,9 +67,9 @@ export class Replay {
         return this.phase === "done";
     }
 
-    /** How far the animations move on in this update. */
+    /** How far the animations moved on in the last update. */
     get direction() {
-        return this.rewinding ? -REWIND_SPEED : 1;
+        return this.rewinding ? -this.rewind.moved : 1;
     }
 
     /** Advance by one update of the game, and return the hits to show. */
@@ -35,11 +77,8 @@ export class Replay {
         const { timeline } = this;
         if (this.phase === "rewind") {
             const from = Math.max(timeline.start, timeline.end - LEAD);
-            if (this.endTime > 0) {
-                this.endTime = Math.max(0, this.endTime - REWIND_SPEED);
-            } else {
-                timeline.seek(Math.max(from, timeline.position - REWIND_SPEED));
-            }
+            this.rewind.update(from);
+            this.endTime = this.rewind.endTime;
             if (timeline.position === from) {
                 this.phase = "fight";
                 this.slowDown();
@@ -59,6 +98,11 @@ export class Replay {
 
     skip() {
         this.timeline.seek(this.timeline.end);
+        this.leave();
+    }
+
+    /** Stop at the moment it's showing. */
+    leave() {
         this.phase = "done";
         setTimeScale(1);
     }

@@ -143,12 +143,10 @@ class Actor {
         const drop = Math.min(FLOOR - f.y, 16 * endTime);
         if (!this.selecting) {
             f.art.y = drop;
-            // The prone sprite is wider than the standing one.
-            f.art.x =
-                endTime && !f.health
-                    ? (Math.max(134, Math.min(WIDTH - 134, f.x)) - f.x) *
-                      f.scaleX
-                    : 0;
+            // The prone sprite is wider than the standing one, so it moves away from the edge during the fall.
+            const room = Math.max(134, Math.min(WIDTH - 134, f.x)) - f.x;
+            const fallen = f.health ? 0 : Math.min(1, endTime / 10);
+            f.art.x = room * fallen * f.scaleX;
         }
         // Advance on distance travelled. Backpedalling plays the steps in reverse.
         if (f.stride && f.y === FLOOR) {
@@ -290,6 +288,8 @@ export class Arena {
     private actors: Actor[] = [];
     private fighters: Fighter[] = [];
     readonly camera: Game.Camera;
+    private closeness = 0; // From both fighters with room to move (0) to a close-up (1).
+    private closingUp = false;
     private tick = 0;
 
     constructor(
@@ -323,8 +323,10 @@ export class Arena {
         this.camera.x = WIDTH / 2;
         this.camera.y = HEIGHT / 2;
         this.fighters = [round.player, round.cpu];
-        if (selecting) this.camera.follow(null);
-        else this.closeUp(false);
+        this.camera.follow(null);
+        this.closingUp = false;
+        this.closeness = 0;
+        if (!selecting) this.frameFighters();
         this.actors = [round.player, round.cpu].map((f, index) => {
             if (selecting) {
                 f.x = WIDTH * (index ? 0.75 : 0.25);
@@ -340,12 +342,29 @@ export class Arena {
 
     /** Move in on the last exchange, or show both fighters with room to move. */
     closeUp(enabled: boolean) {
+        this.closingUp = enabled;
+    }
+
+    // The damping alone starts a big move with a jolt.
+    private updateCloseness() {
+        const target = this.closingUp ? 1 : 0;
+        if (this.closeness === target) return;
+        const change = target - this.closeness;
+        this.closeness += Math.sign(change) * Math.min(Math.abs(change), 0.03);
+        this.frameFighters();
+    }
+
+    private frameFighters() {
+        const mix = (far: number, near: number) =>
+            far + (near - far) * this.closeness;
         this.camera.follow(this.fighters, {
-            offsetY: enabled ? -120 : -165,
+            offsetY: mix(-165, -120),
             damping: 7,
-            fit: enabled
-                ? { minZoom: 1.3, maxZoom: 1.7, padding: 130 }
-                : { minZoom: 1, maxZoom: 1.12, padding: 148 },
+            fit: {
+                minZoom: mix(1, 1.3),
+                maxZoom: mix(1.12, 1.7),
+                padding: mix(148, 130),
+            },
         });
     }
 
@@ -423,6 +442,7 @@ export class Arena {
     /** Pass a negative direction to play the animations backwards. */
     update(round: Round, endTime: number, boxes: boolean, direction = 1) {
         this.showBoxes(boxes && !round.finished);
+        this.updateCloseness();
         // Let the final impact linger while the rematch countdown runs at full speed.
         this.effects.timeScale =
             round.finished && endTime < 16 && Game.getTimeScale() === 1
