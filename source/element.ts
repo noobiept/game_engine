@@ -81,6 +81,15 @@ export abstract class Element extends EventDispatcher {
     blend: BlendMode;
     /** Allow a camera to skip this canvas child's drawing outside its collision bounds. */
     cullable = false;
+    /**
+     * How much the camera's moves affect this canvas child, to give the scene depth: 1 moves with the world (the
+     * default), less is farther away, more is closer than the world, and 0 stays in place on the screen (a score).
+     *
+     * Everything lines up when the camera is where it starts: centered on half the canvas' size, without zoom. Zooming
+     * in moves the camera closer, so what's closer grows faster, and is gone once the camera passes it. Collisions
+     * stay in world coordinates. Give a light the same value as what it's on.
+     */
+    parallax = 1;
     /** Show a manually tested shape in the collision overlay with this color. */
     debugColor?: string;
     visible: boolean; // whether the element is drawn or not
@@ -738,6 +747,7 @@ export abstract class Element extends EventDispatcher {
         element.category = this.category;
         element.collidesWith = this.collidesWith;
         element.cullable = this.cullable;
+        element.parallax = this.parallax;
         element.debugColor = this.debugColor;
         element.logicEnabled = this.logicEnabled;
     }

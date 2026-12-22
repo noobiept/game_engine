@@ -8,6 +8,7 @@ import {
     type Renderer,
     type RendererInfo,
 } from "./renderer/renderer.js";
+import type { Vector } from "./vector.js";
 import * as Utilities from "@drk4/utilities";
 
 /**
@@ -318,7 +319,6 @@ export class Canvas {
             throw new Error("This canvas is already drawing a frame.");
         }
         const renderer = this._renderer;
-        const length = this._children.length;
         this._drawing = true;
 
         try {
@@ -345,31 +345,22 @@ export class Canvas {
                 renderer.restore();
             }
 
-            const camera = this.camera;
-            if (camera) renderer.save();
-            try {
-                camera?._apply(renderer);
-                for (let a = 0; a < length; a++) {
-                    const element = this._children[a];
-                    if (!element.visible) continue;
-                    if (
-                        camera &&
-                        element.cullable &&
-                        !camera.isVisible(element.toAxisAligned())
-                    )
-                        continue;
-                    element.draw(renderer);
-                }
-                const debug = this.debug;
-                if (
-                    debug.showCollisions ||
-                    debug.showBounds ||
-                    debug.showOrigins
-                ) {
-                    drawDebug(renderer, this._children, debug);
-                }
-            } finally {
-                if (camera) renderer.restore();
+            const { camera, debug } = this;
+            this._drawLayers((element) => {
+                const visible =
+                    element.visible &&
+                    (!camera ||
+                        !element.cullable ||
+                        camera.isVisible(
+                            element.toAxisAligned(),
+                            element.parallax,
+                        ));
+                if (visible) element.draw(renderer);
+            });
+            if (debug.showCollisions || debug.showBounds || debug.showOrigins) {
+                this._drawLayers((element) =>
+                    drawDebug(renderer, [element], debug),
+                );
             }
 
             if (afterChildren) {
@@ -390,6 +381,34 @@ export class Canvas {
     }
 
     /**
+     * Go through the children, with each one's view of the camera. The ones that the camera has passed are skipped.
+     */
+    private _drawLayers(draw: (element: Element) => void) {
+        const { camera, _renderer: renderer } = this;
+        const { length } = this._children;
+        let parallax: number | undefined; // the one of the current view
+
+        if (camera) renderer.save();
+        try {
+            for (let a = 0; a < length; a++) {
+                const element = this._children[a];
+                if (camera && element.parallax !== parallax) {
+                    if (parallax !== undefined) {
+                        renderer.restore();
+                        renderer.save();
+                    }
+                    parallax = element.parallax;
+                    camera._apply(renderer, parallax);
+                }
+                if (!camera || camera.zoomAt(element.parallax) > 0)
+                    draw(element);
+            }
+        } finally {
+            if (camera) renderer.restore();
+        }
+    }
+
+    /**
      * Convert a mouse or pointer event's client coordinates into this canvas' drawing coordinates.
      * Accounts for the canvas' offset and CSS scale on each axis. With no layout, one client pixel is one canvas pixel.
      */
@@ -406,10 +425,39 @@ export class Canvas {
         };
     }
 
-    /** Convert client coordinates to world coordinates, including the camera view. */
-    clientToWorld(clientX: number, clientY: number) {
+    /** Convert client coordinates to world coordinates, including the camera view (of an element's `parallax`). */
+    clientToWorld(clientX: number, clientY: number, parallax = 1) {
         const point = this.clientToCanvas(clientX, clientY);
-        return this.camera?.screenToWorld(point.x, point.y) ?? point;
+        return this.camera?.screenToWorld(point.x, point.y, parallax) ?? point;
+    }
+
+    /**
+     * The elements drawn at a point of the page, the ones in front first.
+     * @internal
+     */
+    _getChildrenAt(clientX: number, clientY: number) {
+        const point = this.clientToCanvas(clientX, clientY);
+
+        return this._children
+            .slice()
+            .reverse()
+            .flatMap((element) => {
+                const position = this._toLayer(element, point);
+                return position
+                    ? element.intersect(position.x, position.y)
+                    : [];
+            });
+    }
+
+    /**
+     * A point of the canvas, in the coordinates of a child. There's none if the camera has passed it.
+     */
+    private _toLayer({ parallax }: Element, point: Vector) {
+        const { camera } = this;
+        if (!camera) return point;
+        return camera.zoomAt(parallax) > 0
+            ? camera.screenToWorld(point.x, point.y, parallax)
+            : null;
     }
 
     /**
@@ -420,15 +468,17 @@ export class Canvas {
     mouseClickEvents(event: MouseEvent) {
         // go through a copy, since the listeners can add/remove elements
         const elements = this._children.slice();
-        const { x, y } = this.clientToWorld(event.clientX, event.clientY);
+        const point = this.clientToCanvas(event.clientX, event.clientY);
 
         // find the element on the x/y position
         for (let a = elements.length - 1; a >= 0; a--) {
             const element = elements[a];
+            const position = this._toLayer(element, point);
 
             if (
+                position &&
                 element._parent_canvas === this &&
-                element.mouseClickEvents(x, y, event)
+                element.mouseClickEvents(position.x, position.y, event)
             ) {
                 break;
             }

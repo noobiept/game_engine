@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import * as Game from "./game";
 import * as CollisionDetection from "./collision-detection/collision_detection";
 import { Camera } from "./camera";
 import { Canvas } from "./canvas";
 import { Rectangle } from "./rectangle";
+import type { Renderer } from "./renderer/renderer";
 import { stubCanvasContext } from "../tests/helpers";
+import { resetGame, stubAnimationFrames } from "./testing";
 
 const dimensions = { width: 200, height: 100 };
 afterEach(() => vi.restoreAllMocks());
@@ -90,4 +93,212 @@ test("camera affects drawing, culling and picking while world coordinates stay f
     canvas.logic(0.1);
     expect(camera.screenToWorld(180, 34)).toEqual({ x: 140, y: 42 });
     expect(box.x).toBe(140);
+});
+
+describe("parallax", () => {
+    const world = { x: 0, y: 0, ...dimensions };
+
+    test("moves and zooms what's far away less, and what's close more", () => {
+        const camera = new Camera(dimensions);
+        const point = (parallax: number) =>
+            camera.worldToScreen(100, 50, parallax);
+        // Everything lines up where the camera starts.
+        for (const parallax of [0, 0.3, 1, 2])
+            expect(point(parallax)).toEqual({ x: 100, y: 50 });
+        camera.x += 20;
+        camera.y -= 10;
+        expect(point(0)).toEqual({ x: 100, y: 50 });
+        expect(point(0.5)).toEqual({ x: 90, y: 55 });
+        expect(point(1)).toEqual(camera.worldToScreen(100, 50));
+        expect(point(2)).toEqual({ x: 60, y: 70 });
+
+        camera.x -= 20;
+        camera.y += 10;
+        camera.zoom = 1.5;
+        const size = (parallax: number) =>
+            camera.worldToScreen(101, 50, parallax).x - point(parallax).x;
+        // Like moving closer: it's half as far from the middle distance as the zoom says.
+        expect(size(0)).toBe(1);
+        expect(size(0.5)).toBeCloseTo(1.2);
+        expect(size(1)).toBeCloseTo(1.5);
+        expect(size(2)).toBeCloseTo(3);
+        // Straight lines through the depth stay straight: these three points are on one.
+        camera.x += 10;
+        const [far, middle, near] = [0.5, 1, 1.5].map((parallax) =>
+            camera.worldToScreen(100 + 40 * parallax, 40 * parallax, parallax),
+        );
+        const slope = (a: typeof far, b: typeof far) =>
+            (b.y - a.y) / (b.x - a.x);
+        expect(slope(far, middle)).toBeCloseTo(slope(middle, near));
+    });
+
+    test("a layer as big as the camera's bounds always covers the view, and only just", () => {
+        const camera = new Camera({ ...dimensions, bounds: world, zoom: 1.6 });
+        camera.x = 9999;
+        camera.y = -9999;
+        camera.update(0);
+        for (const parallax of [0, 0.25, 1, 1.5, 2.5]) {
+            const { x, y } = camera.worldToScreen(200, 0, parallax);
+            expect(x).toBeCloseTo(200);
+            expect(y).toBeCloseTo(0);
+            const other = camera.worldToScreen(0, 100, parallax);
+            expect(other.x).toBeLessThanOrEqual(1e-9);
+            expect(other.y).toBeGreaterThanOrEqual(100 - 1e-9);
+        }
+    });
+
+    test("converts back from the screen, and shakes with the distance", () => {
+        const camera = new Camera({
+            ...dimensions,
+            zoom: 2,
+            random: () => 1,
+        });
+        camera.x = 70;
+        camera.shake({ duration: 2, intensity: 8 });
+        camera.update(1);
+        for (const parallax of [0, 0.4, 1, 1.3]) {
+            const { x, y } = camera.worldToScreen(33, 44, parallax);
+            const back = camera.screenToWorld(x, y, parallax);
+            expect(back.x).toBeCloseTo(33);
+            expect(back.y).toBeCloseTo(44);
+        }
+        expect(camera.worldToScreen(33, 44, 0)).toEqual({ x: 33, y: 44 });
+    });
+
+    test("elements are drawn, culled, outlined and clicked where their layer is", () => {
+        stubCanvasContext();
+        CollisionDetection.init();
+        const canvas = new Canvas(dimensions);
+        const camera = (canvas.camera = new Camera({
+            ...dimensions,
+            zoom: 2,
+        }));
+        camera.x = 150;
+        const make = (parallax: number, color: string) => {
+            const box = new Rectangle({
+                x: 60,
+                y: 50,
+                width: 10,
+                height: 10,
+                color,
+            });
+            box.parallax = parallax;
+            box.cullable = true;
+            const click = vi.fn();
+            box.addEventListener("click", click);
+            canvas.addChild(box);
+            return { box, click, draw: vi.spyOn(box, "draw") };
+        };
+        // It's off the screen on the left, unless the camera doesn't move it.
+        const player = make(1, "red");
+        const score = make(0, "blue");
+        const cloud = make(0.1, "white");
+
+        // Where each one is drawn, from its own transform.
+        const { _renderer: renderer } = canvas as unknown as {
+            _renderer: Renderer;
+        };
+        const scale = vi.spyOn(renderer, "scale");
+        const translate = vi.spyOn(renderer, "translate");
+        const place = (box: Rectangle) => {
+            const [zoom] = scale.mock.lastCall ?? [NaN];
+            const [x, y] = translate.mock.lastCall ?? [NaN, NaN];
+            return { x: (box.x + x) * zoom, y: (box.y + y) * zoom };
+        };
+        const drawn = new Map<Rectangle, { x: number; y: number }>();
+        for (const { box, draw } of [player, score, cloud])
+            draw.mockImplementation(() => void drawn.set(box, place(box)));
+        canvas.draw();
+        expect(player.draw).not.toHaveBeenCalled();
+        expect(score.draw).toHaveBeenCalledOnce();
+        expect(cloud.draw).toHaveBeenCalledOnce();
+        expect(drawn.get(score.box)).toEqual({ x: 60, y: 50 });
+        const at = camera.worldToScreen(60, 50, 0.1);
+        expect(at.x).toBeCloseTo(50 / 0.95);
+        expect(drawn.get(cloud.box)?.x).toBeCloseTo(at.x);
+        expect(drawn.get(cloud.box)?.y).toBeCloseTo(at.y);
+
+        canvas.debug.showOrigins = true;
+        const origins = vi.spyOn(renderer, "fillCircle");
+        canvas.draw();
+        expect(origins).toHaveBeenCalledTimes(3);
+        expect(place(cloud.box).x).toBeCloseTo(at.x);
+
+        const click = (x: number, y: number) =>
+            canvas.mouseClickEvents(
+                new MouseEvent("click", { clientX: x, clientY: y }),
+            );
+        click(60, 50);
+        expect(score.click).toHaveBeenCalledOnce();
+        expect(cloud.click).not.toHaveBeenCalled();
+        click(at.x, at.y);
+        expect(cloud.click).toHaveBeenCalledOnce();
+        expect(player.click).not.toHaveBeenCalled();
+        expect(canvas.clientToWorld(at.x, at.y, 0.1).x).toBeCloseTo(60);
+    });
+
+    test("what the camera has passed isn't there anymore", () => {
+        stubCanvasContext();
+        CollisionDetection.init();
+        const canvas = new Canvas(dimensions);
+        const camera = (canvas.camera = new Camera(dimensions));
+        const leaf = new Rectangle({
+            ...{ x: 100, y: 50, width: 10, height: 10 },
+            color: "green",
+        });
+        leaf.parallax = 3;
+        const click = vi.fn();
+        leaf.addEventListener("click", click);
+        canvas.addChild(leaf);
+        const draw = vi.spyOn(leaf, "draw");
+        camera.zoom = 1.4;
+        canvas.draw();
+        expect(draw).toHaveBeenCalledOnce();
+        camera.zoom = 1.5; // It's as close as the camera.
+        canvas.draw();
+        camera.zoom = 2;
+        canvas.draw();
+        expect(draw).toHaveBeenCalledOnce();
+        canvas.mouseClickEvents(
+            new MouseEvent("click", { clientX: 100, clientY: 50 }),
+        );
+        expect(click).not.toHaveBeenCalled();
+    });
+});
+
+test("hovering finds the elements of each layer where they're drawn", async () => {
+    stubCanvasContext();
+    stubAnimationFrames();
+    await Game.init({ container: document.body, ...dimensions });
+    const canvas = Game.getCanvas();
+    canvas.eventsEnabled = true;
+    const camera = (canvas.camera = new Camera({ ...dimensions, zoom: 2 }));
+    camera.x = 150;
+    const box = new Rectangle({
+        ...{ x: 60, y: 50, width: 10, height: 10 },
+        color: "red",
+    });
+    box.parallax = 0;
+    const over = vi.fn();
+    box.addEventListener("mouseover", over);
+    canvas.addChild(box);
+
+    vi.useFakeTimers();
+    Game.activateMouseMoveEvents(10);
+    const move = (clientX: number, clientY: number) => {
+        canvas.getHtmlCanvasElement().dispatchEvent(
+            new MouseEvent("mousemove", {
+                clientX,
+                clientY,
+                bubbles: true,
+            }),
+        );
+        vi.advanceTimersByTime(20);
+    };
+    move(120, 50);
+    expect(over).not.toHaveBeenCalled();
+    move(60, 50);
+    expect(over).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+    resetGame();
 });

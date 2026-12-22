@@ -611,6 +611,17 @@ The canvas updates its camera after its children. Use world positions for target
 
 The camera moves the drawing and lights. Collisions stay in world coordinates. Clicks and hover are converted automatically. Use `canvas.clientToWorld(x, y)` for pointer events or `camera.worldToScreen(x, y)` for labels. The background and the callback in `canvas.draw(callback)` stay in screen coordinates.
 
+Give the scene depth with the `parallax` of the canvas' children:
+
+```ts
+mountains.parallax = 0.1; // far away: they hardly move
+grass.parallax = 1.5; // in front of the world, which is at 1
+score.parallax = 0; // stays in place on the screen
+Game.addElement([mountains, player, grass, score]);
+```
+
+The layers line up while the camera is where it starts, centered on half the canvas' size without zoom. Zooming in moves the camera closer, so close layers grow faster than distant ones. A layer that fills the canvas at the start keeps covering it while the camera stays inside `bounds` of the same size. Only direct children of the canvas have a depth of their own, and what's inside a container moves with it. Collisions ignore it. For a floor that goes into the distance, a custom element can draw row by row with `camera.worldToScreen(x, y, parallax)`.
+
 For a direct child whose bounds cover everything it draws, set `element.cullable = true` to skip offscreen rendering. Logic continues. Leave this off for effects or lights that extend beyond their collision shapes.
 
 ## Renderers

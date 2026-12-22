@@ -13,6 +13,9 @@ entries of 3.0.0 first.
 
 ### Added
 
+- Give the scene depth with `element.parallax`: how much the camera's moves and zoom affect a child of the canvas.
+  Clicks and hover follow it. `camera.worldToScreen()`, `screenToWorld()`, `isVisible()` and `canvas.clientToWorld()`
+  accept it too.
 - Bend the picture with `Shockwave`, a ring that spreads out from an explosion or a heavy hit, or with
   `renderer.drawShockwave()` in a custom element.
 - Bind the buttons and sticks of gamepads to actions, next to the keys (`jump: ["Space", "GamepadA"]`). `Input` also has

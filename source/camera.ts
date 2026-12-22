@@ -157,6 +157,30 @@ export class Camera {
         } else this.shakeX = this.shakeY = 0;
     }
 
+    /**
+     * How much bigger things look at a depth (see `Element.parallax`). The camera zooms by moving closer: something
+     * far away grows less. It's 0 for what the camera has passed.
+     */
+    zoomAt(parallax: number) {
+        if (parallax === 1) return this.scale;
+        const distance = 1 - parallax + parallax / this.scale; // 1 before moving closer
+        return distance > 0 ? 1 / distance : 0;
+    }
+
+    private viewAt(parallax: number) {
+        const { left, top } = this;
+        const zoom = this.zoomAt(parallax);
+        if (parallax === 1) return { left, top, zoom };
+        // The layers line up at the center that the camera starts with.
+        const x = this.width / 2;
+        const y = this.height / 2;
+        return {
+            left: x + (left + x / this.scale - x) * parallax - x / zoom,
+            top: y + (top + y / this.scale - y) * parallax - y / zoom,
+            zoom,
+        };
+    }
+
     private get left() {
         const x = this.x - this.shakeX / this.zoom;
         const half = this.width / (2 * this.zoom);
@@ -177,33 +201,38 @@ export class Camera {
         );
     }
 
-    worldToScreen(x: number, y: number) {
-        return {
-            x: (x - this.left) * this.zoom,
-            y: (y - this.top) * this.zoom,
-        };
+    /** Where a position is drawn on the canvas, for an element with this `parallax`. */
+    worldToScreen(x: number, y: number, parallax = 1) {
+        const { left, top, zoom } = this.viewAt(parallax);
+        return { x: (x - left) * zoom, y: (y - top) * zoom };
     }
 
-    screenToWorld(x: number, y: number) {
-        return { x: x / this.zoom + this.left, y: y / this.zoom + this.top };
+    /** The position drawn at a point of the canvas, for an element with this `parallax`. */
+    screenToWorld(x: number, y: number, parallax = 1) {
+        const { left, top, zoom } = this.viewAt(parallax);
+        return { x: x / zoom + left, y: y / zoom + top };
     }
 
     /** Test world bounds such as element.toAxisAligned(). Keep unknown bounds visible. */
     isVisible(
         box: { minX: number; minY: number; maxX: number; maxY: number } | null,
+        parallax = 1,
     ) {
+        const { left, top, zoom } = this.viewAt(parallax);
         return (
-            !box ||
-            (box.maxX >= this.left &&
-                box.minX <= this.left + this.width / this.zoom &&
-                box.maxY >= this.top &&
-                box.minY <= this.top + this.height / this.zoom)
+            zoom > 0 &&
+            (!box ||
+                (box.maxX >= left &&
+                    box.minX <= left + this.width / zoom &&
+                    box.maxY >= top &&
+                    box.minY <= top + this.height / zoom))
         );
     }
 
     /** @internal */
-    _apply(renderer: Renderer) {
-        renderer.scale(this.zoom, this.zoom);
-        renderer.translate(-this.left, -this.top);
+    _apply(renderer: Renderer, parallax: number) {
+        const { left, top, zoom } = this.viewAt(parallax);
+        renderer.scale(zoom, zoom);
+        renderer.translate(-left, -top);
     }
 }
