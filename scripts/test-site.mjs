@@ -84,6 +84,11 @@ try {
     await page.clock.pauseAt(new Date(1000));
     await run("iron_clash");
     await checkIronClash(page);
+    await page.goto(
+        base +
+            "playground/examples/runner.html?module=/examples/iron_clash/iron_clash.ts&seed=42",
+    );
+    await checkIronClashRewind(page);
     await run("iron_clash");
     await checkIronClashGamepad(page);
     await run("iron_clash");
@@ -290,6 +295,40 @@ async function checkIronClash(page) {
     console.log(
         "Checked Iron Clash moves, training shortcuts, help, fighter selection, pause and reset.",
     );
+}
+
+async function checkIronClashRewind(page) {
+    const press = async (key) => {
+        await page.keyboard.press(key);
+        await page.clock.runFor(48);
+    };
+    await page.locator("#select").waitFor();
+    await press("m");
+    await press("t"); // Start a timed round on Normal.
+    await press("m");
+    await press("1");
+    await page.clock.runFor(1100);
+    await press("m");
+    await press("1"); // Switch to Idle with no time limit.
+    await press("t");
+    await press("m");
+    await page.clock.runFor(200);
+
+    const level = page.locator("#level");
+    const time = page.locator("#time");
+    await page.keyboard.down("z");
+    await page.clock.runFor(1000);
+    assert.equal(await level.textContent(), "CPU · Normal");
+    assert.equal(await time.textContent(), "60");
+    await page.keyboard.up("z");
+    await page.clock.runFor(3300);
+    assert.equal(await level.textContent(), "CPU · Idle");
+    assert.equal(await time.textContent(), "∞");
+    assert.equal(
+        await page.locator("#player progress").getAttribute("value"),
+        "100",
+    );
+    console.log("Checked recorded and live training settings across a rewind.");
 }
 
 // Play with a gamepad that only exists in the page.

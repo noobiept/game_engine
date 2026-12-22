@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { seededRandom } from "./random";
+import { RandomStreams, seededRandom } from "./random";
 import { Rollback, type RollbackArgs } from "./rollback";
 import type { Simulation } from "./timeline";
 
@@ -318,6 +318,171 @@ test("inputs of the other player can be cleaned, and are the same on both sides"
     expect(one.rollback.confirmed).toBeGreaterThan(10);
     for (let i = 0; i < 10; i++)
         expect(one.shown.get(i)).toBe(two.shown.get(i));
+});
+
+test("non-idempotent input parsing agrees on both sides, including delayed idle inputs and retries", () => {
+    const game = connect(
+        { latency: 4, loss: 0.2, copies: 0.25 },
+        {
+            delay: 2,
+            idle: 7,
+            parse: (n) => (typeof n === "number" ? n + 1 : 0),
+        },
+    );
+    play(game, 200);
+    const [a, b] = game.sides;
+    const end = Math.min(a.rollback.confirmed, b.rollback.confirmed);
+    expect(end).toBeGreaterThan(150);
+    const reference = new Scramble();
+    for (let i = 0; i < end; i++) {
+        const expected = reference.step([
+            (a.pressed[i - 2] ?? 7) + 1,
+            (b.pressed[i - 2] ?? 7) + 1,
+        ]);
+        expect(a.shown.get(i)).toBe(expected);
+        expect(b.shown.get(i)).toBe(expected);
+    }
+    expect(a.rollback.desynced || b.rollback.desynced).toBe(false);
+});
+
+test("input retries keep the submitted value even when the parser or caller changes it", () => {
+    const packets: string[] = [];
+    const game = new Rollback(
+        {
+            step: ([input]: readonly [{ x: number }, { x: number }]) => input.x,
+            getState: () => 0,
+            setState() {},
+        },
+        {
+            player: 0,
+            idle: { x: 0 },
+            delay: 0,
+            send: (message) => packets.push(message),
+            parse(raw) {
+                const input = raw as { x: number };
+                input.x++;
+                return input;
+            },
+        },
+    );
+    const input = { x: 1 };
+    expect(game.update(input).results[0].result).toBe(2);
+    input.x = 42;
+    game.update(input);
+    expect(JSON.parse(packets[1]).inputs).toEqual([{ x: 1 }, { x: 42 }]);
+});
+
+test("a null input is distinct from a missing input, including when predicting", () => {
+    type Button = string | null;
+    const game = new Rollback<Button, number, readonly [Button, Button]>(
+        {
+            step: (input) => input,
+            getState: () => 0,
+            setState() {},
+        },
+        { player: 0, idle: "idle", delay: 0, send() {} },
+    );
+    game.receive('{"at":0,"lead":0,"ack":0,"from":0,"inputs":[null]}');
+    expect(game.update(null).results[0].result).toEqual([null, null]);
+    expect(game.update(null).results[0].result).toEqual([null, null]);
+});
+
+test("corrections reuse the original controls after the simulation consumes a button", () => {
+    type Controls = { buttons: string[] };
+    const game = new Rollback(
+        {
+            step: ([a, b]: readonly [Controls, Controls]) => [
+                a.buttons.pop(),
+                b.buttons.pop(),
+            ],
+            getState: () => 0,
+            setState() {},
+        },
+        {
+            player: 0,
+            idle: { buttons: [] },
+            delay: 0,
+            send() {},
+            predict(last) {
+                return { buttons: last.buttons.splice(0) };
+            },
+        },
+    );
+    game.update({ buttons: ["jump"] });
+    game.receive(
+        '{"at":0,"lead":0,"ack":0,"from":0,"inputs":[{"buttons":["run"]}]}',
+    );
+    const { results } = game.update({ buttons: [] });
+    expect(results[0]).toEqual({
+        step: 0,
+        corrected: true,
+        result: ["jump", "run"],
+    });
+    expect(results[1].result).toEqual([undefined, "run"]);
+    expect(game.update({ buttons: [] }).results[0].result).toEqual([
+        undefined,
+        "run",
+    ]);
+});
+
+test("the delayed local and predicted remote controls can share one idle value", () => {
+    type Controls = { buttons: string[] };
+    const game = new Rollback(
+        {
+            step: ([a, b]: readonly [Controls, Controls]) => [
+                a.buttons.pop(),
+                b.buttons.pop(),
+            ],
+            getState: () => 0,
+            setState() {},
+        },
+        { player: 1, idle: { buttons: ["block"] }, delay: 2, send() {} },
+    );
+    for (let i = 0; i < 2; i++) {
+        expect(game.update({ buttons: [] }).results[0].result).toEqual([
+            "block",
+            "block",
+        ]);
+    }
+});
+
+test("a random stream used only by a wrong prediction causes no desync", () => {
+    const mail: string[][] = [[], []];
+    const sides = ([0, 1] as const).map((player) => {
+        const random = new RandomStreams(42);
+        return new Rollback(
+            {
+                step([a, b]: Inputs) {
+                    if (a && b) random.get("block").next();
+                },
+                getState: () => random.getState(),
+                setState: (state) => random.setState(state),
+            },
+            {
+                player,
+                delay: 0,
+                idle: 0,
+                send: (message) => mail[1 - player].push(message),
+            },
+        );
+    });
+    for (let i = 0; i < 100; i++) {
+        sides[0].update(Number(i === 0));
+        sides[1].update(Number(i === 1)); // predicts both actions at once
+        sides.forEach((side, player) => {
+            for (const message of mail[player].splice(0)) side.receive(message);
+        });
+    }
+    for (const side of sides) {
+        expect(side.confirmed).toBe(100);
+        expect(side.desynced).toBe(false);
+    }
+});
+
+test("a delay covering a full packet doesn't leave both peers waiting forever", () => {
+    const game = connect({}, { delay: 1000 });
+    play(game, 50);
+    for (const { rollback } of game.sides) expect(rollback.confirmed).toBe(50);
 });
 
 test.each([

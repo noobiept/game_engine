@@ -17,7 +17,7 @@ Games can go back in time, run in slow motion and be played over a network
 without a server (`Game.Timeline`, `Game.Rollback`, `Game.Peer`). There's a
 camera with depth, support for gamepads, particles, glows and shockwaves, and
 sprites with timed poses. Iron Clash, a new fighting game in the examples, uses
-all of it. Games for 5.1 work as they are: see the
+all of it. Games for 5.1 work as they are. See the
 [migration guide](MIGRATION.md) for custom renderers and elements.
 
 ### Added
@@ -25,9 +25,10 @@ all of it. Games for 5.1 work as they are: see the
 - Play a fast game over a network with `Rollback`: each side goes on with a guess of what the other player does, and
   corrects it when their input arrives.
 - Connect the browsers of two players directly with `Peer`. They send each other a short code instead of using a server.
-- Rewind, replay or branch off a fixed-step simulation with `Timeline`. `Clock`, `InputBuffer` and
+- Rewind, replay or branch off a fixed-step simulation with `Timeline`. It copies inputs and replays changes
+  recorded with `capture()`. `Clock`, `InputBuffer` and
   `RandomStreams` can save and restore their state with `getState()` and `setState()`.
-- Run the whole game in slow motion with `Game.setTimeScale()`. With a fixed timestep, elements still move smoothly.
+- Run the whole game in slow motion with `Game.setTimeScale()`. At zero the game keeps drawing and skips logic updates.
 - Scale child updates with `Container.timeScale` and briefly freeze a simulation with `Clock`.
 - Create reproducible, independent random streams for simulation and effects.
 - Bind the buttons and sticks of gamepads to actions, next to the keys (`jump: ["Space", "GamepadA"]`). `Input` also has
@@ -36,12 +37,13 @@ all of it. Games for 5.1 work as they are: see the
 - Add `Input` to share actions between keyboard and on-screen controls.
 - Buffer and consume recent actions with `Input` or a standalone `InputBuffer`.
 - Add a canvas camera with group framing, zoom, bounds, shake, optional culling and pointer conversion.
+  The view moves and zooms smoothly between fixed steps. Use `camera.resetInterpolation()` for sudden changes.
 - Give the scene depth with `element.parallax`: how much the camera's moves and zoom affect a child of the canvas.
   Clicks and hover follow it. `camera.worldToScreen()`, `screenToWorld()`, `isVisible()` and `canvas.clientToWorld()`
   accept it too.
-- Draw glows, flashes and trails with `blend: "add"` on any element, or `renderer.setBlend("add")` in a custom one.
+- Draw glows, flashes and trails with `blend: "add"` on any element, or `renderer.setBlend?.("add")` in a custom one.
 - Bend the picture with `Shockwave`, a ring that spreads out from an explosion or a heavy hit, or with
-  `renderer.drawShockwave()` in a custom element.
+  `renderer.drawShockwave?.(x, y, radius, thickness, strength)` in a custom element.
 - Emit continuous or burst particles with a configurable cap, gravity and per-particle drawing.
   With a fixed timestep, they move smoothly between the steps.
 - Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
@@ -927,7 +929,8 @@ pass of breaking API-consistency cleanups.
 - A suspended `AudioContext` is now resumed automatically when a sound starts,
   so audio becomes audible after the first user interaction.
 
-[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.1.0...HEAD
+[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.2.0...HEAD
+[5.2.0]: https://github.com/noobiept/game_engine/releases/tag/v5.2.0
 [5.1.0]: https://github.com/noobiept/game_engine/releases/tag/v5.1.0
 [5.0.0]: https://github.com/noobiept/game_engine/releases/tag/v5.0.0
 [4.5.0]: https://github.com/noobiept/game_engine/releases/tag/v4.5.0

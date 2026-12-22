@@ -495,7 +495,7 @@ To test the game's timing, stop the loop and update it by hand with `Game.step(d
 
 ### Slow motion
 
-`Game.setTimeScale(0.25)` runs the whole game at quarter speed: the callbacks, elements, tweens, particles and cameras. `0` stops the time but keeps drawing, and `1` is real time. With a fixed timestep, each step keeps its length and there are fewer of them. The result of the game doesn't change, and elements still move smoothly between the steps. Sounds keep their speed, and `Game.step()` ignores the scale.
+`Game.setTimeScale(0.25)` runs the whole game at quarter speed: the callbacks, elements, tweens, particles and cameras. `0` skips logic updates in both timing modes and keeps drawing. `1` resumes at normal speed. With a fixed timestep, each step keeps its length and there are fewer of them. The result of the game doesn't change, and elements still move smoothly between the steps. Sounds keep their speed, and `Game.step()` ignores the scale.
 
 ### Local time and hitstop
 
@@ -523,9 +523,11 @@ timeline.step(input);
 
 The simulation needs three methods. `step(input)` advances it and returns what the game shows, like the hits. `getState()` returns a copy of everything that later steps depend on, and `setState()` restores it. `Clock`, `InputBuffer`, `RandomStreams` and the seeded generators have the same two methods for their part of the state.
 
-[Iron Clash](examples/iron_clash/replay.ts) uses it to rewind each knockout and repeat the last attack in slow motion. In training, hold **Z** to go back and play on from there. Press **F** to freeze the fight, then **,** and **.** to step through its frames.
+The timeline copies object inputs with `structuredClone()` so you can reuse a controls object. If your inputs need a custom copy, for example to keep a class prototype, implement `copyInput(input)` on the simulation. It runs when recording and again for each playback.
 
-Call `timeline.capture()` after changing the simulation outside of `step()`, like its difficulty. By default it keeps at least the last 3600 steps, a minute at 60 steps per second. The same inputs have to give the same result, so use a fixed timestep and seeded random numbers.
+[Iron Clash](examples/iron_clash/replay.ts) uses it to rewind each knockout and repeat the last attack in slow motion. In training, hold **Z** to see earlier frames with their recorded difficulty and timer. Release it to play from there with the current menu settings. Press **F** to freeze the fight, then **,** and **.** to step through its frames.
+
+Call `timeline.capture()` after changing the simulation outside of `step()`, like its difficulty. Seeking and replaying both restore the change at that step. Capturing in the past replaces the later steps. By default the timeline keeps at least the last 3600 steps, a minute at 60 steps per second. The same inputs have to give the same result, so use a fixed timestep and seeded random numbers.
 
 ### Play over a network
 
@@ -549,7 +551,7 @@ const { advanced, results } = rollback.update(input);
 - **Waiting:** after `maxPrediction` steps without the other player (8 by default), the game waits for them and `waiting` is `true`. `advanced` tells whether a step happened, so keep a button press for the next update if it didn't.
 - **Guesses:** by default, the other player keeps doing the same. Use `predict` to leave out what's only pressed for a moment, like a jump.
 - **Results:** `results` has what each new step returned, after the steps that a late input changed (with `corrected: true`). Wait until a step is `confirmed` before something that can't be undone, like the end of a round.
-- **Safety:** the other side can send anything, so check their inputs in `parse`.
+- **Safety:** the other side can send anything, so check their inputs in `parse`. Both sides run it on the same original JSON value. Only include data you want to send in `input`, even if `parse` removes it.
 
 Both games have to calculate exactly the same, also in different browsers. Avoid `Math.sin()`, `Math.pow()` and similar functions in the simulation, as their last digits can differ. The games compare checksums now and then, and `desynced` turns `true` if they went apart.
 
@@ -674,7 +676,7 @@ camera.follow([player, rival], {
 camera.shake({ intensity: 8, duration: 0.2 });
 ```
 
-The canvas updates its camera after its children. Use world positions for targets. Follow one target with `camera.follow(player)` or return to manual positioning with `camera.follow(null)`. Set `camera.bounds` to a world rectangle to limit panning and shake. Set `camera.paused` to freeze the view.
+The canvas updates its camera after its children. Use world positions for targets. Follow one target with `camera.follow(player)` or return to manual positioning with `camera.follow(null)`. Set `camera.bounds` to a world rectangle to limit panning and shake. Set `camera.paused` to freeze the view. With a fixed timestep the view moves and zooms between steps along with the elements. Call `camera.resetInterpolation()` after an instant change of view.
 
 The camera moves the drawing and lights. Collisions stay in world coordinates. Clicks and hover are converted automatically. Use `canvas.clientToWorld(x, y)` for pointer events or `camera.worldToScreen(x, y)` for labels. The background and the callback in `canvas.draw(callback)` stay in screen coordinates.
 
@@ -783,7 +785,7 @@ trail.opacity = 0.4;
 container.addChild(trail);
 ```
 
-In a custom element, call `renderer.setBlend("add")` between `save()` and `restore()`. Both renderers draw the same over an opaque background, and WebGPU keeps additive elements in the same draw call as the rest. The canvas' lights still multiply the result, so an additive element stays dark in the dark. Give it a light too, or draw it on a canvas without an ambient light.
+In a custom element, call `renderer.setBlend?.("add")` between `save()` and `restore()`. Both renderers draw the same over an opaque background, and WebGPU keeps additive elements in the same draw call as the rest. The canvas' lights still multiply the result, so an additive element stays dark in the dark. Give it a light too, or draw it on a canvas without an ambient light.
 
 [Iron Clash](examples/iron_clash/arena.ts) uses it for the afterimages of a special move, the flash of a fighter who gets hit, and the reflections on the wet roof.
 
@@ -877,7 +879,7 @@ A negative `strength` pulls the picture in. Keep it under about a third of the `
 
 It bends everything on its canvas, lights included, and also what's added after it. Put what should stay still, like a score, on another canvas or in the page.
 
-In a custom element, `renderer.drawShockwave(x, y, radius, thickness, strength)` draws a ring for one frame. WebGPU draws two more passes in a frame that has any, and nothing extra in the others. Canvas 2D draws the picture again from a copy, in thin rings, so each shockwave costs more there. They look the same to about a pixel.
+In a custom element, `renderer.drawShockwave?.(x, y, radius, thickness, strength)` draws a ring for one frame. Both built-in renderers support shockwaves and additive blending. Custom renderers can omit either method. WebGPU draws two more passes in a frame that has any, and nothing extra in the others. Canvas 2D draws the picture again from a copy, in thin rings, so each shockwave costs more there. They look the same to about a pixel.
 
 [Iron Clash](examples/iron_clash/arena.ts) sends one out from special moves and knockouts. Its health bars are in the page, so they stay still.
 
@@ -1127,6 +1129,8 @@ test("a car spawns every 2 seconds", function () {
 ### Reproducible randomness
 
 Use `Game.seededRandom(42)` for one generator, or `const random = new Game.RandomStreams(42)` for several. Each name returns its own generator, so `random.get("sparks").next()` leaves `random.get("cpu")` unchanged. Omit the seed to pick one at startup. Save `random.seed` to repeat a session from the beginning, or use a generator's `getState()` and `setState()` to restore its sequence.
+
+To save all the streams at once, use `const snapshot = random.getState()`. Later, `random.setState(snapshot)` restores those streams and resets any created since the snapshot. You can keep using existing generator references.
 
 Iron Clash accepts a numeric `seed` query parameter on its runner page and exposes the chosen value in `#iron-clash`'s `data-seed`. Use the same inputs on the same simulation steps to repeat CPU decisions.
 

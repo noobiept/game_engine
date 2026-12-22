@@ -304,6 +304,7 @@ export class Canvas {
      * @internal
      */
     _savePrevious() {
+        this.camera?._savePrevious();
         for (const element of this._children) {
             element._savePrevious();
         }
@@ -314,7 +315,7 @@ export class Canvas {
      * before lighting and presentation. Draw synchronously and use the renderer only during the callback.
      * Set `updateOnLoop = false` to keep a manually drawn frame until the next call.
      */
-    draw(afterChildren?: (renderer: Renderer) => void) {
+    draw(afterChildren?: (renderer: Required<Renderer>) => void) {
         if (this._drawing) {
             throw new Error("This canvas is already drawing a frame.");
         }

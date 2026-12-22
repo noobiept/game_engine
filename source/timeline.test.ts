@@ -130,6 +130,83 @@ describe("Timeline", () => {
         expect(walker.x).toBe(1000);
     });
 
+    test("replay restores each captured change and returns the preceding step's result", () => {
+        const { walker, timeline } = walk(4, { interval: 4 });
+        walker.taken = 100;
+        timeline.capture(); // replace the regular snapshot
+        walker.taken = 200;
+        timeline.capture(); // replace a capture at the same position
+        expect(timeline.step(1)).toBe("step 200");
+        walker.x = 42;
+        timeline.capture();
+        timeline.step(2);
+        const end = walker.getState();
+
+        timeline.seek(3);
+        expect(timeline.replay()).toBe("step 3");
+        expect(walker.taken).toBe(200);
+        expect(timeline.replay()).toBe("step 200");
+        expect(walker.x).toBe(42);
+        timeline.replay();
+        expect(walker.getState()).toEqual(end);
+
+        timeline.seek(3);
+        timeline.step(2);
+        timeline.seek(3);
+        timeline.replay();
+        expect(walker.taken).toBe(4);
+    });
+
+    test("manual captures between automatic saves still retire old inputs and states", () => {
+        const { timeline, walker } = walk(0, { interval: 10, capacity: 30 });
+        for (let i = 1; i <= 2000; i++) {
+            timeline.step(1);
+            if (i % 5 === 0) {
+                walker.x = i;
+                timeline.capture();
+            }
+        }
+        expect(timeline.start).toBe(1970);
+        timeline.seek(0);
+        expect(walker.x).toBe(1970);
+        while (timeline.position < timeline.end) timeline.replay();
+        expect(walker.x).toBe(2000);
+    });
+
+    test("reusing nested inputs and changing them during playback leaves the recording intact", () => {
+        const timeline = new Timeline({
+            getState: () => null,
+            setState() {},
+            step: (input: { buttons: string[] }) => input.buttons.pop(),
+        });
+        const input = { buttons: ["jump"] };
+        timeline.step(input);
+        input.buttons.push("kick");
+        timeline.step(input);
+        for (let i = 0; i < 2; i++) {
+            timeline.seek(0);
+            expect(timeline.replay()).toBe("jump");
+            expect(timeline.replay()).toBe("kick");
+        }
+    });
+
+    test("a simulation can copy inputs that structuredClone can't handle", () => {
+        const timeline = new Timeline({
+            getState: () => null,
+            setState() {},
+            copyInput: (input: { read(): number }) => {
+                const value = input.read();
+                return { read: () => value };
+            },
+            step: (input: { read(): number }) => input.read(),
+        });
+        let n = 1;
+        timeline.step({ read: () => n });
+        n++;
+        timeline.seek(0);
+        expect(timeline.replay()).toBe(1);
+    });
+
     test("keeps at least the requested number of steps and forgets older ones", () => {
         const { walker, timeline, path } = walk(1000, {
             interval: 20,

@@ -636,6 +636,10 @@ export class Round {
         this.cpu = new Fighter(name === "Kael" ? "Lian" : "Kael", -1);
     }
 
+    get difficulty() {
+        return this.opponent.level;
+    }
+
     set difficulty(level: Difficulty) {
         // Drop any previous movement or pending counter on a menu change.
         this.opponent = new Opponent(level, this.next);

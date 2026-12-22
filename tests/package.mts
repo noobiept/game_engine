@@ -5,12 +5,45 @@ import { RecordingRenderer } from "@drk4/game-engine/testing";
 const renderer: Game.Renderer = new RecordingRenderer("webgpu");
 new Game.Light({ radius: 24 }).draw(renderer);
 
+// Keep the 5.1 surface fixed so adding a required method fails this check.
+class LegacyRenderer implements Game.Renderer {
+    type = "2d" as const;
+    stats = null;
+    lightCount = 0;
+    save() {}
+    restore() {}
+    translate() {}
+    scale() {}
+    rotate() {}
+    multiplyOpacity() {}
+    fillRect() {}
+    strokeRect() {}
+    fillCircle() {}
+    strokeCircle() {}
+    drawImage() {}
+    drawText() {}
+    draw2D() {}
+    drawGPU() {}
+    drawLight() {}
+}
+const legacy = new LegacyRenderer();
+new Game.Shockwave({ radius: 30 }).draw(legacy);
+new Game.Circle({ radius: 10, color: "red", blend: "add" }).draw(legacy);
+const recording = new RecordingRenderer();
+const modes: [Game.BlendMode][] = recording.callsTo("setBlend");
+const rings: [number, number, number, number, number][] =
+    recording.callsTo("drawShockwave");
+
 const canvas = Game.getCanvas();
 const info: Game.RendererInfo = canvas.getRenderer();
 canvas.draw((frame) => frame.fillRect(0, 0, 10, 10, "red"));
 canvas.collectStats = true;
 canvas.backgroundColor = "#162433";
 canvas.draw((frame) => frame.strokeCircle(12, 10, 5, "red", 1.5));
+canvas.draw((frame) => {
+    frame.setBlend("add");
+    frame.drawShockwave(12, 10, 5, 2, 1);
+});
 const stats: Readonly<Game.FrameStats> | null = info.stats;
 if (stats) {
     // @ts-expect-error The last frame's snapshot is read-only.

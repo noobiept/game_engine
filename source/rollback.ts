@@ -7,7 +7,7 @@ export interface RollbackArgs<Input> extends TimelineArgs {
     idle: Input;
     /**
      * Bring a message to the other player's `receive()`. It's fine when some get lost, or arrive late, twice or in
-     * another order. There's one per update, and each has everything that the other side is missing.
+     * another order. Each update resends the oldest unacknowledged inputs, up to 1000 at a time.
      */
     send: (message: string) => void;
     /**
@@ -19,7 +19,7 @@ export interface RollbackArgs<Input> extends TimelineArgs {
     maxPrediction?: number;
     /** Guess what the other player does from their last input: the same again, by default. */
     predict?: (last: Input) => Input;
-    /** Make a valid input of what arrived, as the other side can send anything. Your own inputs go through it too. */
+    /** Each side parses the original JSON input once. Validate it here, as the other side can send anything. */
     parse?: (input: unknown) => Input;
 }
 
@@ -37,6 +37,11 @@ export interface RollbackUpdate<Result> {
     advanced: boolean;
     /** The new results, after the ones that a late input changed. */
     results: RollbackResult<Result>[];
+}
+
+interface LocalInput<Input> {
+    wire: unknown;
+    value: Input;
 }
 
 interface Message {
@@ -78,14 +83,14 @@ export class Rollback<Input, State, Result = unknown> {
     /** Everything played so far. Don't move it before `close()`. The last steps can still change, see `confirmed`. */
     readonly timeline: Timeline<readonly [Input, Input], State, Result>;
     private readonly player: 0 | 1;
-    private readonly idle: Input;
+    private readonly idle: LocalInput<Input>;
     private readonly send: (message: string) => void;
     private readonly maxPrediction: number;
     private readonly predict: (last: Input) => Input;
     private readonly parse: (input: unknown) => Input;
 
     // The inputs that are still needed, by step. The ends are the steps after the last ones.
-    private readonly own = new Map<number, Input>();
+    private readonly own = new Map<number, LocalInput<Input>>();
     private readonly other = new Map<number, Input>();
     private ownEnd = 0;
     private otherEnd = 0;
@@ -121,7 +126,7 @@ export class Rollback<Input, State, Result = unknown> {
         this.maxPrediction = maxPrediction;
         this.predict = args.predict ?? ((last) => last);
         this.parse = args.parse ?? ((input) => input as Input);
-        this.idle = this.clean(args.idle);
+        this.idle = this.prepare(args.idle);
         this.timeline = new Timeline(simulation, {
             interval,
             capacity: Math.max(args.capacity ?? 3600, maxPrediction),
@@ -158,7 +163,10 @@ export class Rollback<Input, State, Result = unknown> {
         }
         this.compareChecks();
         const advanced = this.isReady();
-        if (advanced) this.own.set(this.ownEnd++, this.clean(input));
+        if (advanced) {
+            const local = this.prepare(input);
+            this.own.set(this.ownEnd++, local);
+        }
         this.write();
         if (advanced) results.push(this.advance(false));
         this.forget();
@@ -226,17 +234,30 @@ export class Rollback<Input, State, Result = unknown> {
         return true;
     }
 
+    /** Keep both players' controls intact for corrections, even if predict() or step() consumes a button. */
+    private inputs(step: number): readonly [Input, Input] {
+        const own = (this.own.get(step) ?? this.idle).value;
+        const last = this.other.get(Math.min(step, this.otherEnd - 1));
+        const other = last === undefined ? this.idle.value : last;
+        const pair: readonly [Input, Input] = this.player
+            ? [other, own]
+            : [own, other];
+        if (this.simulation.copyInput) return this.simulation.copyInput(pair);
+        // Both players can be using the same idle object. Give each their own copy.
+        return [copy(pair[0]), copy(pair[1])];
+    }
+
     private advance(corrected: boolean): RollbackResult<Result> {
         const { timeline, player } = this;
         const step = timeline.position;
-        const own = this.own.get(step) ?? this.idle;
-        let other = this.other.get(step);
-        if (other === undefined) {
-            const last = this.other.get(this.otherEnd - 1) ?? this.idle;
-            other = this.predict(last);
-            this.guesses.set(step, JSON.stringify(other));
+        let [first, second] = this.inputs(step);
+        if (step >= this.otherEnd) {
+            const guess = this.predict(player ? first : second);
+            this.guesses.set(step, JSON.stringify(guess));
+            if (player) first = guess;
+            else second = guess;
         }
-        const result = timeline.step(player ? [other, own] : [own, other]);
+        const result = timeline.step([first, second]);
         if (timeline.position % CHECK === 0)
             this.checks.set(
                 timeline.position,
@@ -245,15 +266,20 @@ export class Rollback<Input, State, Result = unknown> {
         return { step, result, corrected };
     }
 
-    /** The same as the other side gets. */
-    private clean(input: Input) {
-        return this.parse(JSON.parse(JSON.stringify(input) ?? "null"));
+    /** Keep the original JSON value for retries, even if the parser changes its argument in place. */
+    private prepare(input: Input): LocalInput<Input> {
+        const json = JSON.stringify(input) ?? "null";
+        return { wire: JSON.parse(json), value: this.parse(JSON.parse(json)) };
     }
 
     private write() {
-        const inputs: Input[] = [];
-        for (let step = this.acknowledged; step < this.ownEnd; step++)
-            inputs.push(this.own.get(step) ?? this.idle);
+        const inputs: unknown[] = [];
+        for (
+            let step = this.acknowledged;
+            step < this.ownEnd && inputs.length < LONGEST;
+            step++
+        )
+            inputs.push((this.own.get(step) ?? this.idle).wire);
         const step = this.confirmed - (this.confirmed % CHECK);
         const check = this.checks.get(step);
         const message: Message = {
@@ -305,6 +331,12 @@ export class Rollback<Input, State, Result = unknown> {
         drop(this.checks, needed - 10 * CHECK);
         drop(this.otherChecks, needed - 10 * CHECK);
     }
+}
+
+function copy<T>(value: T): T {
+    return typeof value === "object" && value !== null
+        ? structuredClone(value)
+        : value;
 }
 
 function isStep(value: unknown): value is number {

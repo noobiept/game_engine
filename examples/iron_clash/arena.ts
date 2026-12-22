@@ -292,6 +292,7 @@ export class Arena {
         this.camera.zoom = 1;
         this.camera.x = WIDTH / 2;
         this.camera.y = HEIGHT / 2;
+        this.camera.resetInterpolation();
         this.fighters = [round.player, round.cpu];
         this.camera.follow(null);
         this.closingUp = false;

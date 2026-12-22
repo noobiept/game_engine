@@ -4,6 +4,8 @@
  */
 export interface Simulation<Input, State, Result = unknown> {
     step(input: Input): Result;
+    /** Copy an input for recording and playback. Provide this for types that structuredClone can't copy. */
+    copyInput?(input: Input): Input;
     /** Copy everything that later steps depend on. The next steps can't change the copy. */
     getState(): State;
     /** Return to a copied state, without keeping it: it can be restored again later. */
@@ -42,7 +44,8 @@ export interface TimelineArgs {
 export class Timeline<Input, State, Result = unknown> {
     private readonly interval: number;
     private readonly capacity: number;
-    private inputs: Input[] = []; // the first one is for the step after `start`
+    // A change captured between steps takes effect just after the preceding input.
+    private inputs: { input: Input; after?: { state: State } }[] = [];
     private snapshots: { position: number; state: State }[] = []; // from the oldest, which is at `start`
     private current = 0;
 
@@ -79,24 +82,24 @@ export class Timeline<Input, State, Result = unknown> {
         return this.start + this.inputs.length;
     }
 
-    /** Advance the simulation and record the input. After going back, this replaces the steps that came later. */
+    /** Advance the simulation and record a copy of the input. After going back, this replaces the steps that came later. */
     step(input: Input): Result {
+        const recorded = this.copyInput(input);
         this.dropLaterSteps();
-        this.inputs.push(input);
+        this.inputs.push({ input: recorded });
         const result = this.advance(input);
         const last = this.snapshots[this.snapshots.length - 1];
-        if (this.current - last.position >= this.interval) {
-            this.save();
-            this.forget();
-        }
+        if (this.current - last.position >= this.interval) this.save();
         return result;
     }
 
     /** Repeat the next recorded step and return its result again, or `undefined` at the end. */
     replay(): Result | undefined {
-        return this.current < this.end
-            ? this.advance(this.inputs[this.current - this.start])
-            : undefined;
+        if (this.current === this.end) return undefined;
+        const { input, after } = this.inputs[this.current - this.start];
+        const result = this.advance(this.copyInput(input));
+        if (after) this.simulation.setState(after.state);
+        return result;
     }
 
     /** Go to a step, or to the closest one that's recorded. The results of the steps on the way are ignored. */
@@ -115,14 +118,23 @@ export class Timeline<Input, State, Result = unknown> {
     }
 
     /**
-     * Record a change made outside of `step()`, like another difficulty: seeking to this step or a later one includes
-     * it. After going back, this drops the steps that came later, as the change can affect them.
+     * Record a change made outside of `step()`, like another difficulty. Seeking and replaying both restore the
+     * change at this step. After going back, this drops the steps that came later, as the change can affect them.
      */
     capture() {
         this.dropLaterSteps();
         if (this.snapshots[this.snapshots.length - 1].position === this.current)
             this.snapshots.pop();
-        this.save();
+        const snapshot = this.save();
+        const last = this.inputs[this.inputs.length - 1];
+        if (last) last.after = snapshot;
+    }
+
+    private copyInput(input: Input): Input {
+        if (this.simulation.copyInput) return this.simulation.copyInput(input);
+        return typeof input === "object" && input !== null
+            ? structuredClone(input)
+            : input;
     }
 
     private advance(input: Input) {
@@ -132,8 +144,13 @@ export class Timeline<Input, State, Result = unknown> {
     }
 
     private save() {
-        const state = this.simulation.getState();
-        this.snapshots.push({ position: this.current, state });
+        const snapshot = {
+            position: this.current,
+            state: this.simulation.getState(),
+        };
+        this.snapshots.push(snapshot);
+        this.forget();
+        return snapshot;
     }
 
     private dropLaterSteps() {

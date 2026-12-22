@@ -6,7 +6,11 @@ import { Camera } from "./camera";
 import { Canvas } from "./canvas";
 import { Rectangle } from "./rectangle";
 import type { Renderer } from "./renderer/renderer";
-import { stubCanvasContext } from "../tests/helpers";
+import {
+    createFrameDriver,
+    setDocumentHidden,
+    stubCanvasContext,
+} from "../tests/helpers";
 import { resetGame, stubAnimationFrames } from "./testing";
 
 const dimensions = { width: 200, height: 100 };
@@ -44,6 +48,44 @@ test("damping has the same response at different step rates", () => {
     }
     expect(center(1)).toBeCloseTo(center(60));
     expect(center(1)).toBeGreaterThan(40);
+});
+
+test("a custom layer projects the interpolated view and can snap to a new one", async () => {
+    stubCanvasContext();
+    const driver = createFrameDriver();
+    setDocumentHidden(false);
+    try {
+        await Game.init({ container: document.body, ...dimensions });
+        const canvas = Game.getCanvas();
+        const camera = (canvas.camera = new Camera(dimensions));
+        const layer = new Rectangle({ width: 1, height: 1, color: "red" });
+        layer.parallax = 0;
+        canvas.addChild(layer);
+        const views: number[] = [];
+        layer.drawElement = () => {
+            const point = camera.worldToScreen(100, 50, 0.5);
+            views.push(point.x);
+            expect(camera.screenToWorld(point.x, point.y, 0.5).x).toBeCloseTo(
+                100,
+            );
+        };
+        Game.setFixedTimestep(0.1);
+        Game.addToGameLoop(() => {
+            camera.x += 40;
+        });
+        driver.frame(100);
+        driver.frame(50);
+        expect(views).toEqual([100, 90]);
+        expect(camera.x).toBe(140);
+        camera.resetInterpolation();
+        driver.frame(10);
+        expect(views[2]).toBe(80);
+        canvas.draw();
+        expect(views[3]).toBe(80);
+    } finally {
+        resetGame();
+        vi.unstubAllGlobals();
+    }
 });
 
 test("camera affects drawing, culling and picking while world coordinates stay fixed", () => {

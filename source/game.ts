@@ -417,7 +417,7 @@ export function setFps(fps: number) {
  *
  * - Elements moved to a new place at once (a respawn) should call `resetInterpolation()`, or they move there smoothly
  *   during the next step.
- * - Only the elements' position, rotation, scale and opacity are drawn between steps. Elements that draw themselves
+ * - The camera view and the elements' position, rotation, scale and opacity are drawn between steps. Elements that draw themselves
  *   (a custom `drawElement()`) are drawn at their state in the last step, unless they use `_applyTransform()`.
  * - `Game.Keyboard`'s `wasPressed()` and `wasReleased()` last one step.
  *
@@ -466,7 +466,7 @@ export function _getCheckNumber() {
 
 /**
  * Set how fast the whole game runs in the game loop: `1` is real time (the default), `0.25` slow motion, and `0` stops
- * the time but keeps drawing. It includes the tweens, the particles and the camera, but not the sounds.
+ * logic updates but keeps drawing. It includes the tweens, the particles and the camera, but not the sounds.
  *
  * With `setFixedTimestep()`, the steps keep their length and there are fewer (or more) of them, so the game plays out the
  * same way, and the elements still move smoothly as they're drawn between the steps. To slow down only some
@@ -837,7 +837,8 @@ function loop(now: number) {
 
     const timestep = FIXED_TIMESTEP;
     if (timestep === null) {
-        update(deltaTime);
+        if (TIME_SCALE === 0) draw(1);
+        else update(deltaTime);
         return;
     }
 
@@ -856,6 +857,14 @@ function loop(now: number) {
         ACCUMULATOR = Math.max(remaining, 0);
         CAN_INTERPOLATE = true;
         updateLogic(timestep);
+
+        // A callback can freeze the game in the middle of a batch. Present this step and drop the backlog.
+        if (TIME_SCALE === 0) {
+            ACCUMULATOR = 0;
+            CAN_INTERPOLATE = false;
+            draw(1);
+            return;
+        }
 
         // An update can change or disable fixed timing. The setter reset the
         // accumulator, so present this step and use the new timing next frame.

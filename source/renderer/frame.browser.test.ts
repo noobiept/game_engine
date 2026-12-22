@@ -3,10 +3,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import * as Game from "../index";
 import { resetGame } from "../testing";
 import { WebGPUBackend } from "./webgpu/webgpu_backend";
+import { createFrameDriver } from "../../tests/helpers";
 
 afterEach(() => {
     resetGame();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 async function setup(renderer: Game.RendererType = "webgpu") {
@@ -44,6 +46,43 @@ function pixel(x = 4, y = 4) {
 }
 
 const blue = [0, 0, 255, 255];
+
+test.each(["2d", "webgpu"] as const)(
+    "%s keeps a moving target centered between fixed steps while zooming",
+    async (type) => {
+        const canvas = await setup(type);
+        const driver = createFrameDriver();
+        const camera = (canvas.camera = new Game.Camera({
+            width: 64,
+            height: 64,
+        }));
+        const target = new Game.Rectangle({
+            x: 32,
+            y: 32,
+            width: 8,
+            height: 8,
+            color: "blue",
+        });
+        canvas.addChild(target);
+        camera.follow(target);
+        Game.setFixedTimestep(0.1);
+        Game.addToGameLoop(() => {
+            target.addToPosition(16, 12);
+            camera.zoom = 2;
+        });
+        Game.startGameLoop();
+        driver.frame(100);
+        expect(pixel(32, 32)).toEqual(blue);
+        expect(pixel(37, 32)[3]).toBe(0);
+        driver.frame(50);
+        expect(pixel(32, 32)).toEqual(blue);
+        expect(pixel(37, 32)).toEqual(blue);
+        expect(pixel(39, 32)[3]).toBe(0);
+        driver.frame(50);
+        expect(pixel(32, 32)).toEqual(blue);
+        expect(pixel(39, 32)).toEqual(blue);
+    },
+);
 
 test.each(["2d", "webgpu"] as const)(
     "manual %s frames draw on top of children and restore the next frame",

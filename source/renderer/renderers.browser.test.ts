@@ -1220,7 +1220,7 @@ describe("the shockwaves", function () {
         override drawElement(renderer: Game.Renderer) {
             renderer.save();
             this._applyTransform(renderer);
-            renderer.drawShockwave(0, 0, ...this.ring);
+            renderer.drawShockwave?.(0, 0, ...this.ring);
             renderer.restore();
         }
     }

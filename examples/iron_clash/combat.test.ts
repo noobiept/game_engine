@@ -953,6 +953,27 @@ describe("Iron Clash rewind", () => {
         },
     );
 
+    test("replay changes the CPU and timer at the recorded frame", () => {
+        const round = new Round("Kael", new RandomStreams(42).get("cpu"));
+        const timeline = new Timeline(round);
+        timeline.step({});
+        round.difficulty = "Idle";
+        round.timed = false;
+        timeline.capture();
+        const changed = round.getState();
+        timeline.step({});
+        const end = round.getState();
+
+        timeline.seek(0);
+        expect(round.difficulty).toBe("Normal");
+        expect(round.timed).toBe(true);
+        timeline.replay();
+        expect(round.getState()).toEqual(changed);
+        timeline.replay();
+        expect(round.getState()).toEqual(end);
+        expect(round.time).toBe(changed.time);
+    });
+
     test("a rewind undoes a knockout and keeps the CPU's level", () => {
         const r = new Round("Kael", new RandomStreams(1).get("cpu"));
         r.difficulty = "Hard";

@@ -90,6 +90,7 @@ beforeEach(async function () {
 
 afterEach(function () {
     Game.stopGameLoop();
+    Game.setTimeScale(1);
     Game.setFixedTimestep(null);
     Game.removeAllCallbacks();
     vi.restoreAllMocks();
@@ -476,6 +477,45 @@ describe("ParticleEmitter with a fixed timestep", () => {
 });
 
 describe("setTimeScale()", () => {
+    test("zero skips variable callbacks and elements while drawing and resumes without catching up", () => {
+        const rect = new Rectangle({
+            width: 1,
+            height: 1,
+            color: "red",
+            logicEnabled: true,
+        });
+        const logic = vi.spyOn(rect, "logic");
+        const callback = vi.fn(() => rect.x++);
+        Game.addElement(rect);
+        Game.addToGameLoop(callback);
+        Game.setTimeScale(0);
+        driver.frame(100);
+        driver.frame(100);
+        expect(drawn.map(({ x }) => x)).toEqual([0, 0]);
+        expect(callback).not.toHaveBeenCalled();
+        expect(logic).not.toHaveBeenCalled();
+        Game.setTimeScale(1);
+        driver.frame(20);
+        expect(logic).toHaveBeenCalledExactlyOnceWith(0.02);
+        expect(rect.x).toBe(1);
+    });
+
+    test("a fixed step can freeze the game before the next step of the same frame", () => {
+        const rect = new Rectangle({ width: 1, height: 1, color: "red" });
+        Game.addElement(rect);
+        Game.setFixedTimestep(0.01);
+        Game.addToGameLoop(() => {
+            rect.x++;
+            if (rect.x === 1) Game.setTimeScale(0);
+        });
+        driver.frame(60);
+        driver.frame(100);
+        expect(drawn.map(({ x }) => x)).toEqual([1, 1]);
+        Game.setTimeScale(1);
+        driver.frame(10);
+        expect(rect.x).toBe(2);
+    });
+
     test("slows down the fixed steps and draws between them", () => {
         const element = new Rectangle({ width: 1, height: 1, color: "red" });
         const steps: number[] = [];

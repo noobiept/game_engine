@@ -1,3 +1,5 @@
+import { lerp } from "@drk4/utilities";
+import { _getRenderAlpha } from "./game.js";
 import type { Renderer } from "./renderer/renderer.js";
 import { hasReached } from "./time.js";
 import type { Vector } from "./vector.js";
@@ -37,6 +39,12 @@ function constrain(
     return Math.max(start + halfView, Math.min(value, start + size - halfView));
 }
 
+function layerZoom(scale: number, parallax: number) {
+    if (parallax === 1) return scale;
+    const distance = 1 - parallax + parallax / scale; // 1 before moving closer
+    return distance > 0 ? 1 / distance : 0;
+}
+
 /** A canvas view centered on (x, y) in world coordinates. */
 export class Camera {
     x: number;
@@ -50,6 +58,13 @@ export class Camera {
     private options: FollowOptions = {};
     private shakeX = 0;
     private shakeY = 0;
+    private previous?: {
+        x: number;
+        y: number;
+        scale: number;
+        shakeX: number;
+        shakeY: number;
+    };
     private remaining = 0;
     private decay = 0;
     private readonly random: () => number;
@@ -70,6 +85,17 @@ export class Camera {
     }
     set zoom(value: number) {
         this.scale = positive(value);
+    }
+
+    /** @internal */
+    _savePrevious() {
+        const { x, y, scale, shakeX, shakeY } = this;
+        this.previous = { x, y, scale, shakeX, shakeY };
+    }
+
+    /** Show a sudden change of view immediately, for example at the start of a level. */
+    resetInterpolation() {
+        this.previous = undefined;
     }
 
     /** Follow live world positions. Pass null to return to manual control. */
@@ -162,43 +188,46 @@ export class Camera {
      * far away grows less. It's 0 for what the camera has passed.
      */
     zoomAt(parallax: number) {
-        if (parallax === 1) return this.scale;
-        const distance = 1 - parallax + parallax / this.scale; // 1 before moving closer
-        return distance > 0 ? 1 / distance : 0;
+        return layerZoom(this.viewScale, parallax);
+    }
+
+    private get viewScale() {
+        const alpha = _getRenderAlpha();
+        return this.previous && alpha < 1
+            ? lerp(this.previous.scale, this.scale, alpha)
+            : this.scale;
     }
 
     private viewAt(parallax: number) {
-        const { left, top } = this;
-        const zoom = this.zoomAt(parallax);
-        if (parallax === 1) return { left, top, zoom };
+        // Project the same instant as the elements, including custom layers drawn with worldToScreen().
+        const alpha = _getRenderAlpha();
+        const { previous, bounds, viewScale } = this;
+        let { x, y, shakeX, shakeY } = this;
+        if (previous && alpha < 1) {
+            x = lerp(previous.x, x, alpha);
+            y = lerp(previous.y, y, alpha);
+            shakeX = lerp(previous.shakeX, shakeX, alpha);
+            shakeY = lerp(previous.shakeY, shakeY, alpha);
+        }
+        x -= shakeX / viewScale;
+        y -= shakeY / viewScale;
+        const halfWidth = this.width / 2;
+        const halfHeight = this.height / 2;
+        if (bounds) {
+            x = constrain(x, bounds.x, bounds.width, halfWidth / viewScale);
+            y = constrain(y, bounds.y, bounds.height, halfHeight / viewScale);
+        }
+        const zoom = layerZoom(viewScale, parallax);
         // The layers line up at the center that the camera starts with.
-        const x = this.width / 2;
-        const y = this.height / 2;
+        if (parallax !== 1) {
+            x = lerp(halfWidth, x, parallax);
+            y = lerp(halfHeight, y, parallax);
+        }
         return {
-            left: x + (left + x / this.scale - x) * parallax - x / zoom,
-            top: y + (top + y / this.scale - y) * parallax - y / zoom,
+            left: x - halfWidth / zoom,
+            top: y - halfHeight / zoom,
             zoom,
         };
-    }
-
-    private get left() {
-        const x = this.x - this.shakeX / this.zoom;
-        const half = this.width / (2 * this.zoom);
-        return (
-            (this.bounds
-                ? constrain(x, this.bounds.x, this.bounds.width, half)
-                : x) - half
-        );
-    }
-
-    private get top() {
-        const y = this.y - this.shakeY / this.zoom;
-        const half = this.height / (2 * this.zoom);
-        return (
-            (this.bounds
-                ? constrain(y, this.bounds.y, this.bounds.height, half)
-                : y) - half
-        );
     }
 
     /** Where a position is drawn on the canvas, for an element with this `parallax`. */

@@ -290,7 +290,13 @@ runOnLoad(async function () {
 
     function status() {
         updatePresses();
-        const seconds = timedRounds ? String(Math.ceil(round.time / FPS)) : "∞";
+        // During rewind and replay, show the settings of the recorded frame.
+        if (!versus && !online) {
+            const name = "CPU · " + round.difficulty;
+            if (level.textContent !== name) level.textContent = name;
+        }
+        hud.classList.toggle("timed", round.timed);
+        const seconds = round.timed ? String(Math.ceil(round.time / FPS)) : "∞";
         if (time.textContent !== seconds) time.textContent = seconds;
         if (health[0].value !== round.player.health)
             health[0].value = round.player.health;
@@ -346,6 +352,16 @@ runOnLoad(async function () {
         }
     }
 
+    function applySettings() {
+        if (!select.hidden || online) return;
+        if (round.difficulty === difficulty && round.timed === timedRounds)
+            return;
+        if (round.difficulty !== difficulty) round.difficulty = difficulty;
+        round.timed = timedRounds;
+        timeline.capture();
+        status();
+    }
+
     const choices = element("difficulty");
     const levels = ["Idle", "Easy", "Normal", "Hard", "Master"] as const;
     const difficultyButtons = levels.map((value, i) => {
@@ -361,8 +377,7 @@ runOnLoad(async function () {
         button.setAttribute("aria-pressed", String(value === difficulty));
         button.onclick = () => {
             difficulty = value;
-            round.difficulty = value;
-            timeline.capture();
+            applySettings();
             showNames();
             for (const option of choices.querySelectorAll("button")) {
                 option.setAttribute("aria-pressed", String(option === button));
@@ -374,11 +389,8 @@ runOnLoad(async function () {
     timed.onclick = () => {
         timedRounds = !timedRounds;
         timed.setAttribute("aria-pressed", String(timedRounds));
-        round.timed = timedRounds;
         rewind.hidden = timedRounds || versus || !select.hidden;
-        timeline.capture();
-        hud.classList.toggle("timed", timedRounds);
-        status();
+        applySettings();
     };
 
     function showNames() {
@@ -514,6 +526,8 @@ runOnLoad(async function () {
 
     /** Advance the fight against the CPU or a second player. */
     function step(input: Inputs) {
+        // A new branch uses the menu choices, even before the frame that changed them.
+        if (timeline.position < timeline.end) applySettings();
         presses.record(timeline.position, input);
         return timeline.step(input);
     }

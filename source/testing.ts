@@ -159,11 +159,11 @@ export function resetGame() {
     }
 }
 
-/**
- * The methods of a renderer.
- */
+/** The methods of a renderer, including optional drawing methods. */
 export type RendererMethod = {
-    [Key in keyof Renderer]: Renderer[Key] extends (...args: any[]) => any
+    [Key in keyof Renderer]-?: Required<Renderer>[Key] extends (
+        ...args: any[]
+    ) => any
         ? Key
         : never;
 }[keyof Renderer];
@@ -174,7 +174,7 @@ export type RendererMethod = {
 export type RecordedCall = {
     [Method in RendererMethod]: {
         method: Method;
-        args: Parameters<Renderer[Method]>;
+        args: Parameters<Required<Renderer>[Method]>;
     };
 }[RendererMethod];
 
@@ -192,7 +192,7 @@ export type RecordedCall = {
  * context. `drawGPU()` doesn't render its `GPUDrawing`, nor call its `fallback()`. Its `lightCount` is how many times
  * `drawLight()` was called (since it was created).
  */
-export class RecordingRenderer implements Renderer {
+export class RecordingRenderer implements Required<Renderer> {
     /**
      * Every call, in order (only with the arguments that were given).
      */
@@ -213,12 +213,12 @@ export class RecordingRenderer implements Renderer {
      */
     callsTo<Method extends RendererMethod>(
         method: Method,
-    ): Parameters<Renderer[Method]>[] {
+    ): Parameters<Required<Renderer>[Method]>[] {
         const args = [];
 
         for (const call of this.calls) {
             if (call.method === method) {
-                args.push(call.args as Parameters<Renderer[Method]>);
+                args.push(call.args as Parameters<Required<Renderer>[Method]>);
             }
         }
 
@@ -249,7 +249,7 @@ export class RecordingRenderer implements Renderer {
         this.calls.push({ method: "multiplyOpacity", args });
     }
 
-    setBlend(...args: Parameters<Renderer["setBlend"]>) {
+    setBlend(...args: Parameters<Required<Renderer>["setBlend"]>) {
         this.calls.push({ method: "setBlend", args });
     }
 
@@ -289,7 +289,7 @@ export class RecordingRenderer implements Renderer {
         this.calls.push({ method: "drawLight", args });
     }
 
-    drawShockwave(...args: Parameters<Renderer["drawShockwave"]>) {
+    drawShockwave(...args: Parameters<Required<Renderer>["drawShockwave"]>) {
         this.calls.push({ method: "drawShockwave", args });
     }
 }

@@ -2,7 +2,7 @@
 
 A game that uses the engine's elements and renderers needs no changes. Check these if you go further than that:
 
-- **Your own `Game.Renderer`:** add `setBlend(mode)` and `drawShockwave(x, y, radius, thickness, strength)`. A renderer that can't draw them can leave them empty. The engine's `RecordingRenderer` includes both.
+- **Your own `Game.Renderer`** can optionally implement `setBlend(mode)` and `drawShockwave(x, y, radius, thickness, strength)`. Without them, elements draw with normal blending and skip shockwaves. Both built-in renderers and `RecordingRenderer` support both methods.
 - **Your own elements:** `blend`, `cullable`, `parallax`, `debugColor`, `logicEnabled`, `deltaX` and `deltaY` are now properties of every element, and `clock` and `timeScale` of every container. Rename fields of a subclass that have the same names.
 - **`_has_logic`:** use `logicEnabled` instead. The old name still works.
 

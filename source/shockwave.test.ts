@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Canvas } from "./canvas";
 import { Shockwave } from "./shockwave";
+import { Rectangle } from "./rectangle";
+import type { Renderer } from "./renderer/renderer";
 import { RecordingRenderer } from "./testing";
 import { CheckAll } from "./collision-detection/collision_check_all";
 import * as CollisionDetection from "./collision-detection/collision_detection";
@@ -35,6 +37,21 @@ function drawn(wave: Shockwave) {
 }
 
 describe("Shockwave", function () {
+    test("a 5.1 renderer skips waves and draws additive elements normally", () => {
+        const recording = new RecordingRenderer();
+        const renderer: Renderer = recording;
+        renderer.setBlend = undefined;
+        renderer.drawShockwave = undefined;
+        new Shockwave({ radius: 40 }).draw(renderer);
+        new Rectangle({ width: 8, height: 8, color: "red", blend: "add" }).draw(
+            renderer,
+        );
+        expect(recording.callsTo("fillRect")).toHaveLength(1);
+        expect(recording.callsTo("save").length).toBe(
+            recording.callsTo("restore").length,
+        );
+    });
+
     test("spreads out to its radius (quickly at first) while it weakens, and is destroyed at the end", function () {
         const wave = new Shockwave({
             radius: 200,

@@ -77,6 +77,7 @@ export class Shockwave extends Element {
     }
 
     drawElement(renderer: Renderer) {
+        if (!renderer.drawShockwave) return;
         // with a fixed update rate, it's drawn between the last two steps (like the elements' positions)
         const alpha = Game._getRenderAlpha();
         const time =

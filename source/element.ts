@@ -275,7 +275,7 @@ export abstract class Element extends EventDispatcher {
     protected _applyTransform(renderer: Renderer) {
         const alpha = Game._getRenderAlpha();
 
-        if (this.blend !== "normal") renderer.setBlend(this.blend);
+        if (this.blend !== "normal") renderer.setBlend?.(this.blend);
 
         // turned after it's scaled, so it's scaled along its own sides (like its shape, see `updateVertices()`)
         if (alpha >= 1 || !this._has_previous) {

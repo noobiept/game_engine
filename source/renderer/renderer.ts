@@ -133,8 +133,9 @@ export interface Renderer extends RendererInfo {
      * Set how what's drawn next combines with what's behind it, until the `restore()` of the last `save()`. With
      * `"add"`, its colors add up to brighter ones, for glows, flashes and trails (black adds nothing). Both renderers
      * draw the same over an opaque background. Doesn't change the lights, which always add up.
+     * Custom renderers can omit this and keep normal blending.
      */
-    setBlend(mode: BlendMode): void;
+    setBlend?(mode: BlendMode): void;
 
     /**
      * Fill a rectangle, from its top-left corner.
@@ -265,13 +266,14 @@ export interface Renderer extends RendererInfo {
      * Bend the finished picture along a ring, centered on the given position in the current coordinate system (its
      * scale makes it an ellipse). It moves everything that's drawn in the frame (before or after it), once it's lit.
      * Where rings cross, their moves add up. Colors at the canvas' edge are stretched into what comes from outside it.
+     * Custom renderers can omit this to skip shockwaves.
      *
      * @param radius The ring's radius, where it moves the picture the most.
      * @param thickness How thick the ring is: it moves nothing half of it away from the radius.
      * @param strength How far it moves the picture, away from the center (or towards it, below 0). Multiplied by the
      *        current opacity.
      */
-    drawShockwave(
+    drawShockwave?(
         x: number,
         y: number,
         radius: number,
@@ -281,7 +283,7 @@ export interface Renderer extends RendererInfo {
 }
 
 /** The canvas controls the frame and supplies its ambient light once per frame. */
-export interface FrameRenderer extends Renderer {
+export interface FrameRenderer extends Required<Renderer> {
     stats: Readonly<FrameStats> | null;
     frameStats: FrameStats | null;
     validateSize?(width: number, height: number): void;
