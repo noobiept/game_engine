@@ -1,5 +1,10 @@
 import { hasReached } from "./time.js";
 
+export interface ClockState {
+    readonly timeScale: number;
+    readonly frozenFor: number;
+}
+
 /** Local time for a simulation or a container's child updates, in seconds. */
 export class Clock {
     private scale = 1;
@@ -27,6 +32,16 @@ export class Clock {
                 "Expected a finite, non-negative freeze duration",
             );
         this.remaining = Math.max(this.remaining, seconds);
+    }
+
+    /** Copy the scale and the remaining freeze, to return to them with `setState()`. */
+    getState(): ClockState {
+        return { timeScale: this.scale, frozenFor: this.remaining };
+    }
+
+    setState({ timeScale, frozenFor }: ClockState) {
+        this.scale = timeScale;
+        this.remaining = frozenFor;
     }
 
     /** Return elapsed local time, retaining any part of the step past a freeze. */

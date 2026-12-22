@@ -1,5 +1,11 @@
 import { hasReached } from "./time.js";
 
+/** The age in seconds of each buffered press. */
+export type InputBufferState<Action extends string> = readonly (readonly [
+    action: Action,
+    age: number,
+])[];
+
 /** Keeps the most recent unconsumed press per action. All times are in game seconds. */
 export class InputBuffer<Action extends string> {
     private readonly ages = new Map<Action, number>();
@@ -36,5 +42,15 @@ export class InputBuffer<Action extends string> {
 
     clear() {
         this.ages.clear();
+    }
+
+    /** Copy the buffered presses, to return to them with `setState()`. */
+    getState(): InputBufferState<Action> {
+        return [...this.ages];
+    }
+
+    setState(state: InputBufferState<Action>) {
+        this.ages.clear();
+        for (const [action, age] of state) this.ages.set(action, age);
     }
 }

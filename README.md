@@ -456,6 +456,28 @@ Use `effects.timeScale = 0.25` for quarter-speed child logic, `0` to stop it and
 
 `effects.clock.freeze(0.1)` skips the next tenth of a second of parent time. Pausing the container suspends that countdown. For manual simulations, use `new Game.Clock()` and pass the seconds returned by `clock.advance(dt)` to the simulation. Iron Clash freezes combat for a few fixed steps on contact and slows down the effects container on a knockout.
 
+### Rewind and replay
+
+`Game.Timeline` records a simulation so you can go back to any earlier step, watch it again or play on from there. It keeps every input and a copy of the state every 60 steps. To reach a step, it restores the last copy before it and repeats the inputs from there.
+
+```ts
+const timeline = new Game.Timeline(fight);
+
+// On each fixed step of the game.
+const hits = timeline.step(input);
+
+// Watch the last second again, one step per update.
+timeline.seek(timeline.end - 60);
+const sameHits = timeline.replay();
+
+// Or continue from there. This replaces the steps that came after it.
+timeline.step(input);
+```
+
+The simulation needs three methods. `step(input)` advances it and returns what the game shows, like the hits. `getState()` returns a copy of everything that later steps depend on, and `setState()` restores it. `Clock`, `InputBuffer`, `RandomStreams` and the seeded generators have the same two methods for their part of the state.
+
+Call `timeline.capture()` after changing the simulation outside of `step()`, like its difficulty. By default it keeps at least the last 3600 steps, a minute at 60 steps per second. The same inputs have to give the same result, so use a fixed timestep and seeded random numbers.
+
 ## Collision detection
 
 Give elements a `category` bit flag and the categories they should collide with through `collidesWith`. Colliding elements receive a `collision` event. Only the elements added to a canvas (directly or through containers) take part in the collision detection.

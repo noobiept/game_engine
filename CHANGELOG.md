@@ -13,6 +13,8 @@ entries of 3.0.0 first.
 
 ### Added
 
+- Rewind, replay or branch off a fixed-step simulation with `Timeline`. `Clock`, `InputBuffer` and
+  `RandomStreams` can save and restore their state with `getState()` and `setState()`.
 - Run the whole game in slow motion with `Game.setTimeScale()`. With a fixed timestep, elements still move smoothly.
 - Emit continuous or burst particles with a configurable cap, gravity and per-particle drawing.
 - Create reproducible, independent random streams for simulation and effects.

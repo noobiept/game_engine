@@ -77,6 +77,7 @@ export * from "./game_time.js";
 export * from "./clock.js";
 export * from "./random.js";
 export * from "./input_buffer.js";
+export * from "./timeline.js";
 export {
     Input,
     Keyboard,
