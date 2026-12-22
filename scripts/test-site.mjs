@@ -14,6 +14,10 @@ let browser;
 try {
     browser = await chromium.launch();
     const page = await browser.newPage();
+    // A real gamepad on this computer would play along, and vibrate.
+    await page.addInitScript(() => {
+        navigator.getGamepads = () => [];
+    });
     const base = server.resolvedUrls.local[0];
     await page.goto(base + "playground/");
     const games = page.getByRole("region", { name: "Games & Showcases" });
