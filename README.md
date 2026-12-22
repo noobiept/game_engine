@@ -497,6 +497,8 @@ To test the game's timing, stop the loop and update it by hand with `Game.step(d
 
 `Game.setTimeScale(0.25)` runs the whole game at quarter speed: the callbacks, elements, tweens, particles and cameras. `0` skips logic updates in both timing modes and keeps drawing. `1` resumes at normal speed. With a fixed timestep, each step keeps its length and there are fewer of them. The result of the game doesn't change, and elements still move smoothly between the steps. Sounds keep their speed, and `Game.step()` ignores the scale.
 
+The game loop callbacks don't run at `0`, so change it back somewhere else, like in a `click` or `keydown` listener. A key that's pressed in the meantime counts in the first update after it. For a pause menu, use `Game.stopGameLoop()` and `Game.startGameLoop()` instead, which forget those presses.
+
 ### Local time and hitstop
 
 Use `effects.timeScale = 0.25` for quarter-speed child logic, `0` to stop it and `1` to resume at normal speed. Nested scales multiply. Like `paused`, this leaves input, collision checks, tweens and game loop callbacks running.
