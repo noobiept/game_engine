@@ -15,3 +15,8 @@ rogue:
 
     - frameWidth: 32
     - frameHeight: 32
+
+iron_clash/gong.flac:
+    - https://github.com/sgossner/VCSL (Idiophones/Struck Idiophones/Gong 1/gong_fff.wav)
+    - license: CC0 1.0 (public domain)
+    - shortened with a fade out, mono

@@ -73,7 +73,7 @@ test("a strong attack is heavier to block, and a block is softer than a hit", ()
     expect(energy(heavy)).toBeLessThan(energy(record((s) => s.kick()).data));
 });
 
-test("repeated hits sound a bit different each time, but not the bell", () => {
+test("repeated hits sound a bit different each time, but not the gong", () => {
     const sounds = createSounds(new RandomStreams(5).get("sound").next);
     const rates = (sound: () => unknown) => {
         play.mockClear();
@@ -86,5 +86,28 @@ test("repeated hits sound a bit different each time, but not the bell", () => {
         expect(Math.min(...heard)).toBeGreaterThan(0.9);
         expect(Math.max(...heard)).toBeLessThan(1.1);
     }
-    expect(new Set(rates(sounds.bell))).toEqual(new Set([1]));
+    expect(new Set(rates(sounds.gong))).toEqual(new Set([1]));
+});
+
+test("a deep, short drum announces the round, and a gong joins it to start the fight", () => {
+    const drum = record((sounds) => sounds.drum()).data;
+    const [, first, second] = spectrum(drum.slice(0, 2048));
+    expect(first + second).toBeGreaterThan(0.5); // below 215 Hz
+    // It's over when the gong comes, 45 steps later.
+    expect(drum.length / sampleRate).toBeLessThan(0.75);
+
+    const recording = new FakeBuffer({ length: 1 }) as unknown as AudioBuffer;
+    const loaded: AudioBuffer[] = [];
+    const { next } = new RandomStreams(5).get("sound");
+    const sounds = createSounds(next, () => loaded[0]);
+    const played = () => {
+        play.mockClear();
+        sounds.gong();
+        return play.mock.calls.map(([buffer]) => buffer);
+    };
+    // Until the recording is loaded, there's only the drum.
+    expect(played()).toHaveLength(1);
+    loaded.push(recording);
+    expect(played()).toHaveLength(2);
+    expect(played()).toContain(recording);
 });

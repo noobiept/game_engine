@@ -40,6 +40,7 @@ function describe(f: Fighter) {
 }
 
 runOnLoad(async function () {
+    const assets = "../assets/iron_clash/";
     const images = new Game.Preload();
     await images.loadManifest(
         [
@@ -50,7 +51,7 @@ runOnLoad(async function () {
             { id: "rooftop", path: "rooftop.webp" },
             { id: "gate", path: "rooftop-gate.webp" },
         ],
-        "../assets/iron_clash/",
+        assets,
     );
 
     const root = document.createElement("main");
@@ -72,7 +73,14 @@ runOnLoad(async function () {
     root.dataset.seed = String(random.seed);
     const cpuRandom = random.get("cpu");
     const arena = new Arena(images, random);
-    const sounds = createSounds(random.get("sound").next);
+    // Sounds can only be decoded after `Game.init()`. The game doesn't wait for this one.
+    void images.loadManifest(
+        [{ id: "gong", path: "gong.flac", optional: true }],
+        assets,
+    );
+    const sounds = createSounds(random.get("sound").next, () =>
+        images.getAudio("gong"),
+    );
     const stage = Game.getCanvasContainer();
     stage.insertAdjacentHTML("beforeend", menu);
     function element(id: string) {
@@ -270,6 +278,7 @@ runOnLoad(async function () {
         endTime = 0;
         countdown = timedRounds ? 72 : 28;
         call.textContent = timedRounds ? "Round " + number : "";
+        if (timedRounds) sounds.drum();
         status();
     }
 
@@ -573,7 +582,7 @@ runOnLoad(async function () {
             countdown--;
             if (countdown === 27) {
                 call.textContent = "Fight!";
-                sounds.bell();
+                sounds.gong();
             }
             if (!countdown) call.textContent = "";
         }

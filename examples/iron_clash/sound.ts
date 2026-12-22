@@ -1,9 +1,16 @@
 import { Game } from "../shared";
 
-// Synthesize a few short arcade sounds once and play them through the engine.
-export function createSounds(random: () => number) {
+// Synthesize a few short arcade sounds once and play them through the engine. Only the gong is a recording.
+export function createSounds(
+    random: () => number,
+    recordedGong: () => AudioBuffer | undefined = () => undefined,
+) {
     /** With `vary`, it's a bit higher or lower each time, so that repeated hits don't all sound the same. */
-    function sample(seconds: number, wave: (t: number) => number, vary = 0) {
+    function sample(
+        seconds: number,
+        wave: (t: number) => number,
+        vary = 0,
+    ): (loudness?: number) => void {
         if (!Game.Sound.isAvailable() || typeof AudioBuffer === "undefined")
             return () => {};
         const sampleRate = 22050;
@@ -16,9 +23,9 @@ export function createSounds(random: () => number) {
             const t = i / sampleRate;
             data[i] = wave(t) * Math.min(1, t * 900) * (1 - t / seconds) ** 3;
         }
-        return () =>
+        return (loudness = 1) =>
             Game.Sound.play(buffer, {
-                volume: 0.38,
+                volume: 0.38 * loudness,
                 rate: 1 + (random() * 2 - 1) * vary,
             });
     }
@@ -54,14 +61,23 @@ export function createSounds(random: () => number) {
     }
     const lightBlock = sample(0.18, guard(0.65, 130, 880, 22), VARY);
     const heavyBlock = sample(0.3, guard(0.75, 90, 610, 13), VARY);
+
+    const drum = sample(
+        0.7,
+        (t) =>
+            1.3 *
+                tone(68, t + (1 - Math.exp(-28 * t)) / 28) *
+                Math.exp(-6 * t) +
+            0.5 * tone(157, t) * Math.exp(-16 * t) +
+            (random() - 0.5) * 1.1 * Math.exp(-70 * t),
+    );
     return {
-        bell: sample(
-            1.25,
-            (t) =>
-                0.5 * tone(740, t) +
-                0.25 * tone(1190, t) +
-                0.18 * tone(1840, t),
-        ),
+        drum,
+        gong() {
+            drum(0.7);
+            const recording = recordedGong();
+            if (recording) Game.Sound.play(recording, { volume: 0.31 });
+        },
         punch: sample(0.17, (t) => thud(t * 1.45), VARY),
         kick: sample(0.32, thud, VARY),
         block: (heavy: boolean) => (heavy ? heavyBlock() : lightBlock()),
