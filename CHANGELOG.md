@@ -11,36 +11,52 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-22
+
+Games can go back in time, run in slow motion and be played over a network
+without a server (`Game.Timeline`, `Game.Rollback`, `Game.Peer`). There's a
+camera with depth, support for gamepads, particles, glows and shockwaves, and
+sprites with timed poses. Iron Clash, a new fighting game in the examples, uses
+all of it. Games for 5.1 work as they are: see the
+[migration guide](MIGRATION.md) for custom renderers and elements.
+
 ### Added
 
-- Give the scene depth with `element.parallax`: how much the camera's moves and zoom affect a child of the canvas.
-  Clicks and hover follow it. `camera.worldToScreen()`, `screenToWorld()`, `isVisible()` and `canvas.clientToWorld()`
-  accept it too.
-- Play a sound faster and higher, or slower and lower, with the `rate` option of `Game.Sound.play()` and
-  `SoundInstance.rate`, and let it come from the left or the right with `pan`.
-- Bend the picture with `Shockwave`, a ring that spreads out from an explosion or a heavy hit, or with
-  `renderer.drawShockwave()` in a custom element.
-- Bind the buttons and sticks of gamepads to actions, next to the keys (`jump: ["Space", "GamepadA"]`). `Input` also has
-  `getStick()`, `vibrate()` and `usesGamepad`. Use the `gamepad` option to listen to a single one, or to none of them.
-  Change it when a player joins with the gamepad in `lastGamepad`.
-- Setting an element's position to the one it already has no longer refreshes its shape and its children's.
-- Draw glows, flashes and trails with `blend: "add"` on any element, or `renderer.setBlend("add")` in a custom one.
 - Play a fast game over a network with `Rollback`: each side goes on with a guess of what the other player does, and
   corrects it when their input arrives.
 - Connect the browsers of two players directly with `Peer`. They send each other a short code instead of using a server.
 - Rewind, replay or branch off a fixed-step simulation with `Timeline`. `Clock`, `InputBuffer` and
   `RandomStreams` can save and restore their state with `getState()` and `setState()`.
 - Run the whole game in slow motion with `Game.setTimeScale()`. With a fixed timestep, elements still move smoothly.
+- Scale child updates with `Container.timeScale` and briefly freeze a simulation with `Clock`.
+- Create reproducible, independent random streams for simulation and effects.
+- Bind the buttons and sticks of gamepads to actions, next to the keys (`jump: ["Space", "GamepadA"]`). `Input` also has
+  `getStick()`, `vibrate()` and `usesGamepad`. Use the `gamepad` option to listen to a single one, or to none of them.
+  Change it when a player joins with the gamepad in `lastGamepad`.
+- Add `Input` to share actions between keyboard and on-screen controls.
+- Buffer and consume recent actions with `Input` or a standalone `InputBuffer`.
+- Add a canvas camera with group framing, zoom, bounds, shake, optional culling and pointer conversion.
+- Give the scene depth with `element.parallax`: how much the camera's moves and zoom affect a child of the canvas.
+  Clicks and hover follow it. `camera.worldToScreen()`, `screenToWorld()`, `isVisible()` and `canvas.clientToWorld()`
+  accept it too.
+- Draw glows, flashes and trails with `blend: "add"` on any element, or `renderer.setBlend("add")` in a custom one.
+- Bend the picture with `Shockwave`, a ring that spreads out from an explosion or a heavy hit, or with
+  `renderer.drawShockwave()` in a custom element.
 - Emit continuous or burst particles with a configurable cap, gravity and per-particle drawing.
   With a fixed timestep, they move smoothly between the steps.
-- Create reproducible, independent random streams for simulation and effects.
-- Enable custom element updates with the public `logicEnabled` option and property. The old `_has_logic` flag remains available.
-- Scale child updates with `Container.timeScale` and briefly freeze a simulation with `Clock`.
-- Inspect collision polygons, axis-aligned bounds and origins with `canvas.debug`.
-- Add a canvas camera with group framing, zoom, bounds, shake, optional culling and pointer conversion.
-- Buffer and consume recent actions with `Input` or a standalone `InputBuffer`.
-- Add `Input` to share actions between keyboard and on-screen controls.
+- Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
+  and `scaleY`. A sprite can carry a stretched beam without a second tween.
 - Sprites support timed poses, frame events, reverse playback and seeking.
+- Play a sound faster and higher, or slower and lower, with the `rate` option of `Game.Sound.play()` and
+  `SoundInstance.rate`, and let it come from the left or the right with `pan`.
+- `overlapsPixels()` checks cached image frames and custom `MaskedElement`
+  poses at native size, including translated and horizontally mirrored
+  containers. Existing collision checks and events are unchanged.
+- Inspect collision polygons, axis-aligned bounds and origins with `canvas.debug`.
+- `Element.deltaX` and `deltaY` report local movement during the current
+  logic step in variable, fixed and manual updates. `resetInterpolation()`
+  clears both when an element teleports.
+- Enable custom element updates with the public `logicEnabled` option and property. The old `_has_logic` flag remains available.
 - Iron Clash is a fighting example with two animated fighters, crouching,
   directional blocking, sweeps, combos and character-specific special moves.
   Play with the keyboard, on-screen buttons or a gamepad, against the CPU or
@@ -58,16 +74,16 @@ entries of 3.0.0 first.
   A block sounds like one, heavier when it still costs health, and repeated hits vary in pitch.
   A drum announces each timed round, and a gong starts the fight.
   Hits are heard from the side of the screen where they land.
-- Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
-  and `scaleY`. A sprite can carry a stretched beam without a second tween.
-- `Element.deltaX` and `deltaY` report local movement during the current
-  logic step in variable, fixed and manual updates. `resetInterpolation()`
-  clears both when an element teleports.
-- `overlapsPixels()` checks cached image frames and custom `MaskedElement`
-  poses at native size, including translated and horizontally mirrored
-  containers. Existing collision checks and events are unchanged.
 - The Dungeon example uses an experimental velocity helper for gradual
   braking and animates the rogue based on actual movement.
+
+### Changed
+
+- Setting an element's position to the one it already has no longer refreshes its shape and its children's.
+
+### Fixed
+
+- The playground gives the keys to the example right away, without a click on it first.
 
 ## [5.1.0] - 2026-12-15
 
