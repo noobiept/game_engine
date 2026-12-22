@@ -309,6 +309,15 @@ export class Canvas2DRenderer implements FrameRenderer {
             ctx.moveTo(x + hole, y);
             ctx.arc(x, y, hole, 0, 2 * Math.PI);
             ctx.clip("evenodd");
+            ctx.globalAlpha = 1;
+
+            // Replace what's there. It takes two steps, as "copy" leaves the ring's smooth edges see-through on a
+            // canvas that isn't drawn by the graphics card.
+            ctx.globalCompositeOperation = "destination-out";
+            ctx.fillStyle = "black";
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.fillRect(0, 0, this._canvas.width, this._canvas.height);
+            ctx.globalCompositeOperation = "lighter";
             ctx.setTransform(
                 zoom,
                 0,
@@ -317,13 +326,11 @@ export class Canvas2DRenderer implements FrameRenderer {
                 centerX * (1 - zoom),
                 centerY * (1 - zoom),
             );
-            ctx.globalAlpha = 1;
-            ctx.globalCompositeOperation = "copy"; // replaces what's see-through too
             ctx.drawImage(picture, -margin, -margin);
             ctx.restore();
         }
 
-        if (this.frameStats) this.frameStats.drawCalls += rings;
+        if (this.frameStats) this.frameStats.drawCalls += 2 * rings;
     }
 
     /**

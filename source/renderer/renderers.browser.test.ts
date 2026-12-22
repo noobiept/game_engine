@@ -1322,6 +1322,46 @@ describe("the shockwaves", function () {
         },
     );
 
+    test("a canvas that the processor draws stays as opaque where it's moved", async function () {
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        const spy = vi
+            .spyOn(HTMLCanvasElement.prototype, "getContext")
+            .mockImplementation(function (this: HTMLCanvasElement, type) {
+                // what's read often isn't drawn by the graphics card
+                return getContext.call(this, type, {
+                    willReadFrequently: true,
+                });
+            } as typeof getContext);
+
+        try {
+            await Game.init({
+                container: document.body,
+                width: 200,
+                height: 150,
+                renderer: "2d",
+            });
+            Game.stopGameLoop();
+
+            const canvas = Game.getCanvas();
+
+            canvas.draw((r) => {
+                r.fillRect(0, 0, 200, 150, "rgb(120, 120, 120)");
+                r.drawShockwave(100, 75, 60, 130, 20);
+                r.drawShockwave(220, 170, 40, 60, 15);
+            });
+
+            const { data } = pixels(canvas.getHtmlCanvasElement());
+            const wrong = data.filter(
+                (value, index) =>
+                    Math.abs(value - (index % 4 === 3 ? 255 : 120)) > 2,
+            );
+
+            expect(wrong.length).toBe(0);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
     test.each(["2d", "webgpu"] as const)(
         "what's see-through stays as see-through where it's moved (%s)",
         async function (renderer) {
