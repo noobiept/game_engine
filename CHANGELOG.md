@@ -25,6 +25,8 @@ entries of 3.0.0 first.
   Change it when a player joins with the gamepad in `lastGamepad`.
 - Setting an element's position to the one it already has no longer refreshes its shape and its children's.
 - Draw glows, flashes and trails with `blend: "add"` on any element, or `renderer.setBlend("add")` in a custom one.
+- Play a fast game over a network with `Rollback`: each side goes on with a guess of what the other player does, and
+  corrects it when their input arrives.
 - Rewind, replay or branch off a fixed-step simulation with `Timeline`. `Clock`, `InputBuffer` and
   `RandomStreams` can save and restore their state with `getState()` and `setState()`.
 - Run the whole game in slow motion with `Game.setTimeScale()`. With a fixed timestep, elements still move smoothly.

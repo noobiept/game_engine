@@ -527,6 +527,32 @@ The simulation needs three methods. `step(input)` advances it and returns what t
 
 Call `timeline.capture()` after changing the simulation outside of `step()`, like its difficulty. By default it keeps at least the last 3600 steps, a minute at 60 steps per second. The same inputs have to give the same result, so use a fixed timestep and seeded random numbers.
 
+### Play over a network
+
+`Game.Rollback` lets two people play a fast game together without waiting for each other's messages. Each side runs the whole game, and they only send what the players press. When an input is late, the game goes on with a guess. If the guess was wrong, it goes back to that step and repeats the ones after it before drawing the next frame.
+
+```ts
+const rollback = new Game.Rollback(fight, {
+    player: 0, // 1 on the other side
+    idle: {}, // the input of someone who does nothing
+    send: (message) => channel.send(message),
+});
+channel.onmessage = (event) => rollback.receive(event.data);
+
+// On each fixed step of the game.
+const { advanced, results } = rollback.update(input);
+```
+
+`fight` has the same three methods as for a `Timeline`, and its `step()` gets the inputs of both players as `[first, second]`. Messages can get lost, or arrive late, twice or in another order. A network that drops late messages instead of holding up the next ones works best.
+
+- **Delay:** your own input counts after `delay` steps (2 by default). If messages arrive within that time, there's nothing to correct.
+- **Waiting:** after `maxPrediction` steps without the other player (8 by default), the game waits for them and `waiting` is `true`. `advanced` tells whether a step happened, so keep a button press for the next update if it didn't.
+- **Guesses:** by default, the other player keeps doing the same. Use `predict` to leave out what's only pressed for a moment, like a jump.
+- **Results:** `results` has what each new step returned, after the steps that a late input changed (with `corrected: true`). Wait until a step is `confirmed` before something that can't be undone, like the end of a round.
+- **Safety:** the other side can send anything, so check their inputs in `parse`.
+
+Both games have to calculate exactly the same, also in different browsers. Avoid `Math.sin()`, `Math.pow()` and similar functions in the simulation, as their last digits can differ. The games compare checksums now and then, and `desynced` turns `true` if they went apart.
+
 ## Collision detection
 
 Give elements a `category` bit flag and the categories they should collide with through `collidesWith`. Colliding elements receive a `collision` event. Only the elements added to a canvas (directly or through containers) take part in the collision detection.
