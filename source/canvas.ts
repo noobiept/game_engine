@@ -353,7 +353,7 @@ export class Canvas {
                     (!camera ||
                         !element.cullable ||
                         camera.isVisible(
-                            element.toAxisAligned(),
+                            element._drawnBounds(),
                             element.parallax,
                         ));
                 if (visible) element.draw(renderer);

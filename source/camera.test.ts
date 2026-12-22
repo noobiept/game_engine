@@ -137,6 +137,54 @@ test("camera affects drawing, culling and picking while world coordinates stay f
     expect(box.x).toBe(140);
 });
 
+test("culling goes by where the elements are drawn between the steps", async () => {
+    stubCanvasContext();
+    const driver = createFrameDriver();
+    setDocumentHidden(false);
+    try {
+        await Game.init({ container: document.body, ...dimensions });
+        const canvas = Game.getCanvas();
+        const camera = (canvas.camera = new Camera(dimensions));
+        const drawn: string[] = [];
+        const add = (name: string, x: number, y: number) => {
+            const box = new Rectangle({
+                ...{ x, y, width: 20, height: 20, color: "red" },
+            });
+            box.cullable = true;
+            box.drawElement = () => void drawn.push(name);
+            canvas.addChild(box);
+            return box;
+        };
+        // They run along with the camera. Half of them reach 5 pixels into the picture, and the others miss it by 5.
+        const moving = [
+            add("left", -5, 50),
+            add("right", 205, 50),
+            add("top", 100, -5),
+            add("bottom", 100, 105),
+            add("too far left", -15, 50),
+            add("too far right", 215, 50),
+            add("too far up", 100, -15),
+            add("too far down", 100, 115),
+        ];
+        Game.setFixedTimestep(0.1);
+        Game.addToGameLoop(() => {
+            for (const it of [camera, ...moving]) {
+                it.x += 30;
+                it.y += 30;
+            }
+        });
+        driver.frame(100);
+        for (let i = 0; i < 8; i++) {
+            drawn.length = 0;
+            driver.frame(25);
+            expect(drawn).toEqual(["left", "right", "top", "bottom"]);
+        }
+    } finally {
+        resetGame();
+        vi.unstubAllGlobals();
+    }
+});
+
 describe("parallax", () => {
     const world = { x: 0, y: 0, ...dimensions };
 

@@ -322,6 +322,24 @@ export abstract class Element extends EventDispatcher {
     }
 
     /**
+     * The bounds at the position it's drawn at, which can be between the last two steps (see `_applyTransform()`).
+     * @internal
+     */
+    _drawnBounds() {
+        const box = this.toAxisAligned();
+        const behind = 1 - Game._getRenderAlpha();
+        if (!box || !behind) return box;
+        const x = this.deltaX * behind;
+        const y = this.deltaY * behind;
+        return {
+            minX: box.minX - x,
+            minY: box.minY - y,
+            maxX: box.maxX - x,
+            maxY: box.maxY - y,
+        };
+    }
+
+    /**
      * With a fixed update rate (see `Game.setFixedTimestep()`), the elements are drawn between where they were in
      * the last two steps, so they move smoothly. After moving an element to a new place at once (a respawn, or
      * starting a level), call this to draw it right there, instead of moving there smoothly during the next step.
