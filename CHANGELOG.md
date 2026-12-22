@@ -34,6 +34,7 @@ entries of 3.0.0 first.
   Blocking briefly holds the defender, strong attacks are easier to punish, and the
   CPU learns to block an attack you repeat. A knockout rewinds and shows the last
   attack again in slow motion. In training, rewind with Z or freeze with F.
+  Lanterns light the rooftop, which dims for special moves and their afterimages.
 - Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
   and `scaleY`. A sprite can carry a stretched beam without a second tween.
 - `Element.deltaX` and `deltaY` report local movement during the current

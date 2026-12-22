@@ -59,7 +59,6 @@ runOnLoad(async function () {
         width: WIDTH,
         height: HEIGHT,
         label: "Iron Clash, rooftop duel against the CPU",
-        ambientLight: "#d7dded",
         renderer: exampleRenderer,
     });
     Game.setFixedTimestep(1 / FPS);

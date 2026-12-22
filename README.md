@@ -673,6 +673,8 @@ container.addChild(trail);
 
 In a custom element, call `renderer.setBlend("add")` between `save()` and `restore()`. Both renderers draw the same over an opaque background, and WebGPU keeps additive elements in the same draw call as the rest. The canvas' lights still multiply the result, so an additive element stays dark in the dark. Give it a light too, or draw it on a canvas without an ambient light.
 
+[Iron Clash](examples/iron_clash/arena.ts) uses it for the afterimages of a special move, the flash of a fighter who gets hit, and the reflections on the wet roof.
+
 ## Lights
 
 Set `canvas.backgroundColor` to a CSS color to paint the whole canvas before its children. Lighting applies to the background too. With `null` (the default), unpainted pixels stay transparent on an unlit canvas and black on a lit one. You can pass `backgroundColor`, `ambientLight` and `collectStats` to `Game.init()` or `new Game.Canvas()`.

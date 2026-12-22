@@ -73,7 +73,12 @@ function pose(
 
 class Actor {
     private distance = 0;
-    private readonly sheets: { sprite: Game.Sprite; reflection: Game.Sprite }[];
+    private readonly sheets: {
+        sprite: Game.Sprite;
+        reflection: Game.Sprite;
+        flash: Game.Sprite;
+    }[];
+    private flashing = 0;
     private readonly shadow = new Game.Circle({ radius: 88, color: "#060416" });
 
     constructor(
@@ -92,9 +97,11 @@ class Actor {
                 y: -112,
                 light: { radius: 185, intensity: 0.8, scaleY: 1.4 },
             });
-            const reflection = new Game.Sprite(sheet);
+            // The wet floor adds the fighter's light to its own.
+            const reflection = new Game.Sprite({ ...sheet, blend: "add" });
             reflection.scaleY = -0.62;
-            return { sprite, reflection };
+            const flash = new Game.Sprite({ ...sheet, blend: "add" });
+            return { sprite, reflection, flash };
         });
         this.shadow.scaleY = 0.14;
         this.shadow.opacity = 0.8;
@@ -102,7 +109,32 @@ class Actor {
             ...this.sheets.map((s) => s.reflection),
             this.shadow,
             ...this.sheets.map((s) => s.sprite),
+            ...this.sheets.map((s) => s.flash),
         );
+    }
+
+    /** Light up the whole fighter for a moment. */
+    flash(strength: number) {
+        this.flashing = strength;
+    }
+
+    /** A copy of the current pose, in the arena's coordinates. */
+    afterimage() {
+        const { sprite } = this.sheets[this.sheets[0].sprite.visible ? 0 : 1];
+        const f = this.fighter;
+        const image = new Afterimage({
+            image: sprite.image,
+            frameWidth: sprite.width,
+            frameHeight: sprite.height,
+            x: f.x,
+            y: f.y + sprite.y,
+            blend: "add",
+            logicEnabled: true,
+        });
+        image.scaleX = f.scaleX;
+        image.opacity = 0.55;
+        image.setFrame(sprite.frame);
+        return image;
     }
 
     update(tick: number, round: Round, endTime: number) {
@@ -124,21 +156,70 @@ class Actor {
         }
         const frame = pose(f, tick, this.distance, round, endTime);
         const lift = FLOOR - f.y - drop;
-        for (const [index, { sprite, reflection }] of this.sheets.entries()) {
-            sprite.visible = reflection.visible =
-                index === (frame >= 32 ? 1 : 0);
+        for (const [
+            i,
+            { sprite, reflection, flash },
+        ] of this.sheets.entries()) {
+            sprite.visible = reflection.visible = i === (frame >= 32 ? 1 : 0);
+            flash.visible = sprite.visible && this.flashing > 0.02;
             if (!sprite.visible) continue;
-            sprite.setFrame(frame % 32);
-            reflection.setFrame(frame % 32);
+            for (const image of [sprite, reflection, flash])
+                image.setFrame(frame % 32);
             // Anchor the compact guard pose to the tucked feet during a jump.
             sprite.y = -112 + (f.guarding && lift > 0 ? f.body.bottom : 0);
             reflection.y = lift + (lift - sprite.y) * 0.62;
-            reflection.opacity = 0.26 * Math.max(0, 1 - lift / 130);
+            reflection.opacity = 0.34 * Math.max(0, 1 - lift / 130);
+            flash.y = sprite.y;
+            flash.opacity = Math.min(1, this.flashing);
         }
+        this.flashing *= 0.8;
         this.shadow.y = lift;
         this.shadow.scaleX = 1 - lift / 360;
         f.strike.debugColor = f.active ? f.strike.color : undefined;
     }
+}
+
+// A fading copy of a fighter, left behind by a special move.
+class Afterimage extends Game.Sprite {
+    override logic(dt: number) {
+        this.opacity -= 2.4 * dt;
+        if (this.opacity <= 0) this.destroy();
+    }
+}
+
+// Painted lanterns in the background, on both sides of the roof.
+const lanterns = [
+    [50, 208],
+    [80, 219],
+    [106, 228],
+    [854, 229],
+    [880, 218],
+    [909, 204],
+];
+
+function stageLights() {
+    return [
+        new Game.Light({
+            x: 477,
+            y: 190,
+            radius: 330,
+            color: "#ff9a4d",
+            intensity: 0.75,
+        }),
+        ...lanterns.map(
+            ([x, y]) => new Game.Light({ x, y, radius: 130, color: "#ff7a3c" }),
+        ),
+    ];
+}
+
+// From the evening light to the dark behind a special move.
+function ambientLight(dim: number) {
+    const [r, g, b] = [
+        [164, 70],
+        [158, 62],
+        [196, 104],
+    ].map(([evening, dark]) => Math.round(evening + (dark - evening) * dim));
+    return `rgb(${r}, ${g}, ${b})`;
 }
 
 // Each drop spends its final tenth of a second splashing on the roof.
@@ -172,6 +253,7 @@ function rooftopRain(stream: Game.SeededRandom) {
 }
 
 class Impact extends Game.Circle {
+    override blend = "add" as const;
     private age = 0;
     override logic(dt: number) {
         this.age += dt;
@@ -201,6 +283,9 @@ class Impact extends Game.Circle {
 export class Arena {
     readonly scene = new Game.Container();
     readonly effects = new Game.Container();
+    private readonly trails = new Game.Container();
+    private readonly lights = stageLights();
+    private dim = 0;
     private readonly rain: Game.ParticleEmitter;
     private actors: Actor[] = [];
     private fighters: Fighter[] = [];
@@ -226,11 +311,12 @@ export class Arena {
         });
         skyline.scaleX = WIDTH / skyline.width;
         skyline.scaleY = HEIGHT / skyline.height;
-        Game.addElement([skyline, this.scene]);
+        Game.addElement([skyline, ...this.lights, this.scene]);
     }
 
     enter(round: Round, selecting = false) {
         this.scene.removeAllChildren();
+        this.scene.addChild(this.trails);
         this.clearEffects();
         this.effects.timeScale = 1;
         this.camera.zoom = 1;
@@ -265,11 +351,16 @@ export class Arena {
 
     clearEffects() {
         this.effects.destroyAllChildren();
+        this.trails.destroyAllChildren();
+        for (const actor of this.actors) actor.flash(0);
         this.camera.shake({ duration: 0, intensity: 0 });
     }
 
-    impact({ x, y, kick, blocked, move }: Hit) {
+    impact({ target, x, y, kick, blocked, move }: Hit) {
         const special = move === "special";
+        this.actors
+            .find((actor) => actor.fighter === target)
+            ?.flash(blocked ? 0.35 : special ? 1.3 : 0.9);
         const color = blocked
             ? "#67edff"
             : special
@@ -307,6 +398,7 @@ export class Arena {
                 size: 3,
                 distance: kick ? 145 : 95,
                 duration: 0.32,
+                blend: "add",
             }),
             ring,
         );
@@ -325,8 +417,28 @@ export class Arena {
                 ? 0.35
                 : 1;
         if (!round.freeze) this.tick += direction;
+        let special = false;
         for (const [i, actor] of this.actors.entries()) {
             actor.update(this.tick + i * 13, round, endTime);
+            const f = actor.fighter;
+            if (f.move !== "special" || round.finished) continue;
+            const { windup } = f.stats.special;
+            special ||= f.frame < windup + 8;
+            // Trace the dash at the end of the windup.
+            const dash = f.frame - windup;
+            if (direction > 0 && !round.freeze && dash > -8 && dash <= 1)
+                if (dash % 2 === 0) this.trails.addChild(actor.afterimage());
+        }
+        const slow = Game.getTimeScale() < 0.45;
+        this.dim += ((special || slow ? 1 : 0) - this.dim) * 0.16;
+        Game.getCanvas().ambientLight = ambientLight(this.dim);
+        for (const [i, light] of this.lights.entries()) {
+            // Lanterns flicker, each in its own rhythm. The sun is steady.
+            if (i)
+                light.intensity =
+                    1.1 +
+                    0.13 * Math.sin(this.tick * 0.11 + i * 2.1) +
+                    0.08 * Math.sin(this.tick * 0.29 + i * 5.3);
         }
     }
 }
