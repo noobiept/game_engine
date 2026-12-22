@@ -30,11 +30,13 @@ export interface KeyboardOptions {
 
 // the state of the keys (by `KeyboardEvent.code`), shared by all the `Keyboard` objects
 const HELD = new Set<string>();
+const PRESSED = new Set<string>();
+const RELEASED = new Set<string>();
 const PRESSES: Change[] = []; // every press since the last update, in order (a key pressed twice is there twice)
-const RELEASES: Change[] = []; // every release since the last update
 
 // the gamepads (by their number) when they were last read
 const GAMEPADS = new Map<number, GamepadReading>();
+const GAMEPAD_RELEASES: Change[] = [];
 let GAMEPADS_IGNORED = false; // since the last time they were read, so what's held isn't a new press
 let WINDOW_BLURRED = false; // the window lost the focus (a page in a frame can start without it, and still use gamepads)
 
@@ -136,13 +138,10 @@ export class Keyboard<Action extends string> {
      * If any of the keys of the action is held down.
      */
     isHeld(action: Action) {
-        const bound = this._bindings.get(action) ?? [];
-
-        return (
-            bound.some((code) => HELD.has(code)) ||
-            this._readings().some(({ held }) =>
-                bound.some((code) => held.has(code)),
-            )
+        if (this._some(action, HELD)) return true;
+        const bound = this._bindings.get(action);
+        return this._readings().some(({ held }) =>
+            bound?.some((code) => held.has(code)),
         );
     }
 
@@ -150,14 +149,23 @@ export class Keyboard<Action extends string> {
      * If any of the keys of the action was pressed since the last update (it can be released already).
      */
     wasPressed(action: Action) {
-        return PRESSES.some((press) => this._triggers(action, press));
+        return (
+            this._some(action, PRESSED) ||
+            PRESSES.some(
+                (press) =>
+                    press.pad !== undefined && this._triggers(action, press),
+            )
+        );
     }
 
     /**
      * If any of the keys of the action was released since the last update.
      */
     wasReleased(action: Action) {
-        return RELEASES.some((release) => this._triggers(action, release));
+        return (
+            this._some(action, RELEASED) ||
+            GAMEPAD_RELEASES.some((release) => this._triggers(action, release))
+        );
     }
 
     /**
@@ -210,6 +218,13 @@ export class Keyboard<Action extends string> {
      */
     destroy() {
         ALL_KEYBOARDS.delete(this);
+    }
+
+    /** Whether the set contains any key bound to the action. */
+    protected _some(action: Action, keys: Set<string>) {
+        return (
+            this._bindings.get(action)?.some((code) => keys.has(code)) ?? false
+        );
     }
 
     /** @internal */
@@ -525,6 +540,7 @@ function onKeyDown(event: KeyboardEvent) {
 
     // an auto-repeat only brings back a key that was let go while held (see `onKeyUp()`), it isn't a new press
     if (!event.repeat) {
+        PRESSED.add(event.code);
         press({ code: event.code });
     }
 }
@@ -539,14 +555,14 @@ function press(change: Change) {
 function onKeyUp(event: KeyboardEvent) {
     // a key held before the focus went to a form field (or a dialog opened) is still let go
     if (HELD.delete(event.code)) {
-        RELEASES.push({ code: event.code });
+        RELEASED.add(event.code);
     }
 
     // on macOS, the browsers don't send the `keyup` of the other keys while `cmd` is held, so let go of all of them
     // (one that is still held comes back with its auto-repeat)
     if (event.code === "MetaLeft" || event.code === "MetaRight") {
         for (const code of HELD) {
-            RELEASES.push({ code });
+            RELEASED.add(code);
         }
 
         HELD.clear();
@@ -628,7 +644,8 @@ export function _readGamepads() {
     for (const [index, { held }] of GAMEPADS) {
         if (!pads.some((pad) => pad.index === index)) {
             GAMEPADS.delete(index);
-            for (const code of held) RELEASES.push({ code, pad: index });
+            for (const code of held)
+                GAMEPAD_RELEASES.push({ code, pad: index });
         }
     }
 
@@ -657,7 +674,7 @@ export function _readGamepads() {
 
         for (const code of before ?? []) {
             if (!reading.held.has(code)) {
-                RELEASES.push({ code, pad: pad.index });
+                GAMEPAD_RELEASES.push({ code, pad: pad.index });
             }
         }
     }
@@ -674,8 +691,10 @@ function ignoreGamepads() {
 }
 
 function clearChanges() {
+    PRESSED.clear();
+    RELEASED.clear();
     PRESSES.length = 0;
-    RELEASES.length = 0;
+    GAMEPAD_RELEASES.length = 0;
 }
 
 /**

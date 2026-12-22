@@ -34,6 +34,13 @@ const modes: [Game.BlendMode][] = recording.callsTo("setBlend");
 const rings: [number, number, number, number, number][] =
     recording.callsTo("drawShockwave");
 
+// A 5.1 keyboard subclass can match its own set of keys.
+class Controls extends Game.Keyboard<"jump"> {
+    matches(keys: Set<string>): boolean {
+        return this._some("jump", keys);
+    }
+}
+
 const canvas = Game.getCanvas();
 const info: Game.RendererInfo = canvas.getRenderer();
 canvas.draw((frame) => frame.fillRect(0, 0, 10, 10, "red"));
@@ -69,10 +76,24 @@ const distance: number = Math.hypot(bitmap.deltaX, bitmap.deltaY);
 bitmap.deltaX = distance;
 // @ts-expect-error Movement deltas are read-only.
 bitmap.deltaY = distance;
-const sprite = new Game.Sprite({
+// Games can still build a numeric animation incrementally through SpriteArgs.
+const spriteArgs: Game.SpriteArgs = {
     image: new Image(),
     frameWidth: 2,
     frameHeight: 1,
+    animations: { idle: [0] },
+};
+spriteArgs.animations!.idle.push(1);
+const first: number = spriteArgs.animations!.idle[0];
+const sprite = new Game.Sprite(spriteArgs);
+const timed: Game.SpriteArgs<Game.SpriteAnimations> = {
+    ...spriteArgs,
+    animations: { jump: [first, { frame: 1, duration: 0.1 }] as const },
+};
+new Game.Sprite(timed);
+new Game.Sprite({
+    ...spriteArgs,
+    animations: { land: [{ frame: 2, event: "impact" }] },
 });
 const pose: Game.MaskedElement = {
     element: sprite,

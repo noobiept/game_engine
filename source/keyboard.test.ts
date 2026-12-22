@@ -69,6 +69,39 @@ afterEach(function () {
 });
 
 describe("Keyboard", function () {
+    test("a subclass can match its own set of keys after rebinding", function () {
+        class Controls extends Keyboard<"jump"> {
+            matches(keys: Set<string>) {
+                return this._some("jump", keys);
+            }
+        }
+        const player = new Controls({ jump: ["Space", "KeyW"] });
+        const keys = new Set(["KeyW", "KeyA"]);
+        expect(player.matches(keys)).toBe(true);
+        player.setKeys("jump", "ArrowUp");
+        expect(player.matches(keys)).toBe(false);
+        player.destroy();
+    });
+
+    test("keyboard holds, presses and releases respect a subclass's key matching", function () {
+        class Controls extends Keyboard<"jump"> {
+            protected override _some(action: "jump", keys: Set<string>) {
+                return super._some(action, keys) || keys.has("KeyW");
+            }
+        }
+        const player = new Controls({ jump: "Space" });
+        key("keydown", "KeyW");
+        expect(player.isHeld("jump")).toBe(true);
+        expect(player.wasPressed("jump")).toBe(true);
+        key("keyup", "KeyW");
+        expect(player.isHeld("jump")).toBe(false);
+        expect(player.wasReleased("jump")).toBe(true);
+        Game.step(1 / 60);
+        expect(player.wasPressed("jump")).toBe(false);
+        expect(player.wasReleased("jump")).toBe(false);
+        player.destroy();
+    });
+
     test("an action is held while any of its keys is held", function () {
         key("keydown", "KeyA");
         expect(controls.isHeld("left")).toBe(true);

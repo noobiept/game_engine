@@ -50,11 +50,14 @@ export function sampleAnimation(
     return typeof pose === "number" ? pose : pose.frame;
 }
 
-export interface SpriteArgs extends BitmapArgs {
+/** Defaults to mutable frame indices. Use `SpriteArgs<SpriteAnimations>` for timed poses or readonly clips. */
+export interface SpriteArgs<
+    Animations extends SpriteAnimations = Record<string, number[]>,
+> extends BitmapArgs {
     frameWidth: number;
     frameHeight: number;
 
-    animations?: SpriteAnimations;
+    animations?: Animations;
     interval?: number;
 }
 
@@ -140,7 +143,7 @@ export class Sprite extends Bitmap {
     protected _loop: boolean; // whether the current animation loops or plays once
     protected _destroy_on_end = false; // destroy the sprite once a non-looping animation ends
 
-    constructor(args: SpriteArgs) {
+    constructor(args: SpriteArgs<SpriteAnimations>) {
         super(args);
 
         this._width = args.frameWidth;
