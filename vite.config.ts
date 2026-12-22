@@ -15,8 +15,8 @@ export default defineConfig({
                 extends: true,
                 test: {
                     name: "unit",
-                    include: ["source/**/*.test.ts"],
-                    exclude: ["source/**/*.browser.test.ts"],
+                    include: ["{source,examples}/**/*.test.ts"],
+                    exclude: ["**/*.browser.test.ts"],
                 },
             },
             // in Chromium, to check what the renderers draw (`pnpm run test:browser`)
@@ -24,7 +24,7 @@ export default defineConfig({
                 extends: true,
                 test: {
                     name: "browser",
-                    include: ["source/**/*.browser.test.ts"],
+                    include: ["{source,examples}/**/*.browser.test.ts"],
                     browser: {
                         enabled: true,
                         headless: true,

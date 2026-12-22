@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { Ripple } from "../examples/ripple_garden/ripples";
+import { Ripple } from "./ripples";
 
 test("a wave hits each lily once, including at its origin and exactly on a frame boundary", () => {
     const wave = new Ripple(10, 20, 100);

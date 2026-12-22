@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createSounds } from "../examples/iron_clash/sound";
-import { RandomStreams } from "./random";
-import * as Sound from "./sound";
+import { createSounds } from "./sound";
+import { RandomStreams } from "../../source/random";
+import * as Sound from "../../source/sound";
 
 const sampleRate = 22050;
 class FakeBuffer {

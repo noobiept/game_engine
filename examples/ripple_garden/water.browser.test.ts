@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
 import { afterEach, expect, test } from "vitest";
-import { Ripple } from "../examples/ripple_garden/ripples";
-import { Water } from "../examples/ripple_garden/water";
-import * as Game from "./index";
-import { resetGame } from "./testing";
+import { Ripple } from "./ripples";
+import { Water } from "./water";
+import * as Game from "../../source/index";
+import { resetGame } from "../../source/testing";
 
 afterEach(() => resetGame());
 

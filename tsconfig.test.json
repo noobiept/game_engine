@@ -10,6 +10,11 @@
         "lib": ["es2022", "dom", "dom.iterable"],
         "types": ["node"]
     },
-    "include": ["source/**/*.ts", "tests/**/*.ts"],
+    "include": [
+        "source/**/*.ts",
+        "tests/**/*.ts",
+        "examples/**/*.test.ts",
+        "examples/globals.d.ts"
+    ],
     "exclude": []
 }

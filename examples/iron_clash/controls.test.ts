@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { controls, join } from "../examples/iron_clash/controls";
-import { resetGame } from "./testing";
+import { controls, join } from "./controls";
+import { resetGame } from "../../source/testing";
 
 const connected = new Set<number>();
 

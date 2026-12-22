@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, test } from "vitest";
-import { FLOOR, HEIGHT, WIDTH } from "../examples/iron_clash/combat";
-import { place, rows } from "../examples/iron_clash/stage";
-import { Camera } from "./camera";
+import { FLOOR, HEIGHT, WIDTH } from "./combat";
+import { place, rows } from "./stage";
+import { Camera } from "../../source/camera";
 
 const views = [1, 1.12, 1.3, 1.7].flatMap((zoom) =>
     [

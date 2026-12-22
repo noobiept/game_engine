@@ -1,7 +1,11 @@
 const searchParams = new URLSearchParams(window.location.search);
 const modulePath = searchParams.get("module");
 // Only load bundled modules, both in development and on the static site.
-const modules = import.meta.glob(["/examples/*/*.ts", "!/examples/_test/**"]);
+const modules = import.meta.glob([
+    "/examples/*/*.ts",
+    "!/examples/_test/**",
+    "!/examples/**/*.test.ts",
+]);
 const LOG_LIMIT = 100;
 
 type ConsoleMethod = "log" | "info" | "warn" | "error";

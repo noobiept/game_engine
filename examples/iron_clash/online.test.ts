@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { Input, Name } from "../examples/iron_clash/combat";
-import { Duel, pack, unpack } from "../examples/iron_clash/duel";
-import { Replay } from "../examples/iron_clash/replay";
-import { type Link, Session } from "../examples/iron_clash/session";
-import { seededRandom } from "./random";
+import type { Input, Name } from "./combat";
+import { Duel, pack, unpack } from "./duel";
+import { Replay } from "./replay";
+import { type Link, Session } from "./session";
+import { seededRandom } from "../../source/random";
 
 /** Someone who mostly walks towards the other one and attacks, so that rounds end. */
 function hands(seed: number, forward: number) {

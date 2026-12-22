@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { stubCanvasContext } from "../tests/helpers";
-import { resetGame } from "./testing";
-import {
-    GEM_COLORS,
-    gemStats,
-    Tower,
-} from "../examples/gem_tower_defense/gems";
-import { world } from "../examples/gem_tower_defense/world";
-import { Monster } from "../examples/gem_tower_defense/monster";
+import { stubCanvasContext } from "../../tests/helpers";
+import { resetGame } from "../../source/testing";
+import { GEM_COLORS, gemStats, Tower } from "./gems";
+import { world } from "./world";
+import { Monster } from "./monster";
 
 const kind = { health: 100, speed: 40, worth: 4, radius: 9, color: "red" };
 

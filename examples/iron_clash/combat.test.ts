@@ -9,11 +9,11 @@ import {
     type Inputs,
     type Name,
     type RoundState,
-} from "../examples/iron_clash/combat";
-import { Replay, Rewind } from "../examples/iron_clash/replay";
-import { getTimeScale, setTimeScale } from "./game";
-import { RandomStreams } from "./random";
-import { Timeline } from "./timeline";
+} from "./combat";
+import { Replay, Rewind } from "./replay";
+import { getTimeScale, setTimeScale } from "../../source/game";
+import { RandomStreams } from "../../source/random";
+import { Timeline } from "../../source/timeline";
 
 function duel(random?: ConstructorParameters<typeof Round>[1]) {
     const round = new Round("Kael", random);
@@ -1093,4 +1093,25 @@ describe("Iron Clash with two players", () => {
         while (timeline.position < timeline.end) timeline.replay();
         expect(r.getState()).toEqual(end);
     });
+});
+
+test("the same CPU decisions survive a different number of visual effects", () => {
+    function replay(extraEffects: number) {
+        const streams = new RandomStreams(237);
+        const round = new Round("Kael", streams.get("cpu").next);
+        const frames = [];
+        for (let i = 0; i < 600; i++) {
+            for (let j = 0; j < extraEffects; j++) streams.get("sparks").next();
+            round.step(i % 35 === 0 ? { attack: "punch" } : {});
+            frames.push([
+                round.cpu.x,
+                round.cpu.move,
+                round.cpu.guarding,
+                round.cpu.health,
+                round.player.health,
+            ]);
+        }
+        return frames;
+    }
+    expect(replay(30)).toEqual(replay(0));
 });
