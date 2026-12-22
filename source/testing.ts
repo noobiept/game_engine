@@ -249,6 +249,10 @@ export class RecordingRenderer implements Renderer {
         this.calls.push({ method: "multiplyOpacity", args });
     }
 
+    setBlend(...args: Parameters<Renderer["setBlend"]>) {
+        this.calls.push({ method: "setBlend", args });
+    }
+
     fillRect(...args: Parameters<Renderer["fillRect"]>) {
         this.calls.push({ method: "fillRect", args });
     }

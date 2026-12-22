@@ -45,6 +45,7 @@ export type { DebugOptions } from "./debug.js";
 export { Drawing2D } from "./renderer/drawing_2d.js";
 export { GPUDrawing, type GPUDrawingTarget } from "./renderer/gpu_drawing.js";
 export type {
+    BlendMode,
     FrameStats,
     Renderer,
     RendererImage,

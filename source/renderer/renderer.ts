@@ -43,6 +43,11 @@ export interface RendererInfo {
 }
 
 /**
+ * How a drawing combines with what's behind it: `"normal"` covers it, and `"add"` adds its colors, like light.
+ */
+export type BlendMode = "normal" | "add";
+
+/**
  * An image a renderer can draw (all or part of it).
  */
 export type RendererImage =
@@ -123,6 +128,13 @@ export interface Renderer extends RendererInfo {
      * Multiply the opacity of what's drawn next by this value (between `0` and `1`).
      */
     multiplyOpacity(opacity: number): void;
+
+    /**
+     * Set how what's drawn next combines with what's behind it, until the `restore()` of the last `save()`. With
+     * `"add"`, its colors add up to brighter ones, for glows, flashes and trails (black adds nothing). Both renderers
+     * draw the same over an opaque background. Doesn't change the lights, which always add up.
+     */
+    setBlend(mode: BlendMode): void;
 
     /**
      * Fill a rectangle, from its top-left corner.

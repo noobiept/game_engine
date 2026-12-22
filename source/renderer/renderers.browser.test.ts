@@ -594,6 +594,90 @@ describe("the 2d context and WebGPU draw the same", function () {
         });
     });
 
+    test("additive elements brighten what's behind them, with their children and opacity", async function () {
+        const image = await quarters();
+
+        await expectSameWithBoth(() => {
+            const canvas = Game.getCanvas();
+            canvas.backgroundColor = "#203040";
+            const glow = new Game.Container({ x: 120, y: 80, blend: "add" });
+            glow.opacity = 0.7;
+            glow.addChild(
+                new Game.Rectangle({ width: 60, height: 30, color: "#804020" }),
+                new Game.Circle({ x: 25, radius: 24, color: "#2060a0" }),
+                new Game.Bitmap({ x: -20, y: 20, image }),
+            );
+            Game.addElement([
+                new Game.Rectangle({
+                    x: 60,
+                    y: 60,
+                    width: 80,
+                    height: 50,
+                    color: "rgb(100, 40, 60)",
+                }),
+                new Game.Bitmap({ x: 50, y: 50, image, blend: "add" }),
+                new Game.Text({
+                    x: 20,
+                    y: 100,
+                    text: "Glow",
+                    color: "#506070",
+                    blend: "add",
+                }),
+                glow,
+                new Game.Circle({ x: 170, y: 30, radius: 15, color: "navy" }),
+            ]);
+        });
+    });
+
+    test.each(["2d", "webgpu"] as const)(
+        "additive colors add up and stop at white, and restore() ends them (%s)",
+        async (renderer) => {
+            await Game.init({
+                container: document.body,
+                width: 60,
+                height: 10,
+                renderer,
+                backgroundColor: "rgb(100, 50, 200)",
+            });
+            Game.stopGameLoop();
+            const canvas = Game.getCanvas();
+            const paint = (ctx: CanvasRenderingContext2D) => {
+                ctx.fillStyle = "rgb(20, 30, 40)";
+                ctx.fillRect(0, 0, 100, 10);
+            };
+            canvas.draw((r) => {
+                r.save();
+                r.setBlend("add");
+                r.draw2D(40, 0, 10, 10, paint);
+                r.draw2D(50, 0, 10, 10, new Game.Drawing2D(paint));
+                r.fillRect(0, 0, 10, 10, "rgb(20, 30, 40)");
+                r.multiplyOpacity(0.5);
+                r.fillRect(10, 0, 10, 10, "rgb(200, 100, 200)");
+                r.setBlend("normal");
+                r.fillRect(20, 0, 10, 10, "rgb(200, 100, 100)");
+                r.restore();
+                r.fillRect(30, 0, 10, 10, "rgb(1, 2, 3)");
+            });
+            const { data } = pixels(canvas.getHtmlCanvasElement());
+            const colors = [5, 15, 25, 35, 45, 55].map((x) =>
+                Array.from(data.slice(4 * x, 4 * x + 3)),
+            );
+            const expected = [
+                [120, 80, 240],
+                [200, 100, 255],
+                [150, 75, 150],
+                [1, 2, 3],
+                [120, 80, 240],
+                [120, 80, 240],
+            ];
+            for (const [i, color] of expected.entries())
+                for (const [j, value] of color.entries())
+                    expect(Math.abs(colors[i][j] - value)).toBeLessThanOrEqual(
+                        1,
+                    );
+        },
+    );
+
     test("texts: filled and outlined, in lines, aligned, and scaled", async function () {
         await expectSameWithBoth(function () {
             const scaled = new Game.Text({

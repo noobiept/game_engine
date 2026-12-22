@@ -13,6 +13,7 @@ entries of 3.0.0 first.
 
 ### Added
 
+- Draw glows, flashes and trails with `blend: "add"` on any element, or `renderer.setBlend("add")` in a custom one.
 - Rewind, replay or branch off a fixed-step simulation with `Timeline`. `Clock`, `InputBuffer` and
   `RandomStreams` can save and restore their state with `getState()` and `setState()`.
 - Run the whole game in slow motion with `Game.setTimeScale()`. With a fixed timestep, elements still move smoothly.

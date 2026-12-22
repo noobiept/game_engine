@@ -660,6 +660,19 @@ Set `canvas.collectStats = true` to count work on that canvas starting with the 
 - `textureUploads` counts successful WebGPU uploads of images, standalone rasters and changed atlas pages. Multiple drawings on one page can share an upload.
 - `drawingCacheHits`, `drawingCacheMisses`, `textCacheHits` and `textCacheMisses` count WebGPU raster lookups for `Drawing2D` objects and text. Plain callbacks bypass the cache. Canvas 2D reports zero uploads and cache lookups.
 
+### Additive blending
+
+Set `blend: "add"` on an element to add its colors to what's behind it, like light. Use it for glows, flashes and trails. Black adds nothing, and colors stop at white. It also applies to a container's children.
+
+```ts
+const trail = sprite.clone();
+trail.blend = "add";
+trail.opacity = 0.4;
+container.addChild(trail);
+```
+
+In a custom element, call `renderer.setBlend("add")` between `save()` and `restore()`. Both renderers draw the same over an opaque background, and WebGPU keeps additive elements in the same draw call as the rest. The canvas' lights still multiply the result, so an additive element stays dark in the dark. Give it a light too, or draw it on a canvas without an ambient light.
+
 ## Lights
 
 Set `canvas.backgroundColor` to a CSS color to paint the whole canvas before its children. Lighting applies to the background too. With `null` (the default), unpainted pixels stay transparent on an unlit canvas and black on a lit one. You can pass `backgroundColor`, `ambientLight` and `collectStats` to `Game.init()` or `new Game.Canvas()`.

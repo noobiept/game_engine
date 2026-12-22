@@ -3,6 +3,7 @@ import { resolveTextAlign } from "../text_align.js";
 import type { Drawing2D } from "../drawing_2d.js";
 import type { GPUDrawing, GPUDrawingTarget } from "../gpu_drawing.js";
 import type {
+    BlendMode,
     FrameRenderer,
     FrameStats,
     RendererImage,
@@ -163,9 +164,10 @@ export class WebGPURenderer implements FrameRenderer {
     protected _light_map: GPUTexture | null = null;
     protected _composite_group: GPUBindGroup | null = null; // with the scene and the light map
 
-    // the coordinate system and the opacity, and the ones kept with `save()` (7 values each)
+    // the coordinate system and the opacity, and the ones kept with `save()` (8 values each)
     protected _transform: Transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     protected _opacity = 1;
+    protected _additive = false;
     protected _saved: number[] = [];
 
     constructor(canvas: HTMLCanvasElement, gpu: WebGPUBackend) {
@@ -248,6 +250,7 @@ export class WebGPURenderer implements FrameRenderer {
         this._scratch_used = 0;
         this._transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
         this._opacity = 1;
+        this._additive = false;
         this._saved.length = 0;
         this._frame_ambient =
             ambientLight === null ? null : parseColor(ambientLight);
@@ -587,12 +590,21 @@ export class WebGPURenderer implements FrameRenderer {
     save() {
         const t = this._transform;
 
-        this._saved.push(t.a, t.b, t.c, t.d, t.e, t.f, this._opacity);
+        this._saved.push(
+            t.a,
+            t.b,
+            t.c,
+            t.d,
+            t.e,
+            t.f,
+            this._opacity,
+            Number(this._additive),
+        );
     }
 
     restore() {
         const saved = this._saved;
-        const start = saved.length - 7;
+        const start = saved.length - 8;
 
         if (start < 0) {
             return;
@@ -607,6 +619,7 @@ export class WebGPURenderer implements FrameRenderer {
             f: saved[start + 5],
         };
         this._opacity = saved[start + 6];
+        this._additive = saved[start + 7] === 1;
         saved.length = start;
     }
 
@@ -646,6 +659,18 @@ export class WebGPURenderer implements FrameRenderer {
         if (value >= 0 && value <= 1) {
             this._opacity = value;
         }
+    }
+
+    setBlend(mode: BlendMode) {
+        this._additive = mode === "add";
+    }
+
+    /**
+     * Premultiplied colors with an alpha of 0 are added to what's behind them, in the same pipeline and batch.
+     */
+    protected _pack(color: Color, opacity: number) {
+        const packed = packColor(color, opacity);
+        return this._additive ? packed & 0xffffff : packed;
     }
 
     fillRect(
@@ -783,7 +808,7 @@ export class WebGPURenderer implements FrameRenderer {
             0,
             1,
             1,
-            packColor(parseColor(color), this._opacity),
+            this._pack(parseColor(color), this._opacity),
             extent,
             innerRadius / radius,
         );
@@ -859,7 +884,7 @@ export class WebGPURenderer implements FrameRenderer {
             top / texture.height,
             right / texture.width,
             bottom / texture.height,
-            packColor(WHITE, this._opacity),
+            this._pack(WHITE, this._opacity),
         );
     }
 
@@ -1104,7 +1129,7 @@ export class WebGPURenderer implements FrameRenderer {
             0,
             1,
             1,
-            packColor(WHITE, this._opacity),
+            this._pack(WHITE, this._opacity),
         );
     }
 
@@ -1126,7 +1151,7 @@ export class WebGPURenderer implements FrameRenderer {
             0,
             1,
             1,
-            packColor(parseColor(color), this._opacity),
+            this._pack(parseColor(color), this._opacity),
         );
     }
 
@@ -1279,7 +1304,7 @@ export class WebGPURenderer implements FrameRenderer {
             raster.v0,
             raster.u1,
             raster.v1,
-            packColor(WHITE, opacity),
+            this._pack(WHITE, opacity),
         );
     }
 
@@ -1367,7 +1392,7 @@ export class WebGPURenderer implements FrameRenderer {
             painted.v0,
             painted.u1,
             painted.v1,
-            packColor(WHITE, 1),
+            this._pack(WHITE, 1),
         );
     }
 

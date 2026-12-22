@@ -2,7 +2,7 @@ import * as Utilities from "@drk4/utilities";
 import { Vertices } from "./collision-detection/collision_detection.js";
 import type { Canvas } from "./canvas.js";
 import type { Container } from "./container.js";
-import type { Renderer } from "./renderer/renderer.js";
+import type { BlendMode, Renderer } from "./renderer/renderer.js";
 import { EventDispatcher } from "./event_dispatcher.js";
 import { EventDispatcherArgs } from "./event_dispatcher.js";
 import * as CollisionDetection from "./collision-detection/collision_detection.js";
@@ -23,6 +23,8 @@ export interface ElementArgs extends EventDispatcherArgs {
     // bit flag field, with the category bits above
     // use the bitwise OR operator to set several bits, for example: 2 | 4, sets 0110
     collidesWith?: number;
+
+    blend?: BlendMode; // `"add"` for something that glows (`"normal"` by default)
 }
 
 /**
@@ -75,6 +77,8 @@ export interface ElementArgs extends EventDispatcherArgs {
  */
 export abstract class Element extends EventDispatcher {
     opacity: number; // value between 0 and 1 (it's drawn as `0` below it, and `1` above it)
+    /** How it combines with what's behind it. `"add"` adds its colors, also for a container's children. */
+    blend: BlendMode;
     /** Allow a camera to skip this canvas child's drawing outside its collision bounds. */
     cullable = false;
     /** Show a manually tested shape in the collision overlay with this color. */
@@ -162,6 +166,7 @@ export abstract class Element extends EventDispatcher {
 
         this.visible = true;
         this.opacity = 1;
+        this.blend = args?.blend ?? "normal";
 
         this._vertices = null;
         this._vertices_check = -1;
@@ -260,6 +265,8 @@ export abstract class Element extends EventDispatcher {
      */
     protected _applyTransform(renderer: Renderer) {
         const alpha = Game._getRenderAlpha();
+
+        if (this.blend !== "normal") renderer.setBlend(this.blend);
 
         // turned after it's scaled, so it's scaled along its own sides (like its shape, see `updateVertices()`)
         if (alpha >= 1 || !this._has_previous) {
@@ -723,6 +730,7 @@ export abstract class Element extends EventDispatcher {
      */
     protected _copyPropertiesTo(element: Element) {
         element.opacity = this.opacity;
+        element.blend = this.blend;
         element.visible = this.visible;
         element.scaleX = this.scaleX;
         element.scaleY = this.scaleY;

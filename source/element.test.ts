@@ -1,3 +1,4 @@
+import { RecordingRenderer } from "./testing";
 import { describe, expect, test } from "vitest";
 import { Circle } from "./circle";
 import { Container } from "./container";
@@ -305,4 +306,15 @@ describe("Element.overlaps()", function () {
         expect(one.overlaps(two)).toBe(false);
         expect(two.overlaps(one)).toBe(false);
     });
+});
+
+test("an additive element sets the blending for itself and its clones", () => {
+    const glow = new Circle({ radius: 5, color: "gold", blend: "add" });
+    const renderer = new RecordingRenderer();
+    glow.clone().draw(renderer);
+    new Circle({ radius: 5, color: "gold" }).draw(renderer);
+    expect(renderer.callsTo("setBlend")).toEqual([["add"]]);
+    const names = renderer.calls.map((call) => call.method);
+    expect(names.indexOf("setBlend")).toBeGreaterThan(names.indexOf("save"));
+    expect(names.indexOf("setBlend")).toBeLessThan(names.indexOf("fillCircle"));
 });

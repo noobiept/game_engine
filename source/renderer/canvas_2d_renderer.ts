@@ -1,6 +1,7 @@
 import type { Drawing2D } from "./drawing_2d.js";
 import type { GPUDrawing } from "./gpu_drawing.js";
 import type {
+    BlendMode,
     FrameRenderer,
     FrameStats,
     RendererImage,
@@ -239,6 +240,11 @@ export class Canvas2DRenderer implements FrameRenderer {
         }
 
         return lights;
+    }
+
+    setBlend(mode: BlendMode) {
+        this._ctx.globalCompositeOperation =
+            mode === "add" ? "lighter" : "source-over";
     }
 
     save() {
