@@ -24,7 +24,7 @@ interface Change {
 }
 
 export interface KeyboardOptions {
-    gamepad?: number; // only listen to this gamepad (its `Gamepad.index`, from 0), for a game with several players (default: all of them)
+    gamepad?: number | null; // only listen to this gamepad (its `Gamepad.index`, from 0), or to none of them (`null`), for a game with several players (default: all of them)
     preventDefault?: boolean; // the bound keys don't do their default browser action, like scrolling the page with the arrows or space (default `true`)
 }
 
@@ -104,12 +104,17 @@ const CLICKED_BY_SPACE = "button, summary, [role='button']";
 export class Keyboard<Action extends string> {
     protected _bindings: Map<Action, string[]>;
     protected _prevent_default: boolean;
-    protected _gamepad: number | undefined;
+
+    /**
+     * The only gamepad it listens to (its `Gamepad.index`), `null` for none of them, or `undefined` for all of them.
+     * Change it when a player joins. What the new one is already holding counts as held, but not as pressed.
+     */
+    gamepad: number | null | undefined;
 
     /**
      * @param actions The keys of each action (`KeyboardEvent.code` values, or a gamepad's buttons).
      * @param options `preventDefault` (default `true`): the bound keys don't do their default browser action.
-     * `gamepad`: the number of the only gamepad to listen to.
+     * `gamepad`: the number of the only gamepad to listen to, or `null` for none of them.
      */
     constructor(
         actions: Record<Action, KeyboardKeys>,
@@ -117,7 +122,7 @@ export class Keyboard<Action extends string> {
     ) {
         this._bindings = new Map();
         this._prevent_default = options?.preventDefault ?? true;
-        this._gamepad = options?.gamepad;
+        this.gamepad = options?.gamepad;
 
         for (const action of Object.keys(actions) as Action[]) {
             this.setKeys(action, actions[action]);
@@ -211,8 +216,8 @@ export class Keyboard<Action extends string> {
     protected _triggers(action: Action, { code, pad }: Change) {
         const listening =
             pad === undefined ||
-            this._gamepad === undefined ||
-            this._gamepad === pad;
+            this.gamepad === undefined ||
+            this.gamepad === pad;
 
         return listening && !!this._bindings.get(action)?.includes(code);
     }
@@ -232,7 +237,7 @@ export class Keyboard<Action extends string> {
         return [...GAMEPADS]
             .filter(
                 ([index]) =>
-                    this._gamepad === undefined || this._gamepad === index,
+                    this.gamepad === undefined || this.gamepad === index,
             )
             .map(([, reading]) => reading);
     }
@@ -255,11 +260,19 @@ export class Input<Action extends string> extends Keyboard<Action> {
     >();
     private readonly presses: Action[] = [];
     private readonly buffer = new InputBuffer<Action>();
-    private lastGamepad: number | undefined; // the one of the last press, if it was from a gamepad
+    private _last_gamepad: number | undefined;
+
+    /**
+     * The gamepad of the last press (its `Gamepad.index`), or `undefined` if it wasn't from a gamepad. To let players
+     * join, listen to all the gamepads, and give the one that was pressed to the next player's `gamepad`.
+     */
+    get lastGamepad() {
+        return this._last_gamepad;
+    }
 
     /** Whether the last press was from a gamepad, to show its buttons in the game's help instead of the keys. */
     get usesGamepad() {
-        return this.lastGamepad !== undefined;
+        return this._last_gamepad !== undefined;
     }
 
     /**
@@ -287,8 +300,8 @@ export class Input<Action extends string> extends Keyboard<Action> {
      * @param strength From 0 to 1.
      */
     vibrate(seconds: number, strength = 1) {
-        if (this.lastGamepad !== undefined) {
-            vibrateGamepad(this.lastGamepad, seconds, strength);
+        if (this._last_gamepad !== undefined) {
+            vibrateGamepad(this._last_gamepad, seconds, strength);
         }
     }
 
@@ -310,7 +323,7 @@ export class Input<Action extends string> extends Keyboard<Action> {
             if (event.button !== 0 || button.matches(":disabled")) return;
             button.setPointerCapture?.(event.pointerId);
             this.pointers.set(event.pointerId, { button, action });
-            this.lastGamepad = undefined;
+            this._last_gamepad = undefined;
             this.press(action);
         };
         const up = (event: PointerEvent) => {
@@ -382,7 +395,7 @@ export class Input<Action extends string> extends Keyboard<Action> {
     /** @internal */
     _pressKey(change: Change) {
         for (const action of this._actionsOf(change)) {
-            this.lastGamepad = change.pad;
+            this._last_gamepad = change.pad;
             this.press(action);
         }
     }

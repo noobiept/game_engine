@@ -293,6 +293,50 @@ describe("several gamepads", () => {
     });
 });
 
+describe("players joining with a gamepad", () => {
+    test("an input can listen to none of them, and change to another one", () => {
+        const [one, two] = [makePad(0), makePad(1)];
+        pads = [one.pad, two.pad];
+        const input = new Input(
+            { jump: ["KeyW", "GamepadA"] },
+            { gamepad: null },
+        );
+        const state = () => [input.isHeld("jump"), input.wasPressed("jump")];
+        one.set("GamepadA", true);
+        expect(during(state)).toEqual([false, false]);
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+        expect(during(state)).toEqual([true, true]);
+        window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+        update();
+
+        // what it holds already counts as held, but not as a new press
+        input.gamepad = 0;
+        expect(during(state)).toEqual([true, false]);
+        input.gamepad = 1;
+        expect(during(state)).toEqual([false, false]);
+        two.set("GamepadA", true);
+        expect(during(state)).toEqual([true, true]);
+        one.set("GamepadA", false);
+        input.gamepad = undefined;
+        expect(during(state)).toEqual([true, false]);
+    });
+
+    test("the one that was pressed last is known", () => {
+        const [one, two] = [makePad(0), makePad(1)];
+        pads = [one.pad, two.pad];
+        const input = new Input({ join: ["Enter", "GamepadA"] });
+        expect(input.lastGamepad).toBeUndefined();
+        one.set("GamepadA", true);
+        update();
+        expect(input.lastGamepad).toBe(0);
+        two.set("GamepadA", true);
+        update();
+        expect(input.lastGamepad).toBe(1);
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "Enter" }));
+        expect(input.lastGamepad).toBeUndefined();
+    });
+});
+
 describe("the gamepad in use", () => {
     test("is known, and the only one that vibrates", () => {
         const [one, two] = [makePad(0), makePad(1)];

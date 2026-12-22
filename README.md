@@ -309,11 +309,12 @@ Game.addToGameLoop(function (deltaTime) {
 
 - Like the keys, the names stand for a place. They're the labels of an Xbox gamepad: `GamepadA` is the lowest of the four buttons on the right, which is ✕ on a PlayStation gamepad and B on a Nintendo one. The others are `GamepadB`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `Back`, `Start`, `LS` and `RS` (pressing a stick), and `GamepadUp`, `Down`, `Left` and `Right` on the directional pad. The sticks have `GamepadLeftStickUp` and so on.
 - `getStick()` goes from -1 to 1 on each axis (`y` is down) and ignores the small values of a stick at rest. A stick's direction counts as held from halfway.
-- Every connected gamepad works by default. With several players, give each one an `Input` with their own: `new Game.Input({ jump: "GamepadA" }, { gamepad: 1 })` only listens to the second one (its `Gamepad.index`).
+- Every connected gamepad works by default. With several players, give each one an `Input` with their own: `new Game.Input({ jump: "GamepadA" }, { gamepad: 1 })` only listens to the second one (its `Gamepad.index`), and `gamepad: null` to none of them.
+- To let players join, listen to every gamepad with another `Input`. When it has a press, give its `lastGamepad` to the next player: `player.gamepad = menu.lastGamepad`. [Iron Clash](examples/iron_clash/controls.ts) does it for two players.
 - `input.usesGamepad` tells if the last press came from a gamepad, to name its buttons in the game's help. `vibrate()` does nothing when it didn't, or when the browser can't do it.
 - The browsers only show a gamepad to the page after one of its buttons is pressed, and only on a secure page (https or localhost). Gamepads without the browser's standard layout are ignored.
 
-`Game.Keyboard` accepts the same buttons, without `getStick()`, `vibrate()` and `usesGamepad`. [Iron Clash](examples/iron_clash/controls.ts) plays entirely with a gamepad, and [walks through its menus](examples/iron_clash/navigation.ts) with one.
+`Game.Keyboard` accepts the same buttons, without `getStick()`, `vibrate()`, `lastGamepad` and `usesGamepad`. [Iron Clash](examples/iron_clash/controls.ts) plays entirely with a gamepad, and [walks through its menus](examples/iron_clash/navigation.ts) with one.
 
 ### On-screen controls
 
