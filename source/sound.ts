@@ -364,7 +364,7 @@ export class SoundInstance {
 
         source.buffer = this._buffer;
         source.loop = this._loop;
-        source.playbackRate.value = this._rate;
+        if (this._rate !== 1) source.playbackRate.value = this._rate;
         source.connect(this._gain);
 
         // when the sound finishes on its own (only happens when not looping)
