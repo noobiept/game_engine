@@ -9,6 +9,7 @@ import {
     type Name,
 } from "../examples/iron_clash/combat";
 import { RandomStreams } from "./random";
+import { Timeline } from "./timeline";
 
 function duel(random?: () => number) {
     const round = new Round("Kael", random);
@@ -609,5 +610,93 @@ describe("Iron Clash CPU", () => {
         while (!r.step({ direction: -1 }).length);
         const { punch, kick } = r.cpu.stats;
         expect(r.player.health).toBe(100 - punch.damage - kick.damage);
+    });
+});
+
+describe("Iron Clash rewind", () => {
+    // Everything a later step or the drawing can depend on.
+    const look = ({ player, cpu, time, freeze }: Round) =>
+        [player, cpu].map((f) => [
+            [f.x, f.y, f.scaleX, f.health, f.move, f.frame, f.stun],
+            [f.blockstun, f.guarding, f.crouching, f.crouchFrames, f.landing],
+            [f.body.y, f.body.height, f.stride, f.active, time, freeze],
+            f.active && [f.strike.x, f.strike.y, f.strike.width],
+        ]);
+
+    function press(random: () => number): Input {
+        const attacks = ["punch", "kick", "special", undefined, undefined];
+        return {
+            direction: Math.floor(random() * 3) - 1,
+            jump: random() < 0.03,
+            crouch: random() < 0.2,
+            attack:
+                random() < 0.1
+                    ? (attacks[Math.floor(random() * 5)] as Input["attack"])
+                    : undefined,
+        };
+    }
+
+    function fight(name: Name, seed: number) {
+        const streams = new RandomStreams(seed);
+        const round = new Round(name, streams.get("cpu"));
+        const timeline = new Timeline(round, { interval: 45 });
+        const frames = [look(round)];
+        const hits = [0];
+        const random = streams.get("player").next;
+        while (!round.finished) {
+            hits.push(timeline.step(press(random)).length);
+            frames.push(look(round));
+        }
+        return { round, timeline, frames, hits };
+    }
+
+    test.each(["Kael", "Lian"] as const)(
+        "every moment of %s's fight can be shown again with its hits",
+        (name) => {
+            for (let seed = 0; seed < 5; seed++) {
+                const { round, timeline, frames, hits } = fight(name, seed);
+                expect(timeline.end).toBe(frames.length - 1);
+                for (const position of [timeline.end - 1, 0, 200, 61, 44]) {
+                    timeline.seek(position);
+                    expect(look(round)).toEqual(frames[timeline.position]);
+                }
+                while (timeline.position < timeline.end) {
+                    const count = timeline.replay()?.length;
+                    expect(count).toBe(hits[timeline.position]);
+                    expect(look(round)).toEqual(frames[timeline.position]);
+                }
+                expect(round.finished).toBe(true);
+            }
+        },
+    );
+
+    test("a saved fight continues the same way in another round", () => {
+        const { round, timeline } = fight("Kael", 11);
+        for (const position of [50, 137, 200, 260]) {
+            timeline.seek(position);
+            const saved = JSON.parse(JSON.stringify(round.getState()));
+            const copy = new Round("Kael", new RandomStreams(99).get("cpu"));
+            copy.setState(saved);
+            expect(look(copy)).toEqual(look(round));
+            const inputs = new RandomStreams(3).get("inputs").next;
+            for (let i = 0; i < 200; i++) {
+                const input = press(inputs);
+                round.step(input);
+                copy.step(input);
+                expect(look(copy)).toEqual(look(round));
+            }
+        }
+    });
+
+    test("a rewind undoes a knockout and keeps the CPU's level", () => {
+        const r = new Round("Kael", new RandomStreams(1).get("cpu"));
+        r.difficulty = "Hard";
+        const timeline = new Timeline(r);
+        while (!r.finished) timeline.step({});
+        expect(r.player.health).toBe(0);
+        timeline.seek(timeline.end - 30);
+        expect(r.finished).toBe(false);
+        expect(r.player.health).toBeGreaterThan(0);
+        expect(r.getState().opponent.level).toBe("Hard");
     });
 });

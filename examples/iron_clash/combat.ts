@@ -1,4 +1,10 @@
-import { Clock, Container, InputBuffer, Rectangle } from "../../source/index";
+import {
+    Clock,
+    Container,
+    InputBuffer,
+    Rectangle,
+    type SeededRandom,
+} from "../../source/index";
 
 // One update is one frame of combat, including the windup, contact and recovery.
 export const FPS = 60;
@@ -168,6 +174,10 @@ export class Fighter extends Container {
         this.frame = 0;
         this.result = null;
         this.crouching = move === "jab" || move === "sweep";
+        this.updateStrike(move);
+    }
+
+    private updateStrike(move: Move) {
         const shape = strikes[move];
         this.strike.width = this.stats[move].reach - 32;
         this.strike.height = shape.height;
@@ -286,6 +296,38 @@ export class Fighter extends Container {
             : flying
               ? -128
               : -this.stats.height / 2 - 9;
+    }
+
+    /** Plain data, so a fight can be rewound, repeated or simulated ahead. */
+    getState() {
+        return {
+            x: this.x,
+            y: this.y,
+            scaleX: this.scaleX,
+            health: this.health,
+            guarding: this.guarding,
+            crouching: this.crouching,
+            crouchFrames: this.crouchFrames,
+            stride: this.stride,
+            landing: this.landing,
+            move: this.move,
+            frame: this.frame,
+            stun: this.stun,
+            blockstun: this.blockstun,
+            result: this.result,
+            vy: this.vy,
+            jumpSpeed: this.jumpSpeed,
+            push: this.push,
+            attacks: this.attacks.getState(),
+        };
+    }
+
+    setState({ attacks, ...state }: ReturnType<Fighter["getState"]>) {
+        Object.assign(this, state);
+        this.attacks.setState(attacks);
+        // The boxes follow from the pose.
+        if (this.move) this.updateStrike(this.move);
+        this.updateBody();
     }
 
     threatens(target: Fighter) {
@@ -409,9 +451,25 @@ export class Opponent {
     private reacted = false;
 
     constructor(
-        readonly level: Difficulty,
+        public level: Difficulty,
         private readonly random: () => number,
     ) {}
+
+    getState() {
+        return {
+            level: this.level,
+            delay: this.delay,
+            intent: this.intent,
+            lastMove: this.lastMove,
+            repeats: this.repeats,
+            followed: this.followed,
+            reacted: this.reacted,
+        };
+    }
+
+    setState(state: ReturnType<Opponent["getState"]>) {
+        Object.assign(this, state);
+    }
 
     decide(cpu: Fighter, player: Fighter): Input {
         if (this.level === "Idle") return {};
@@ -508,6 +566,8 @@ export class Opponent {
     }
 }
 
+export type RoundState = ReturnType<Round["getState"]>;
+
 export class Round {
     readonly player: Fighter;
     readonly cpu: Fighter;
@@ -520,18 +580,48 @@ export class Round {
         return Math.round(this.clock.frozenFor * FPS);
     }
 
+    private readonly next: () => number;
+
+    /** Rewinding needs a seeded generator, to repeat the CPU's decisions. */
     constructor(
         name: Name,
-        private readonly random: () => number = Math.random,
+        private readonly random: SeededRandom | (() => number) = Math.random,
     ) {
-        this.opponent = new Opponent("Normal", random);
+        this.next = typeof random === "function" ? random : random.next;
+        this.opponent = new Opponent("Normal", this.next);
         this.player = new Fighter(name, 1);
         this.cpu = new Fighter(name === "Kael" ? "Lian" : "Kael", -1);
     }
 
     set difficulty(level: Difficulty) {
         // Drop any previous movement or pending counter on a menu change.
-        this.opponent = new Opponent(level, this.random);
+        this.opponent = new Opponent(level, this.next);
+    }
+
+    getState() {
+        return {
+            player: this.player.getState(),
+            cpu: this.cpu.getState(),
+            opponent: this.opponent.getState(),
+            clock: this.clock.getState(),
+            timed: this.timed,
+            time: this.time,
+            random:
+                typeof this.random === "function"
+                    ? null
+                    : this.random.getState(),
+        };
+    }
+
+    setState(state: RoundState) {
+        this.player.setState(state.player);
+        this.cpu.setState(state.cpu);
+        this.opponent.setState(state.opponent);
+        this.clock.setState(state.clock);
+        this.timed = state.timed;
+        this.time = state.time;
+        if (typeof this.random !== "function" && state.random !== null)
+            this.random.setState(state.random);
     }
 
     get finished() {
