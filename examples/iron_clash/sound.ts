@@ -2,7 +2,8 @@ import { Game } from "../shared";
 
 // Synthesize a few short arcade sounds once and play them through the engine.
 export function createSounds(random: () => number) {
-    function sample(seconds: number, wave: (t: number) => number) {
+    /** With `vary`, it's a bit higher or lower each time, so that repeated hits don't all sound the same. */
+    function sample(seconds: number, wave: (t: number) => number, vary = 0) {
         if (!Game.Sound.isAvailable() || typeof AudioBuffer === "undefined")
             return () => {};
         const sampleRate = 22050;
@@ -15,13 +16,44 @@ export function createSounds(random: () => number) {
             const t = i / sampleRate;
             data[i] = wave(t) * Math.min(1, t * 900) * (1 - t / seconds) ** 3;
         }
-        return () => Game.Sound.play(buffer, { volume: 0.38 });
+        return () =>
+            Game.Sound.play(buffer, {
+                volume: 0.38,
+                rate: 1 + (random() * 2 - 1) * vary,
+            });
     }
+    const VARY = 0.08; // a bit more than a semitone
     const tone = (frequency: number, t: number) =>
         Math.sin(2 * Math.PI * frequency * t);
     const thud = (t: number) =>
         tone(59, t + 0.03 * (1 - Math.exp(-80 * t))) +
         (random() - 0.5) * 1.4 * Math.exp(-27 * t);
+
+    // Forearms that catch a strike: a sharp crack, the knock of the bracers and a short thud. It's over sooner than
+    // a hit, and has more of the middle frequencies.
+    function guard(volume: number, low: number, knock: number, fade: number) {
+        let last = 0;
+        let muffled = 0;
+        return (t: number) => {
+            const noise = random() * 2 - 1;
+            const crack = noise - last;
+            last = noise;
+            muffled += (noise - muffled) * 0.24;
+            const rattle =
+                tone(knock, t) + tone(knock * 1.62, t) + tone(knock * 2.57, t);
+            return (
+                volume *
+                (0.75 *
+                    tone(low, t + (1 - Math.exp(-45 * t)) / 45) *
+                    Math.exp(-fade * t) +
+                    1.5 * muffled * Math.exp(-1.5 * fade * t) +
+                    0.7 * crack * Math.exp(-130 * t) +
+                    0.3 * rattle * Math.exp(-85 * t))
+            );
+        };
+    }
+    const lightBlock = sample(0.18, guard(0.65, 130, 880, 22), VARY);
+    const heavyBlock = sample(0.3, guard(0.75, 90, 610, 13), VARY);
     return {
         bell: sample(
             1.25,
@@ -30,9 +62,9 @@ export function createSounds(random: () => number) {
                 0.25 * tone(1190, t) +
                 0.18 * tone(1840, t),
         ),
-        punch: sample(0.17, (t) => thud(t * 1.45)),
-        kick: sample(0.32, thud),
-        block: sample(0.14, (t) => 0.5 * tone(510, t) + 0.4 * tone(713, t)),
+        punch: sample(0.17, (t) => thud(t * 1.45), VARY),
+        kick: sample(0.32, thud, VARY),
+        block: (heavy: boolean) => (heavy ? heavyBlock() : lightBlock()),
         finish: sample(
             0.85,
             (t) => thud(t * 0.77) + 0.32 * tone(96 - t * 48, t),

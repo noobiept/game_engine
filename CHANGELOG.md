@@ -51,6 +51,7 @@ entries of 3.0.0 first.
   The Master CPU plays its moves ahead in a copy of the fight, and learns how you answer them.
   Special moves and knockouts send a shockwave through the picture.
   The stage has depth: the city stays far behind while the gate and the wet floor move with the camera.
+  A block sounds like one, heavier when it still costs health, and repeated hits vary in pitch.
 - Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
   and `scaleY`. A sprite can carry a stretched beam without a second tween.
 - `Element.deltaX` and `deltaY` report local movement during the current

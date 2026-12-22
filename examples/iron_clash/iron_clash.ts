@@ -402,7 +402,8 @@ runOnLoad(async function () {
                 if (hit.blocked) vibrate(0.08, 0.3);
                 else vibrate(0.16, 0.8);
             }
-            if (hit.blocked) sounds.block();
+            // It sounds heavier when it still costs health.
+            if (hit.blocked) sounds.block(hit.damage > 0);
             else if (hit.kick) sounds.kick();
             else sounds.punch();
         }
