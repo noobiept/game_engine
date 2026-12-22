@@ -10,7 +10,7 @@ export function createSounds(
         seconds: number,
         wave: (t: number) => number,
         vary = 0,
-    ): (loudness?: number) => void {
+    ): (pan?: number, loudness?: number) => void {
         if (!Game.Sound.isAvailable() || typeof AudioBuffer === "undefined")
             return () => {};
         const sampleRate = 22050;
@@ -23,10 +23,11 @@ export function createSounds(
             const t = i / sampleRate;
             data[i] = wave(t) * Math.min(1, t * 900) * (1 - t / seconds) ** 3;
         }
-        return (loudness = 1) =>
+        return (pan = 0, loudness = 1) =>
             Game.Sound.play(buffer, {
                 volume: 0.38 * loudness,
                 rate: 1 + (random() * 2 - 1) * vary,
+                pan,
             });
     }
     const VARY = 0.08; // a bit more than a semitone
@@ -74,13 +75,14 @@ export function createSounds(
     return {
         drum,
         gong() {
-            drum(0.7);
+            drum(0, 0.7);
             const recording = recordedGong();
             if (recording) Game.Sound.play(recording, { volume: 0.31 });
         },
         punch: sample(0.17, (t) => thud(t * 1.45), VARY),
         kick: sample(0.32, thud, VARY),
-        block: (heavy: boolean) => (heavy ? heavyBlock() : lightBlock()),
+        block: (heavy: boolean, pan?: number) =>
+            heavy ? heavyBlock(pan) : lightBlock(pan),
         finish: sample(
             0.85,
             (t) => thud(t * 0.77) + 0.32 * tone(96 - t * 48, t),

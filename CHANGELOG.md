@@ -53,6 +53,7 @@ entries of 3.0.0 first.
   The stage has depth: the city stays far behind while the gate and the wet floor move with the camera.
   A block sounds like one, heavier when it still costs health, and repeated hits vary in pitch.
   A drum announces each timed round, and a gong starts the fight.
+  Hits are heard from the side of the screen where they land.
 - Bitmap lights accept local `offsetX` and `offsetY` and independent `scaleX`
   and `scaleY`. A sprite can carry a stretched beam without a second tween.
 - `Element.deltaX` and `deltaY` report local movement during the current

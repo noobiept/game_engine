@@ -89,6 +89,19 @@ test("repeated hits sound a bit different each time, but not the gong", () => {
     expect(new Set(rates(sounds.gong))).toEqual(new Set([1]));
 });
 
+test("a hit is heard from where it lands", () => {
+    const { next } = new RandomStreams(5).get("sound");
+    const sounds = createSounds(next);
+    const pan = (sound: () => void) => {
+        sound();
+        return play.mock.lastCall?.[1]?.pan;
+    };
+    expect(pan(() => sounds.punch(-0.4))).toBe(-0.4);
+    expect(pan(() => sounds.kick(0.3))).toBe(0.3);
+    expect(pan(() => sounds.block(true, 0.2))).toBe(0.2);
+    expect(pan(() => sounds.finish())).toBe(0);
+});
+
 test("a deep, short drum announces the round, and a gong joins it to start the fight", () => {
     const drum = record((sounds) => sounds.drum()).data;
     const [, first, second] = spectrum(drum.slice(0, 2048));

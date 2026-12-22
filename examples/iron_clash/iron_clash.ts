@@ -411,10 +411,13 @@ runOnLoad(async function () {
                 if (hit.blocked) vibrate(0.08, 0.3);
                 else vibrate(0.16, 0.8);
             }
-            // It sounds heavier when it still costs health.
-            if (hit.blocked) sounds.block(hit.damage > 0);
-            else if (hit.kick) sounds.kick();
-            else sounds.punch();
+            // It's heard from where it lands on the screen, but never on one side only.
+            const { x } = arena.camera.worldToScreen(hit.x, hit.y);
+            const pan = 0.6 * ((2 * x) / WIDTH - 1);
+            // A block sounds heavier when it still costs health.
+            if (hit.blocked) sounds.block(hit.damage > 0, pan);
+            else if (hit.kick) sounds.kick(pan);
+            else sounds.punch(pan);
         }
     }
 
