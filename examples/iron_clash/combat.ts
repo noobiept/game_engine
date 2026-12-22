@@ -20,10 +20,10 @@ const fighters = {
         jump: 16,
         width: 76,
         height: 180,
-        punch: { windup: 7, recovery: 14, reach: 118, damage: 7 },
-        kick: { windup: 14, recovery: 21, reach: 147, damage: 13 },
+        punch: { windup: 7, recovery: 14, reach: 122, damage: 7 },
+        kick: { windup: 14, recovery: 21, reach: 153, damage: 13 },
         jab: { windup: 5, recovery: 10, reach: 105, damage: 5 },
-        sweep: { windup: 11, recovery: 22, reach: 150, damage: 10 },
+        sweep: { windup: 11, recovery: 22, reach: 156, damage: 10 },
         special: {
             windup: 17,
             recovery: 29,
@@ -37,15 +37,15 @@ const fighters = {
         jump: 15.5,
         width: 72,
         height: 180,
-        punch: { windup: 10, recovery: 17, reach: 116, damage: 10 },
-        kick: { windup: 18, recovery: 26, reach: 151, damage: 18 },
+        punch: { windup: 10, recovery: 17, reach: 116, damage: 9 },
+        kick: { windup: 18, recovery: 26, reach: 151, damage: 16 },
         jab: { windup: 7, recovery: 12, reach: 110, damage: 7 },
-        sweep: { windup: 13, recovery: 25, reach: 158, damage: 13 },
+        sweep: { windup: 13, recovery: 25, reach: 158, damage: 12 },
         special: {
             windup: 23,
             recovery: 34,
             reach: 151,
-            damage: 21,
+            damage: 20,
             travel: 70,
         },
     },
@@ -60,6 +60,9 @@ const strikes = {
     sweep: { y: -24, height: 34, step: 6 },
     special: { y: -108, height: 52, step: 0 },
 };
+// How many frames sooner the defender can act after blocking each attack. A
+// block has to earn its counter: only the slow, strong attacks lose to a punch.
+const blockAdvantage = { jab: 3, punch: 6, kick: 10, sweep: 13, special: 17 };
 
 export interface Input {
     direction?: number;
@@ -75,6 +78,8 @@ export interface Hit {
     kick: boolean;
     move: Move;
     direction: number;
+    /** Frames before the target can act again. */
+    stun: number;
     x: number;
     y: number;
 }
@@ -100,6 +105,7 @@ export class Fighter extends Container {
     move: Move | null = null;
     frame = 0;
     stun = 0;
+    blockstun = 0;
     private result: "hit" | "block" | null = null;
     private vy = 0;
     private jumpSpeed = 0;
@@ -130,6 +136,11 @@ export class Fighter extends Container {
         if (!this.move) return false;
         const elapsed = this.frame - this.stats[this.move].windup;
         return elapsed >= 0 && elapsed < ACTIVE;
+    }
+
+    /** Whether the current attack connected, which allows a follow-up. */
+    get landed() {
+        return !!this.move && this.result === "hit";
     }
 
     get recoveryFrame() {
@@ -183,7 +194,7 @@ export class Fighter extends Container {
             // Chain a clean punch into a kick, or a crouching jab into a sweep.
             if (
                 this.frame >= attack.windup + ACTIVE + attack.recovery ||
-                (this.result === "hit" &&
+                (this.landed &&
                     ((this.move === "punch" &&
                         this.attacks.wasPressedWithin("kick")) ||
                         (this.move === "jab" &&
@@ -195,6 +206,11 @@ export class Fighter extends Container {
 
         if (this.stun > 0) {
             this.stun--;
+        } else if (this.blockstun > 0) {
+            // Stay on guard without holding back, but still choose its height.
+            this.blockstun--;
+            this.guarding = true;
+            this.crouching = !!input.crouch && this.y === FLOOR;
         } else if (!this.move) {
             this.scaleX = opponentX >= this.x ? 1 : -1;
             const attack = moves.find((move) =>
@@ -309,6 +325,18 @@ export class Fighter extends Container {
                 : 0
             : this.stats[this.move].damage;
         this.result = blocked ? "block" : "hit";
+        // Contact is on the first active frame, with the rest still to recover.
+        const { recovery } = this.stats[this.move];
+        const stun = blocked
+            ? recovery + ACTIVE - 1 - blockAdvantage[this.move]
+            : this.move === "special"
+              ? 25
+              : kick
+                ? 22
+                : // Just long enough for the kick it chains into.
+                  this.move === "punch"
+                  ? this.stats.kick.windup + 2
+                  : 16;
         return {
             target,
             move: this.move,
@@ -316,6 +344,7 @@ export class Fighter extends Container {
             blocked,
             kick,
             direction: this.scaleX,
+            stun,
             x: target.x - this.scaleX * target.body.halfWidth,
             y: Math.max(
                 this.y + this.strike.y,
@@ -329,28 +358,55 @@ export class Fighter extends Container {
         this.push =
             hit.direction *
             (hit.blocked ? 5 : hit.move === "special" ? 23 : hit.kick ? 19 : 6);
+        this.blockstun = hit.blocked ? hit.stun : 0;
         if (!hit.blocked) {
             this.move = null;
             this.guarding = this.crouching = false;
             this.crouchFrames = 0;
             this.updateBody();
-            this.stun = hit.move === "special" ? 25 : hit.kick ? 22 : 16;
+            this.stun = hit.stun;
         }
     }
 }
 
 const levels = {
-    Easy: { reaction: 10, block: 0.2, delay: 25, attack: 0.48 },
-    Normal: { reaction: 6, block: 0.58, delay: 10, attack: 0.7 },
-    Hard: { reaction: 4, block: 0.85, delay: 4, attack: 0.9 },
+    Easy: {
+        reaction: 10,
+        block: 0.2,
+        delay: 25,
+        attack: 0.48,
+        combo: 0,
+        learning: 0,
+    },
+    Normal: {
+        reaction: 6,
+        block: 0.58,
+        delay: 10,
+        attack: 0.7,
+        combo: 0.3,
+        learning: 1,
+    },
+    Hard: {
+        reaction: 4,
+        block: 0.85,
+        delay: 4,
+        attack: 0.9,
+        combo: 0.75,
+        learning: 1,
+    },
 };
 export type Difficulty = "Idle" | keyof typeof levels;
 
 // Commit to decisions for several frames. The CPU sees positions and poses,
-// never the player's input. After a swing it often leaves an opening.
-class Opponent {
+// never the player's input. After a swing it often leaves an opening. Repeating
+// one attack teaches it the timing, so it reacts sooner and blocks more often.
+export class Opponent {
     private delay = 0;
     private intent: Input = {};
+    private lastMove: Move | null = null;
+    private repeats = 0;
+    private followed = false;
+    private reacted = false;
 
     constructor(
         readonly level: Difficulty,
@@ -358,33 +414,62 @@ class Opponent {
     ) {}
 
     decide(cpu: Fighter, player: Fighter): Input {
-        if (this.level === "Idle" || cpu.stun || cpu.move) return {};
+        if (this.level === "Idle") return {};
         const level = levels[this.level];
+        if (player.move && !player.frame) {
+            this.repeats = player.move === this.lastMove ? this.repeats + 1 : 0;
+            this.lastMove = player.move;
+            this.reacted = false;
+        }
+        if (cpu.landed && cpu.move === "punch" && !this.followed) {
+            this.followed = true;
+            if (this.random() < level.combo) return { attack: "kick" };
+        }
+        if (!cpu.move) this.followed = false;
+        if (cpu.stun || cpu.move) return {};
         const toward = Math.sign(player.x - cpu.x);
         const distance = Math.abs(player.x - cpu.x);
+        // Two repeats in a row are enough to see a third one coming.
+        const familiar = Math.min(4, Math.max(0, this.repeats - 1));
+        const reaction = Math.max(
+            2,
+            level.reaction - 2 * familiar * level.learning,
+        );
+        const block = level.block + 0.1 * familiar * level.learning;
+        // One chance to react to each windup, as soon as the CPU is free. Wait for
+        // the active frames to end before countering, even if the attack fell short.
+        if (
+            player.move &&
+            player.frame >= reaction &&
+            !this.reacted &&
+            player.threatens(cpu)
+        ) {
+            this.reacted = true;
+            if (this.random() < block) {
+                this.delay =
+                    player.stats[player.move].windup +
+                    ACTIVE -
+                    player.frame -
+                    1;
+                this.intent = {
+                    direction: -toward,
+                    crouch: player.move === "sweep",
+                };
+                return this.intent;
+            }
+        }
+        // Keep the guard's height through the block, then answer immediately.
+        if (cpu.blockstun) {
+            this.delay = 0;
+            return this.intent;
+        }
         // On Hard, avoid starting a slow swing into a visible windup.
         if (
             this.level === "Hard" &&
-            player.frame < level.reaction &&
+            player.frame < reaction &&
             player.threatens(cpu)
         )
             return {};
-        // One chance to react to each windup. Wait for the active frames
-        // to end before countering, even if the attack fell short.
-        if (
-            player.move &&
-            player.frame === level.reaction &&
-            player.threatens(cpu) &&
-            this.random() < level.block
-        ) {
-            this.delay =
-                player.stats[player.move].windup + ACTIVE - player.frame - 1;
-            this.intent = {
-                direction: -toward,
-                crouch: player.move === "sweep",
-            };
-            return this.intent;
-        }
         if (this.delay-- > 0) return this.intent;
         const counter = this.intent.direction === -toward && player.move;
         this.delay = level.delay + Math.floor(this.random() * 10);
@@ -402,13 +487,22 @@ class Opponent {
             if (roll < 0.12) this.intent = { direction: -toward };
         } else {
             const close = distance < cpu.stats.punch.reach + 32;
+            if (counter && close) {
+                // Pick the strongest attack that lands before the opponent recovers.
+                const { windup, recovery } = player.stats[counter];
+                const left = windup + ACTIVE + recovery - player.frame;
+                if (cpu.stats.kick.windup < left && roll < level.attack)
+                    return { attack: "kick" };
+                return {
+                    attack: "punch",
+                    crouch: cpu.stats.punch.windup >= left,
+                };
+            }
             if (player.crouching && roll > 0.55) return { attack: "special" };
             if (roll > 0.84) return { crouch: true, attack: "kick" };
             if (close && (player.crouching || (roll > 0.5 && roll < 0.6)))
                 return { crouch: true, attack: "punch" };
-            return {
-                attack: close && (counter || roll < 0.72) ? "punch" : "kick",
-            };
+            return { attack: close && roll < 0.72 ? "punch" : "kick" };
         }
         return this.intent;
     }

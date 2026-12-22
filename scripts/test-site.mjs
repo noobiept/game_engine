@@ -143,10 +143,10 @@ async function checkIronClash(page) {
     await page.keyboard.up("ArrowDown");
     const health = page.locator("#cpu progress");
     await page.clock.runFor(1000);
-    assert.equal(await health.getAttribute("value"), "87");
+    assert.equal(await health.getAttribute("value"), "88");
     await press("l");
     await page.clock.runFor(600);
-    assert.equal(await health.getAttribute("value"), "66");
+    assert.equal(await health.getAttribute("value"), "68");
     await press("r");
     assert.equal(await health.getAttribute("value"), "100");
     await press("h");

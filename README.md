@@ -409,7 +409,7 @@ Run `pnpm run dev` and choose **Iron Clash** in the playground. Press **1** for 
 
 Choose a direction when you jump. Forward and backward jumps keep their speed until landing. A neutral jump goes straight up. You can punch, kick or **hold away from your opponent to block** in midair. If you cross over, switch which direction you hold to block. You can only guard between attacks.
 
-On the ground, hold **S** or **↓** to duck a punch. Add **J** for a body strike or **K** for a sweep. Press **L** for Kael’s lunging punch or Lian’s flying kick. Block sweeps with down and back, and specials with back alone. A blocked kick or special costs two health.
+On the ground, hold **S** or **↓** to duck a punch. Add **J** for a body strike or **K** for a sweep. Press **L** for Kael’s lunging punch or Lian’s flying kick. Block sweeps with down and back, and specials with back alone. A blocked kick or special costs two health. After a block you stay on guard for a moment, then act before your opponent does: 3 frames sooner against a body strike and up to 17 against a special. The CPU gets used to an attack you repeat, so mix them up.
 
 Training is untimed and restarts after each knockout. Press **R** to reset both fighters. Press **/** for Help & Moves. Open **Settings** with **M**, **P** or **Esc** to change fighters, show hitboxes or set the CPU to Idle, Easy, Normal or Hard. Idle gives you a stationary target. The higher difficulties react sooner and counter more often. Turn on **Timed rounds** to play first to two wins with a 60-second clock.
 

@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { FLOOR, FPS, Round, type Input } from "../examples/iron_clash/combat";
+import {
+    FLOOR,
+    FPS,
+    Opponent,
+    Round,
+    type Difficulty,
+    type Input,
+    type Name,
+} from "../examples/iron_clash/combat";
+import { RandomStreams } from "./random";
 
 function duel(random?: () => number) {
     const round = new Round("Kael", random);
@@ -384,4 +393,221 @@ describe("Iron Clash", () => {
             expect(r.cpu.x - r.player.x).toBeGreaterThanOrEqual(100);
         },
     );
+});
+
+describe("Iron Clash guard", () => {
+    const attacks: [string, Input, number][] = [
+        ["jab", { crouch: true, attack: "punch" }, 3],
+        ["punch", { attack: "punch" }, 6],
+        ["kick", { attack: "kick" }, 10],
+        ["sweep", { crouch: true, attack: "kick" }, 13],
+        ["special", { attack: "special" }, 17],
+    ];
+
+    // Playable steps from the contact until each fighter can start an attack.
+    function recovery(name: Name, attack: Input, guard: Input) {
+        const act = (attacker: boolean) => {
+            const r = new Round(name);
+            r.player.x = 400;
+            r.cpu.x = 520;
+            r.step(attack, guard);
+            while (!r.step({}, guard).length);
+            const fighter = attacker ? r.player : r.cpu;
+            const landed = fighter.move;
+            for (let n = 1; n < 100; n++) {
+                advance(r, r.freeze, {}, {});
+                // A jab can start as soon as its fighter is free.
+                const jab: Input = { attack: "punch", crouch: true };
+                const before = fighter.frame;
+                r.step(attacker ? jab : {}, attacker ? {} : jab);
+                if (fighter.move && (!landed || fighter.frame < before))
+                    return n;
+            }
+            throw new Error("Never recovered");
+        };
+        return act(true) - act(false);
+    }
+
+    for (const name of ["Kael", "Lian"] as const) {
+        test.each(attacks)(
+            name + "'s blocked %s recovers late enough to answer",
+            (move, attack, behind) => {
+                const guard = { direction: 1, crouch: move === "sweep" };
+                expect(recovery(name, attack, guard)).toBe(behind);
+                // Landing it is never worse than having it blocked.
+                expect(recovery(name, attack, {})).toBeLessThanOrEqual(behind);
+            },
+        );
+    }
+
+    test("a blocked hit holds the guard in place without the back key", () => {
+        const r = duel();
+        r.step({ direction: -1 }, { attack: "punch" });
+        advance(r, r.cpu.stats.punch.windup, { direction: -1 });
+        expect(r.player.health).toBe(100);
+        advance(r, r.freeze);
+        r.step({ direction: 1, attack: "punch" }, {});
+        expect(r.player.guarding).toBe(true);
+        expect(r.player.move).toBeNull();
+        expect(r.player.stun).toBe(0);
+    });
+
+    test("a held guard can still switch between high and low", () => {
+        const r = duel();
+        r.step({ direction: -1 }, { attack: "punch" });
+        advance(r, r.cpu.stats.punch.windup, { direction: -1 });
+        advance(r, r.freeze);
+        r.step({ crouch: true }, {});
+        expect(r.player.crouching).toBe(true);
+        r.step({}, {});
+        expect(r.player.crouching).toBe(false);
+        expect(r.player.guarding).toBe(true);
+    });
+});
+
+test.each(["Kael", "Lian"] as const)(
+    "%s's punch holds a guarding opponent for the kick that follows",
+    (name) => {
+        const r = new Round(name);
+        r.cpu.x = r.player.x + 120;
+        r.step({ attack: "punch" }, {});
+        while (!r.step({}, {}).length);
+        r.step({ attack: "kick" }, { direction: 1 });
+        while (!r.step({}, { direction: 1 }).length);
+        const { punch, kick } = r.player.stats;
+        expect(r.cpu.health).toBe(100 - punch.damage - kick.damage);
+    },
+);
+
+describe("Iron Clash CPU", () => {
+    // Walk into range and press the same attack whenever it's available.
+    function mash(name: Name, difficulty: Difficulty, attack: Input) {
+        const range =
+            attack.attack === "special"
+                ? 230
+                : attack.attack === "kick"
+                  ? 160
+                  : 120;
+        let won = 0;
+        const fights = 100;
+        for (let seed = 0; seed < fights; seed++) {
+            const r = new Round(name, new RandomStreams(seed).get("cpu").next);
+            r.difficulty = difficulty;
+            while (!r.finished) {
+                const { player, cpu } = r;
+                const far = Math.abs(player.x - cpu.x) > range;
+                r.step(
+                    far
+                        ? { direction: Math.sign(cpu.x - player.x) }
+                        : player.move
+                          ? {}
+                          : attack,
+                );
+            }
+            if (r.winner === r.player) won++;
+        }
+        return won / fights;
+    }
+
+    for (const name of ["Kael", "Lian"] as const) {
+        test.each<[string, Input]>([
+            ["jab", { crouch: true, attack: "punch" }],
+            ["punch", { attack: "punch" }],
+            ["kick", { attack: "kick" }],
+            ["sweep", { crouch: true, attack: "kick" }],
+            ["special", { attack: "special" }],
+        ])(name + " can't win most fights by repeating the %s", (_, attack) => {
+            expect(mash(name, "Normal", attack)).toBeLessThan(0.6);
+            expect(mash(name, "Hard", attack)).toBeLessThan(0.4);
+        });
+    }
+
+    test.each(["Easy", "Normal", "Hard"] as const)(
+        "%s gives neither fighter a big advantage over the other",
+        (level) => {
+            let kael = 0;
+            const fights = 120;
+            for (let i = 0; i < fights; i++) {
+                const streams = new RandomStreams(i);
+                const r = new Round(
+                    i % 2 ? "Kael" : "Lian",
+                    streams.get("cpu").next,
+                );
+                r.difficulty = level;
+                const player = new Opponent(level, streams.get("player").next);
+                while (!r.finished)
+                    r.step(r.freeze ? {} : player.decide(r.player, r.cpu));
+                if (r.winner?.name === "Kael") kael++;
+            }
+            expect(kael / fights).toBeGreaterThan(1 / 3);
+            expect(kael / fights).toBeLessThan(2 / 3);
+        },
+    );
+
+    test("Normal learns to block Kael's jab, which is too fast to react to", () => {
+        const blocked = (difficulty: Difficulty) => {
+            const r = duel(() => 0.3);
+            r.difficulty = difficulty;
+            const results: boolean[] = [];
+            for (let i = 0; i < 4; i++) {
+                r.player.x = 400;
+                r.cpu.x = 520;
+                r.step({ crouch: true, attack: "punch" });
+                while (r.player.move)
+                    results.push(...r.step({}).map((hit) => hit.blocked));
+                // Let go of the counterattack to repeat the same exchange.
+                advance(r, 60);
+            }
+            return results;
+        };
+        expect(blocked("Easy")).toEqual([false, false, false, false]);
+        expect(blocked("Normal")).toEqual([false, false, true, true]);
+    });
+
+    test("the CPU can still react to a windup when its own attack ends late", () => {
+        const r = duel(() => 0.1);
+        r.step({}, { crouch: true, attack: "punch" });
+        r.player.x = 300;
+        const { jab } = r.cpu.stats;
+        const { special } = r.player.stats;
+        // Free the CPU after its reaction frame, but before the contact.
+        advance(r, jab.windup + jab.recovery + 5 - 10);
+        r.step({ attack: "special" }, {});
+        let blocked;
+        for (let i = 0; i <= special.windup; i++)
+            for (const hit of r.step({})) blocked = hit.blocked;
+        expect(blocked).toBe(true);
+    });
+
+    test("the CPU answers a blocked jab with an attack that fits the opening", () => {
+        for (const roll of [0.05, 0.3, 0.57, 0.95]) {
+            let next = 0.05; // Wait, then block.
+            const r = duel(() => next);
+            r.difficulty = "Hard";
+            r.player.x = 410;
+            r.step({ crouch: true, attack: "punch" });
+            let hits = r.step({});
+            while (!hits.length) hits = r.step({});
+            expect(hits[0].blocked).toBe(true);
+            next = roll;
+            while (!r.cpu.move) r.step({ crouch: true });
+            expect(r.cpu.move).not.toBe("special");
+            expect(r.cpu.move).not.toBe("kick");
+        }
+    });
+
+    test("Hard cancels a landed punch into a kick", () => {
+        const r = duel(() => 0.1);
+        r.difficulty = "Hard";
+        r.step({}, { attack: "punch" });
+        while (!r.step({}).length);
+        advance(r, r.freeze, {}, {});
+        r.step({});
+        r.step({});
+        expect(r.cpu.move).toBe("kick");
+        // The first hit still holds the player when the second one lands.
+        while (!r.step({ direction: -1 }).length);
+        const { punch, kick } = r.cpu.stats;
+        expect(r.player.health).toBe(100 - punch.damage - kick.damage);
+    });
 });
