@@ -1,0 +1,40 @@
+#Game-canvasContainer.Culling {
+    max-width: 672px;
+    margin: auto;
+    background: #101622;
+}
+
+#Game-canvasContainer.Culling canvas {
+    background:
+        linear-gradient(#243148 1px, transparent 1px) 0 0 / 100% 50%,
+        radial-gradient(#344258 1px, transparent 1px) center / 16px 16px;
+}
+
+.Culling-label {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 11%;
+    max-height: 40px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #1b263a;
+    color: #c7d3e7;
+    font:
+        600 14px system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.Culling-label:last-child {
+    top: 50%;
+}
+
+.Culling-label .Game-preText {
+    color: #79ebce;
+}
+
+.Culling-label:last-child .Game-preText {
+    color: #edf3ff;
+}

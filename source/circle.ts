@@ -93,6 +93,22 @@ export class Circle extends Element {
         this.vertices = vertices;
     }
 
+    /** @internal */
+    override _drawnBounds(
+        parent: Readonly<Transform.Matrix> = Transform.IDENTITY,
+    ) {
+        if (
+            this.updateVertices !== Circle.prototype.updateVertices ||
+            this.toAxisAligned !== Circle.prototype.toAxisAligned
+        )
+            return super._drawnBounds(parent);
+        // Bound the actual ellipse, including the parts between the vertices of the collision polygon.
+        const { a, b, c, d, e, f } = this._drawnTransform(parent);
+        const w = this._radius * Math.hypot(a, c);
+        const h = this._radius * Math.hypot(b, d);
+        return { minX: e - w, minY: f - h, maxX: e + w, maxY: f + h };
+    }
+
     drawElement(renderer: Renderer) {
         renderer.save();
         this._applyTransform(renderer);

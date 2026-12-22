@@ -82,6 +82,8 @@ try {
     // Advance the examples explicitly so that slow frames don't affect the checks.
     await page.clock.install({ time: new Date(0) });
     await page.clock.pauseAt(new Date(1000));
+    await run("culling");
+    await checkCulling(page);
     await run("iron_clash");
     await checkIronClash(page);
     await page.goto(
@@ -129,6 +131,54 @@ async function checkPlaygroundFocus(page) {
     await page.locator("#status").getByText("Drawn with").waitFor();
     assert.ok(await snake.evaluate((el) => el === document.activeElement));
     console.log("Checked that the playground gives the keys to the example.");
+}
+
+async function checkCulling(page) {
+    const canvas = page.locator("canvas");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Pause").waitFor();
+    const frame = () => canvas.evaluate((el) => el.toDataURL());
+    await page.clock.runFor(32);
+    const start = await frame();
+    for (let i = 0; i < 12; i++) {
+        await page.clock.runFor(112);
+        const counts = await page
+            .locator(".Culling-label span:last-child")
+            .allTextContents();
+        assert.equal(counts[1], "45 / 45 drawn");
+        const drawn = Number.parseInt(counts[0], 10);
+        assert.ok(drawn > 0 && drawn < 45);
+        // The same shapes should reach the edges in both halves. Allow for subpixel antialiasing.
+        const difference = await canvas.evaluate((el) => {
+            const { width, height } = el;
+            const { data } = el
+                .getContext("2d")
+                .getImageData(0, 0, width, height);
+            const half = data.length / 2;
+            let delta = 0;
+            for (let i = 3; i < half; i += 4)
+                delta += Math.abs(data[i] - data[i + half]);
+            return delta / 255;
+        });
+        assert.ok(difference < 16, `Culling changed ${difference} pixels`);
+    }
+    await button("Pause").press("Enter");
+    const paused = await frame();
+    assert.ok(paused !== start);
+    await page.clock.runFor(480);
+    assert.ok((await frame()) === paused);
+    await button("Restart").press("Enter");
+    await page.clock.runFor(32);
+    assert.ok((await frame()) === start);
+    await button("Slow motion").press("Enter");
+    await button("Resume").press("Enter");
+    await page.clock.runFor(480);
+    assert.ok((await frame()) === start);
+    await page.clock.runFor(800);
+    assert.ok((await frame()) !== start);
+    console.log(
+        "Checked camera culling, matched views, slow motion, pause and restart.",
+    );
 }
 
 async function checkIronClash(page) {

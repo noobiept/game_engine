@@ -695,6 +695,8 @@ The layers line up while the camera is where it starts, centered on half the can
 
 For a direct child whose bounds cover everything it draws, set `element.cullable = true` to skip offscreen rendering. Logic continues. Leave this off for effects or lights that extend beyond their collision shapes.
 
+Try [Culling](https://noobiept.github.io/game_engine/playground/#/examples/culling/culling.ts) in slow motion. The upper view skips offscreen objects and the lower one draws all of them. Watch the edges as the bars shrink, the arms rotate and the diamonds move inside containers. The pictures should match even between fixed steps. The counters show how many objects reached `drawElement()` in each view.
+
 ## Renderers
 
 The game draws with the canvas' 2d context, unless `Game.init()` is given another renderer:

@@ -535,6 +535,19 @@ export class Container extends Element {
      * Calculates an axis-aligned rectangle from the rotated shape.
      */
     override toAxisAligned() {
+        return this._childBounds();
+    }
+
+    /** @internal */
+    override _drawnBounds(
+        parent: Readonly<Transform.Matrix> = Transform.IDENTITY,
+    ) {
+        if (this.toAxisAligned !== Container.prototype.toAxisAligned)
+            return super._drawnBounds(parent);
+        return this._childBounds(this._drawnTransform(parent));
+    }
+
+    private _childBounds(drawnTransform?: Readonly<Transform.Matrix>) {
         let minX = Infinity;
         let maxX = -Infinity;
         let minY = Infinity;
@@ -544,7 +557,11 @@ export class Container extends Element {
             if (child._destroyed) {
                 continue;
             }
-            const rect = child.toAxisAligned();
+            const rect = drawnTransform
+                ? child._drawnBounds(drawnTransform)
+                : child.toAxisAligned();
+            // One child of unknown extent is enough to keep the whole group visible.
+            if (!rect && drawnTransform) return null;
             if (rect) {
                 minX = Math.min(minX, rect.minX);
                 maxX = Math.max(maxX, rect.maxX);

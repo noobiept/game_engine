@@ -38,6 +38,7 @@ all of it. Games for 5.1 work as they are. See the
 - Buffer and consume recent actions with `Input` or a standalone `InputBuffer`.
 - Add a canvas camera with group framing, zoom, bounds, shake, optional culling and pointer conversion.
   The view moves and zooms smoothly between fixed steps. Use `camera.resetInterpolation()` for sudden changes.
+  The Culling example compares the same scene with and without offscreen culling as shapes move, turn and scale.
 - Give the scene depth with `element.parallax`: how much the camera's moves and zoom affect a child of the canvas.
   Clicks and hover follow it. `camera.worldToScreen()`, `screenToWorld()`, `isVisible()` and `canvas.clientToWorld()`
   accept it too.

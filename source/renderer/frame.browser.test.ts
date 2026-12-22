@@ -47,6 +47,61 @@ function pixel(x = 4, y = 4) {
 
 const blue = [0, 0, 255, 255];
 
+for (const change of ["move", "shrink", "rotate", "move child"]) {
+    test.each(["2d", "webgpu"] as const)(
+        "%s draws the same pixels at the edge with culling on and off: " +
+            change,
+        async (type) => {
+            const canvas = await setup(type);
+            const driver = createFrameDriver();
+            const camera = (canvas.camera = new Game.Camera({
+                width: 64,
+                height: 64,
+            }));
+            // Draw the same shape twice, once in each half. Only the top copy is cullable.
+            const boxes = [16, 48].map((y, i) => {
+                const box = new Game.Rectangle({
+                    x: 70,
+                    y,
+                    width: 28,
+                    height: 6,
+                    color: "red",
+                });
+                const root =
+                    change === "move child"
+                        ? new Game.Container({ children: box })
+                        : box;
+                root.cullable = i === 0;
+                canvas.addChild(root);
+                return box;
+            });
+            Game.setFixedTimestep(0.1);
+            Game.addToGameLoop(() => {
+                for (const box of boxes) {
+                    if (change === "shrink") box.scaleX = 0.25;
+                    else if (change === "rotate") box.rotation = Math.PI / 2;
+                    else box.x += 12;
+                }
+                if (change === "move") camera.x += 12;
+            });
+            Game.startGameLoop();
+            const ctx = context(64, 64);
+            for (const dt of [100, 25, 25]) {
+                driver.frame(dt);
+                ctx.clearRect(0, 0, 64, 64);
+                ctx.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
+                const count = (y: number) =>
+                    ctx
+                        .getImageData(0, y, 64, 32)
+                        .data.filter((v, i) => i % 4 === 3 && v > 0).length;
+                const expected = count(32);
+                expect(expected).toBeGreaterThan(0);
+                expect(count(0)).toBe(expected);
+            }
+        },
+    );
+}
+
 test.each(["2d", "webgpu"] as const)(
     "%s keeps a moving target centered between fixed steps while zooming",
     async (type) => {

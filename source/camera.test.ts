@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as Game from "./game";
 import * as CollisionDetection from "./collision-detection/collision_detection";
 import { Camera } from "./camera";
 import { Canvas } from "./canvas";
+import { Circle } from "./circle";
+import { Container } from "./container";
 import { Rectangle } from "./rectangle";
 import type { Renderer } from "./renderer/renderer";
 import {
@@ -137,14 +139,27 @@ test("camera affects drawing, culling and picking while world coordinates stay f
     expect(box.x).toBe(140);
 });
 
-test("culling goes by where the elements are drawn between the steps", async () => {
-    stubCanvasContext();
-    const driver = createFrameDriver();
-    setDocumentHidden(false);
-    try {
+describe("culling between fixed steps", () => {
+    let driver: ReturnType<typeof createFrameDriver>;
+    let canvas: Canvas;
+    let camera: Camera;
+
+    beforeEach(async () => {
+        stubCanvasContext();
+        driver = createFrameDriver();
+        setDocumentHidden(false);
         await Game.init({ container: document.body, ...dimensions });
-        const canvas = Game.getCanvas();
-        const camera = (canvas.camera = new Camera(dimensions));
+        canvas = Game.getCanvas();
+        camera = canvas.camera = new Camera(dimensions);
+        Game.setFixedTimestep(0.1);
+    });
+
+    afterEach(() => {
+        resetGame();
+        vi.unstubAllGlobals();
+    });
+
+    test("culling goes by where the elements are drawn between the steps", () => {
         const drawn: string[] = [];
         const add = (name: string, x: number, y: number) => {
             const box = new Rectangle({
@@ -166,7 +181,6 @@ test("culling goes by where the elements are drawn between the steps", async () 
             add("too far up", 100, -15),
             add("too far down", 100, 115),
         ];
-        Game.setFixedTimestep(0.1);
         Game.addToGameLoop(() => {
             for (const it of [camera, ...moving]) {
                 it.x += 30;
@@ -179,10 +193,81 @@ test("culling goes by where the elements are drawn between the steps", async () 
             driver.frame(25);
             expect(drawn).toEqual(["left", "right", "top", "bottom"]);
         }
-    } finally {
-        resetGame();
-        vi.unstubAllGlobals();
-    }
+    });
+
+    test("an interpolated turn can enter the view even when both endpoints are outside", () => {
+        const bar = new Rectangle({
+            x: 210,
+            y: 50,
+            width: 40,
+            height: 4,
+            color: "red",
+        });
+        bar.rotation = -1.5;
+        bar.cullable = true;
+        canvas.addChild(bar);
+        const draw = vi.spyOn(bar, "draw");
+        Game.addToGameLoop(() => {
+            bar.rotation = 1.5;
+        });
+        driver.frame(100);
+        expect(draw).not.toHaveBeenCalled();
+        const bounds = bar.toAxisAligned();
+        expect(bounds?.minX).toBeGreaterThan(200);
+        driver.frame(50);
+        expect(draw).toHaveBeenCalledOnce();
+        expect(bar.toAxisAligned()).toEqual(bounds);
+        expect(bar.intersect(195, 50)).toHaveLength(0);
+        bar.resetInterpolation();
+        driver.frame(10);
+        expect(draw).toHaveBeenCalledOnce();
+    });
+
+    test("culling follows a child through rotated, scaled and mirrored parents and skips it once outside", () => {
+        const dot = new Circle({ y: -5, radius: 2, color: "blue" });
+        const inner = new Container({ children: dot });
+        inner.scaleY = -1;
+        const group = new Container({ x: 200, y: 50, children: inner });
+        group.rotation = Math.PI / 2;
+        group.scaleY = 2;
+        group.cullable = true;
+        canvas.addChild(group);
+        const draw = vi.spyOn(group, "draw");
+        Game.addToGameLoop(() => {
+            dot.y = 15;
+        });
+        driver.frame(100); // drawn at x = 190, simulation already at x = 230
+        expect(draw).toHaveBeenCalledOnce();
+        expect(group.toAxisAligned()?.minX).toBeCloseTo(226);
+        driver.frame(25);
+        expect(draw).toHaveBeenCalledTimes(2);
+        driver.frame(25); // even the left edge is outside
+        expect(draw).toHaveBeenCalledTimes(2);
+        expect(dot.deltaY).toBe(20);
+    });
+
+    test("custom bounds can move with a group, and an uncertain shape keeps the group visible", () => {
+        const box = new Rectangle({ width: 20, height: 8, color: "blue" });
+        // An off-center shape whose own bounds differ from the usual rectangle.
+        box.toAxisAligned = () => {
+            const { x, y } = box.getWorldOrigin();
+            return { minX: x - 25, maxX: x, minY: y - 4, maxY: y + 4 };
+        };
+        const group = new Container({ x: 220, y: 50, children: box });
+        group.cullable = true;
+        canvas.addChild(group);
+        const draw = vi.spyOn(group, "draw");
+        Game.addToGameLoop(() => {
+            group.x = 240;
+        });
+        driver.frame(100);
+        expect(draw).toHaveBeenCalledOnce();
+        driver.frame(50);
+        expect(draw).toHaveBeenCalledOnce();
+        box.scaleX = 0;
+        driver.frame(10);
+        expect(draw).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe("parallax", () => {

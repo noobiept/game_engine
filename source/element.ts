@@ -79,7 +79,7 @@ export abstract class Element extends EventDispatcher {
     opacity: number; // value between 0 and 1 (it's drawn as `0` below it, and `1` above it)
     /** How it combines with what's behind it. `"add"` adds its colors, also for a container's children. */
     blend: BlendMode;
-    /** Allow a camera to skip this canvas child's drawing outside its collision bounds. */
+    /** Allow a camera to skip this canvas child when its bounds are outside the view. */
     cullable = false;
     /**
      * How much the camera's moves affect this canvas child, to give the scene depth: 1 moves with the world (the
@@ -274,37 +274,44 @@ export abstract class Element extends EventDispatcher {
      */
     protected _applyTransform(renderer: Renderer) {
         const alpha = Game._getRenderAlpha();
+        const pose = this._drawnPose(alpha);
 
         if (this.blend !== "normal") renderer.setBlend?.(this.blend);
 
-        // turned after it's scaled, so it's scaled along its own sides (like its shape, see `updateVertices()`)
-        if (alpha >= 1 || !this._has_previous) {
-            renderer.multiplyOpacity(drawnOpacity(this.opacity));
-            renderer.translate(this._x, this._y);
-            renderer.rotate(this._rotation);
-            renderer.scale(this.scaleX, this.scaleY);
-            return;
-        }
+        const opacity =
+            alpha < 1 && this._has_previous
+                ? Utilities.lerp(this._previous_opacity, this.opacity, alpha)
+                : this.opacity;
+        renderer.multiplyOpacity(drawnOpacity(opacity));
+        renderer.translate(pose.x, pose.y);
+        renderer.rotate(pose.rotation);
+        renderer.scale(pose.scaleX, pose.scaleY);
+    }
+
+    // Culling and drawing must use the same position, turn and scale, including in nested containers.
+    private _drawnPose(alpha: number) {
+        if (alpha >= 1 || !this._has_previous) return this;
 
         // the rotation goes the short way around (from `3.1` to `-3.1` is a small turn, not almost a whole one)
         const turn = this._rotation - this._previous_rotation;
         const shortestTurn =
             turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
 
-        renderer.multiplyOpacity(
-            drawnOpacity(
-                Utilities.lerp(this._previous_opacity, this.opacity, alpha),
-            ),
+        return {
+            x: Utilities.lerp(this._previous_x, this._x, alpha),
+            y: Utilities.lerp(this._previous_y, this._y, alpha),
+            rotation: this._previous_rotation + shortestTurn * alpha,
+            scaleX: lerpScale(this._previous_scale_x, this.scaleX, alpha),
+            scaleY: lerpScale(this._previous_scale_y, this.scaleY, alpha),
+        };
+    }
+
+    /** @internal */
+    protected _drawnTransform(parent: Readonly<Transform.Matrix>) {
+        const { x, y, rotation, scaleX, scaleY } = this._drawnPose(
+            Game._getRenderAlpha(),
         );
-        renderer.translate(
-            Utilities.lerp(this._previous_x, this._x, alpha),
-            Utilities.lerp(this._previous_y, this._y, alpha),
-        );
-        renderer.rotate(this._previous_rotation + shortestTurn * alpha);
-        renderer.scale(
-            lerpScale(this._previous_scale_x, this.scaleX, alpha),
-            lerpScale(this._previous_scale_y, this.scaleY, alpha),
-        );
+        return Transform.compose(parent, x, y, rotation, scaleX, scaleY);
     }
 
     /**
@@ -322,20 +329,54 @@ export abstract class Element extends EventDispatcher {
     }
 
     /**
-     * The bounds at the position it's drawn at, which can be between the last two steps (see `_applyTransform()`).
+     * Bound the drawn box without changing the vertices used for collisions and picking.
      * @internal
      */
-    _drawnBounds() {
-        const box = this.toAxisAligned();
-        const behind = 1 - Game._getRenderAlpha();
-        if (!box || !behind) return box;
-        const x = this.deltaX * behind;
-        const y = this.deltaY * behind;
+    _drawnBounds(parent: Readonly<Transform.Matrix> = Transform.IDENTITY) {
+        // A custom polygon may extend beyond the local box.
+        if (
+            this.updateVertices !== Element.prototype.updateVertices ||
+            this.toAxisAligned !== Element.prototype.toAxisAligned
+        ) {
+            const bounds = this.toAxisAligned();
+            if (!bounds || Game._getRenderAlpha() >= 1) return bounds;
+            // Its world bounds can be translated exactly, but may be too small after a turn or resize.
+            const current = this._transformIn(this._parentTransform());
+            const drawn = this._drawnTransform(parent);
+            if (
+                current.a !== drawn.a ||
+                current.b !== drawn.b ||
+                current.c !== drawn.c ||
+                current.d !== drawn.d
+            )
+                return null;
+            const dx = drawn.e - current.e;
+            const dy = drawn.f - current.f;
+            return {
+                minX: bounds.minX + dx,
+                maxX: bounds.maxX + dx,
+                minY: bounds.minY + dy,
+                maxY: bounds.maxY + dy,
+            };
+        }
+        const matrix = this._drawnTransform(parent);
+        const { x, y } = Transform.apply(
+            matrix,
+            this._boxOffsetX(),
+            this._boxOffsetY(),
+        );
+        // Project both half-axes onto each world axis. This also covers mirrors and skew from a parent.
+        const w =
+            Math.abs(matrix.a * this._half_width) +
+            Math.abs(matrix.c * this._half_height);
+        const h =
+            Math.abs(matrix.b * this._half_width) +
+            Math.abs(matrix.d * this._half_height);
         return {
-            minX: box.minX - x,
-            minY: box.minY - y,
-            maxX: box.maxX - x,
-            maxY: box.maxY - y,
+            minX: x - w,
+            minY: y - h,
+            maxX: x + w,
+            maxY: y + h,
         };
     }
 
