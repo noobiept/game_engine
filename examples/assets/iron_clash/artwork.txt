@@ -4,9 +4,13 @@ The arena and fighter sheets were generated with the built-in image_gen tool.
 The runtime files are WebP. Base sheets have eight rows and move sheets have four. Each row has four 352 × 248
 frames, with the feet anchored at (176, 236). Read left to right, top to bottom.
 
-rooftop.webp
+rooftop.webp and rooftop-gate.webp (one picture, cut in two)
 
 Original fighting game level background, wide 16:9 landscape. Premium hand-crafted 2D pixel art arcade stage in meticulous late 90s arcade style, bold pixel clusters like a 640x360 pixel game. A rainy rooftop above a huge neon Japanese port city at fiery dusk. Symmetrical composition looking straight across a perfectly horizontal, unobstructed flat fighting platform from the side. Bottom quarter of image is the dark wet blue-black tiled rooftop floor receding to a simple low railing at 74% image height, with beautiful broken horizontal puddle reflections in crimson, amber and vivid turquoise. No obstacles or objects on this floor. In the middle distance many layers of atmospheric hazy midnight teal city buildings and towers with tiny glowing turquoise and warm red windows, silhouette of one tall grand tiered Japanese pagoda to right of center, mountain ridge silhouettes. Centered over skyline an iconic huge perfectly round pale golden sun in a streaky blazing vermilion orange and coral sunset fading to purple and navy dramatic cloud bands overhead. At extreme left and right edges only, ornate dark curved temple roof eaves with strings of glowing round vermilion paper lanterns, silhouetted wires, tiny cyan neon accents. Atmospheric, graphic, dramatic warm vs cool, luminous, great depth, beautiful specific detail at the edges, calm and open across center so fighters will stand out. Horizon level, no slant, no overhead view. Empty stage only. NO characters, no people, no animals, NO lettering, symbols, signs, text, watermark, borders, interface or health bars. Full bleed, clean crisp pixel art.
+
+The picture was then cut along the outline of the roof, lanterns, pillars and railing, which are in rooftop-gate.webp
+(the upper 724 of 941 rows). In rooftop.webp, reflections of the sky, city and water next to them fill what they hid.
+At the start position of the camera, both together are the original picture.
 
 kael.webp, rows 1–4
 

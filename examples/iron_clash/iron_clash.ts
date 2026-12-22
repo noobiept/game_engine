@@ -48,6 +48,7 @@ runOnLoad(async function () {
             { id: "KaelMoves", path: "kael-moves.webp" },
             { id: "LianMoves", path: "lian-moves.webp" },
             { id: "rooftop", path: "rooftop.webp" },
+            { id: "gate", path: "rooftop-gate.webp" },
         ],
         "../assets/iron_clash/",
     );

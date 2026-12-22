@@ -620,7 +620,7 @@ score.parallax = 0; // stays in place on the screen
 Game.addElement([mountains, player, grass, score]);
 ```
 
-The layers line up while the camera is where it starts, centered on half the canvas' size without zoom. Zooming in moves the camera closer, so close layers grow faster than distant ones. A layer that fills the canvas at the start keeps covering it while the camera stays inside `bounds` of the same size. Only direct children of the canvas have a depth of their own, and what's inside a container moves with it. Collisions ignore it. For a floor that goes into the distance, a custom element can draw row by row with `camera.worldToScreen(x, y, parallax)`.
+The layers line up while the camera is where it starts, centered on half the canvas' size without zoom. Zooming in moves the camera closer, so close layers grow faster than distant ones. A layer that fills the canvas at the start keeps covering it while the camera stays inside `bounds` of the same size. Only direct children of the canvas have a depth of their own, and what's inside a container moves with it. Collisions ignore it. For a floor that goes into the distance, a custom element can draw row by row with `camera.worldToScreen(x, y, parallax)`, as the [stage of Iron Clash](examples/iron_clash/stage.ts) does.
 
 For a direct child whose bounds cover everything it draws, set `element.cullable = true` to skip offscreen rendering. Logic continues. Leave this off for effects or lights that extend beyond their collision shapes.
 

@@ -1,4 +1,5 @@
 import { Game } from "../shared";
+import { createStage } from "./stage";
 import { Fighter, FLOOR, FPS, HEIGHT, type Hit, Round, WIDTH } from "./combat";
 
 // Indices 32–47 are on the second sheet for each fighter.
@@ -185,31 +186,6 @@ class Afterimage extends Game.Sprite {
     }
 }
 
-// Painted lanterns in the background, on both sides of the roof.
-const lanterns = [
-    [50, 208],
-    [80, 219],
-    [106, 228],
-    [854, 229],
-    [880, 218],
-    [909, 204],
-];
-
-function stageLights() {
-    return [
-        new Game.Light({
-            x: 477,
-            y: 190,
-            radius: 330,
-            color: "#ff9a4d",
-            intensity: 0.75,
-        }),
-        ...lanterns.map(
-            ([x, y]) => new Game.Light({ x, y, radius: 130, color: "#ff7a3c" }),
-        ),
-    ];
-}
-
 // From the evening light to the dark behind a special move.
 function ambientLight(dim: number) {
     const [r, g, b] = [
@@ -282,7 +258,7 @@ export class Arena {
     readonly scene = new Game.Container();
     readonly effects = new Game.Container();
     private readonly trails = new Game.Container();
-    private readonly lights = stageLights();
+    private readonly stage: ReturnType<typeof createStage>;
     private dim = 0;
     private readonly rain: Game.ParticleEmitter;
     private actors: Actor[] = [];
@@ -304,14 +280,8 @@ export class Arena {
             random: random.get("camera").next,
         });
         Game.getCanvas().camera = this.camera;
-        const skyline = new Game.Bitmap({
-            image: images.requireImage("rooftop"),
-            x: WIDTH / 2,
-            y: HEIGHT / 2,
-        });
-        skyline.scaleX = WIDTH / skyline.width;
-        skyline.scaleY = HEIGHT / skyline.height;
-        Game.addElement([skyline, ...this.lights, this.scene]);
+        this.stage = createStage(images, this.camera);
+        Game.addElement([...this.stage.elements, this.scene]);
     }
 
     enter(round: Round, selecting = false) {
@@ -464,13 +434,6 @@ export class Arena {
         const slow = Game.getTimeScale() < 0.45;
         this.dim += ((special || slow ? 1 : 0) - this.dim) * 0.16;
         Game.getCanvas().ambientLight = ambientLight(this.dim);
-        for (const [i, light] of this.lights.entries()) {
-            // Lanterns flicker, each in its own rhythm. The sun is steady.
-            if (i)
-                light.intensity =
-                    1.1 +
-                    0.13 * Math.sin(this.tick * 0.11 + i * 2.1) +
-                    0.08 * Math.sin(this.tick * 0.29 + i * 5.3);
-        }
+        this.stage.flicker(this.tick);
     }
 }
