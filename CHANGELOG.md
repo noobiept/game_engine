@@ -11,19 +11,25 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-24
+
+In the new Orbit Guard example, steer with one finger and aim with another.
+Each weapon uses a different collision query, and you can adjust the music
+and sound effects separately. Games that use the built-in controls and
+elements keep working as they did in 5.2. If you subclass `Canvas` or
+`Movement`, check the [migration guide](MIGRATION.md).
+
 ### Added
 
+- Enable `pointerEvents` in `Game.init()` for mouse, pen and multi-touch controls on canvases and elements. Each drag has its own capture and cancellation.
+- Find the first contact between two moving shapes with `CollisionDetection.sweep()`. The Swept Collisions example shows how to count piercing hits in travel order.
+- Find the nearest hit with `CollisionDetection.raycast()`, all hits along a path with `sweepAll()`, or targets inside a blast with `queryArea()`. Pass `fromEnd: true` to a sweep after both bodies have moved.
+- Pass `{ respectFilters: true }` to `overlaps()` or `sweep()` to apply the collision categories and masks.
+- Set horizontal and vertical speeds in pixels per second with `Movement.moveVelocity()`. Use `faceDirection: false` to aim independently of the direction of travel.
+- Set independent music and effects volumes with `Sound.setGroupGain()`. Use `Sound.play(buffer, { group })` for samples and `Sound.connectMedia()` for streaming tracks.
 - Read `Game.prefersReducedMotion()`, listen for `reducedmotionchange` and opt decorative tweens into `reducedMotion: "skip"` while preserving waits and callbacks.
 - Show the player's keyboard labels with `Keyboard.loadLayout()` and `Keyboard.getKeyLabel()`. Translate special keys or supply custom names by code.
-- Set horizontal and vertical speeds in pixels per second with `Movement.moveVelocity()`.
 - Open a message that needs an answer with `modal: true`. It focuses a dialog, cancels active drags and blocks the rest of the page until it's cleared. Set `label` to name it or `closeOnEscape: true` to allow keyboard dismissal. Other messages announce their text without taking focus.
-- Enable `pointerEvents` in `Game.init()` for mouse, pen and multi-touch controls on canvases and elements. Each drag has its own capture and cancellation.
-- Set independent music and effects volumes with `Sound.setGroupGain()`. Use `Sound.play(buffer, { group })` for samples and `Sound.connectMedia()` for streaming tracks.
-- Find the nearest hit with `CollisionDetection.raycast()`, all hits along a path with `sweepAll()`, or targets inside a blast with `queryArea()`. Pass `fromEnd: true` to a sweep after both bodies have moved.
-- Try all three queries, two-finger controls and separate volume sliders in the new Orbit Guard example.
-- Find the first contact between two moving shapes with `CollisionDetection.sweep()`. The Swept Collisions example shows how to count piercing hits in travel order.
-- Pass `{ respectFilters: true }` to `overlaps()` or `sweep()` to apply the collision categories and masks.
-- Use `faceDirection: false` on `Movement` to let an element aim or spin independently of its travel direction.
 - Set `requireFreshPress: true` on `Keyboard` or `Input` to ignore held keys and repeats after blur, loop resume or `Input.clear()`.
 - Pass `startPaused: true` to `Game.init()` to start with the game loop stopped. Simulate elapsed display frames, including fixed steps and interpolation, with `advanceFrame(seconds)` from `@drk4/game-engine/testing`.
 - Listen for `webgpuerror` when the engine cannot replace a lost GPU device.
@@ -31,6 +37,7 @@ entries of 3.0.0 first.
 ### Fixed
 
 - A control that stops `keyup` propagation no longer leaves a key held. Releases missing a physical code can also match the key reported on press.
+- `Sound.setGlobalGain()` rejects empty strings and invalid numbers without changing the volume. It still accepts a slider's value or a checkbox's checked state.
 - A WebGPU replacement that arrives already lost now counts as a failed recovery.
 - Calling `Game.init()` again starts the new game without step time left over from the previous one.
 
@@ -953,7 +960,8 @@ pass of breaking API-consistency cleanups.
 - A suspended `AudioContext` is now resumed automatically when a sound starts,
   so audio becomes audible after the first user interaction.
 
-[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.2.0...HEAD
+[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.3.0...HEAD
+[5.3.0]: https://github.com/noobiept/game_engine/releases/tag/v5.3.0
 [5.2.0]: https://github.com/noobiept/game_engine/releases/tag/v5.2.0
 [5.1.0]: https://github.com/noobiept/game_engine/releases/tag/v5.1.0
 [5.0.0]: https://github.com/noobiept/game_engine/releases/tag/v5.0.0
