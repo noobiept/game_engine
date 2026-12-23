@@ -337,18 +337,11 @@ async function checkTouchDrags(page, x, y) {
                 );
             }
         }, pointerEvents);
-    const drag = () => page.evaluate(() => window.drag);
-
-    // With `capture: false` a finger that leaves the game ends the drag, like a mouse.
-    for (const [capture, end] of [
-        [true, ["pointerup", 400]],
-        [false, ["pointercancel", 140]],
-    ]) {
-        await start({ capture, preventScroll: true });
+    const drag = async (firstMove, lastMove) => {
         for (const [type, move] of [
             ["touchStart", 0],
-            ["touchMove", 20],
-            ["touchMove", 150],
+            ["touchMove", firstMove],
+            ["touchMove", lastMove],
         ]) {
             await cdp.send("Input.dispatchTouchEvent", {
                 type,
@@ -359,23 +352,32 @@ async function checkTouchDrags(page, x, y) {
             type: "touchEnd",
             touchPoints: [],
         });
-        assert.deepEqual((await drag()).slice(0, 2), [
+        return page.evaluate(() => window.drag);
+    };
+
+    // With `capture: false` a finger that leaves the game ends the drag, like a mouse.
+    for (const [capture, end] of [
+        [true, ["pointerup", 400]],
+        [false, ["pointercancel", 140]],
+    ]) {
+        await start({ capture, preventScroll: true });
+        const events = await drag(20, 150);
+        assert.deepEqual(events.slice(0, 2), [
             ["pointerdown", 100],
             ["pointermove", 140],
         ]);
-        assert.deepEqual((await drag()).at(-1), end);
+        assert.deepEqual(events.at(-1), end);
     }
 
-    // The browser scrolls the page with the finger, and its pointercancel comes from nowhere.
+    // On Linux, Input.synthesizeScrollGesture can send a full drag without scrolling the page.
+    // Swipe up with touch events so Chromium takes over and cancels the drag at its last position.
     await start(true);
     await page.evaluate(() => (document.body.style.height = "3000px"));
-    await cdp.send("Input.synthesizeScrollGesture", {
-        x,
-        y,
-        yDistance: -120,
-        gestureSourceType: "touch",
-    });
-    const scrolled = await drag();
+    const scrolled = await drag(-20, -60);
     assert.deepEqual(scrolled[0], ["pointerdown", 100]);
+    assert.equal(scrolled.at(-2)?.[0], "pointermove");
     assert.deepEqual(scrolled.at(-1), ["pointercancel", scrolled.at(-2)[1]]);
+    await page.waitForFunction(() => window.scrollY > 0, undefined, {
+        timeout: 5000,
+    });
 }
