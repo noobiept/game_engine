@@ -3,6 +3,8 @@ const CSS_CLASS = "Game-Message-dialog";
 // The longest time (in milliseconds) between the end of a touch and the `click` that the browser makes out of it.
 const CLICK_DELAY = 500;
 
+// A document query can't see a game's dialogs inside a shadow root, even an open one.
+const shownDialogs = new Set<HTMLDialogElement>();
 let nextLabelId = 0;
 
 export interface MessageDialogArgs {
@@ -27,6 +29,7 @@ export class MessageDialog {
     private readonly opener: Element | null;
     private readonly observer: ResizeObserver | null;
     private listeners: AbortController | null = null; // while it's shown
+    private wasModal = false; // whether the browser recognized it as `:modal` when shown
     private frame = 0; // the request to follow the host in the next frame
     private x = 0; // how much it's moved to have the message in the window
     private y = 0;
@@ -101,12 +104,18 @@ export class MessageDialog {
      * blocked by something that can't be seen.
      */
     private update() {
+        const { element } = this;
         const isRendered = hasBox(this.marker);
 
         // (without a layout, like in jsdom, nothing has a box)
         if (!isRendered && hasBox(document.documentElement)) {
             this.hide();
         } else if (!this.listeners) {
+            this.show();
+        } else if (this.wasModal && element.open && !isModal(element)) {
+            // Moving the host between parents can take the dialog out of the top layer without closing it.
+            // A closed dialog, on the other hand, is waiting for its `close` event.
+            this.hide();
             this.show();
         }
 
@@ -137,11 +146,13 @@ export class MessageDialog {
 
         if (typeof element.showModal === "function") {
             element.showModal();
+            this.wasModal = isModal(element);
         } else {
             element.setAttribute("open", "");
             element.setAttribute("role", "dialog");
         }
 
+        shownDialogs.add(element);
         args.onBlock();
         this.focus();
 
@@ -157,6 +168,7 @@ export class MessageDialog {
     }
 
     private hide() {
+        shownDialogs.delete(this.element);
         this.listeners?.abort();
         this.listeners = null;
         this.element.close?.();
@@ -356,6 +368,28 @@ function hasFocus() {
         document.activeElement !== null &&
         document.activeElement !== document.body
     );
+}
+
+function isModal(dialog: Element) {
+    try {
+        return dialog.matches(":modal");
+    } catch {
+        // Some browsers support showModal() but predate the selector.
+        return false;
+    }
+}
+
+/** Whether a modal message or another modal dialog on the page blocks game input. @internal */
+export function isModalDialogOpen() {
+    for (const dialog of shownDialogs) {
+        if (dialog.isConnected && dialog.open) return true;
+    }
+
+    for (const dialog of document.querySelectorAll("dialog[open]")) {
+        if (isModal(dialog)) return true;
+    }
+
+    return false;
 }
 
 /**

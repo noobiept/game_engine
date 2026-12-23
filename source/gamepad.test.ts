@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { BUTTONS, type GamepadCode } from "./gamepad";
 import * as Game from "./game";
 import { Input, Keyboard } from "./keyboard";
+import { Message } from "./message";
 import { resetGame, stubAnimationFrames, stubCanvasContext } from "./testing";
 
 /** A gamepad whose buttons and sticks the test moves. */
@@ -187,6 +188,23 @@ describe("a gamepad's buttons", () => {
         expect(
             during(() => [input.isHeld("jump"), input.wasPressed("jump")]),
         ).toEqual([true, false]);
+    });
+
+    test("stay blocked until the last modal message in a shadow root is cleared", () => {
+        const { pad, set } = makePad();
+        pads = [pad];
+        const input = new Input({ jump: "GamepadA" });
+        const root = Game.getCanvasContainer().attachShadow({ mode: "closed" });
+        const container = document.createElement("div");
+        root.append(container);
+        const args = { container, body: "Paused", modal: true };
+        const first = new Message(args);
+        const second = new Message(args);
+        set("GamepadA", true);
+        second.clear();
+        expect(during(() => input.isHeld("jump"))).toBe(false);
+        first.clear();
+        expect(during(() => input.isHeld("jump"))).toBe(true);
     });
 
     test("an unknown layout, a missing or a forbidden API are ignored", () => {

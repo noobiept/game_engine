@@ -147,6 +147,33 @@ describe("a modal message", () => {
         expect(controls.wasPressed("right")).toBe(true);
     });
 
+    test.each(["open", "closed"] as const)(
+        "keeps keystrokes in a shadow root (%s) from reaching the game",
+        async (mode) => {
+            const root = container.attachShadow({ mode });
+            const game = document.createElement("div");
+            root.append(game);
+            const controls = new Keyboard({ right: "KeyD", jump: "Enter" });
+            const pressed = vi.fn();
+            const button = new Button({ value: "Restart", callback: pressed });
+            const message = open({
+                container: game,
+                modal: true,
+                buttons: button,
+            });
+
+            expect(root.activeElement).toBe(button.element);
+            await userEvent.keyboard("d{Enter}");
+            expect(controls.wasPressed("right")).toBe(false);
+            expect(controls.wasPressed("jump")).toBe(false);
+            expect(pressed).toHaveBeenCalledOnce();
+
+            message.clear();
+            await userEvent.keyboard("d");
+            expect(controls.wasPressed("right")).toBe(true);
+        },
+    );
+
     test("can be named with a label, and doesn't need a control", async () => {
         const message = open({
             modal: true,
@@ -844,6 +871,29 @@ describe("a modal message and the rest of the page", () => {
         expect(notice.container.closest("dialog")).toBe(dialog());
         back.clear();
         expect(notice.container.parentElement).toBe(container);
+        expect(document.activeElement).toBe(opener);
+    });
+
+    test("still blocks the page when the game moves to a different parent between frames", async () => {
+        const game = document.createElement("div");
+        const parent = document.createElement("div");
+        container.append(game, parent);
+        const button = new Button({ value: "Continue" });
+        const message = open({
+            container: game,
+            modal: true,
+            buttons: button,
+            closeOnEscape: true,
+        });
+
+        parent.append(game);
+        await settle();
+        expect(dialog().matches(":modal")).toBe(true);
+        opener.focus();
+        expect(document.activeElement).toBe(button.element);
+
+        await userEvent.keyboard("{Escape}");
+        expect(message.isCleared()).toBe(true);
         expect(document.activeElement).toBe(opener);
     });
 

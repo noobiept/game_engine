@@ -7,6 +7,7 @@ import {
     vibrateGamepad,
 } from "./gamepad.js";
 import { InputBuffer } from "./input_buffer.js";
+import { isModalDialogOpen } from "./message_dialog.js";
 
 /** A `KeyboardEvent.code` value, or a gamepad's button. */
 export type KeyboardKey = GamepadCode | (string & {});
@@ -749,22 +750,6 @@ function isForTheGame(event: KeyboardEvent) {
     }
 
     return !isModalDialogOpen();
-}
-
-function isModalDialogOpen() {
-    for (const dialog of document.querySelectorAll("dialog[open]")) {
-        // the `:modal` selector is from Chrome 105, Firefox 103 and Safari 15.6, it throws in the browsers before
-        // them (where only the keys that go to the dialog are left to it)
-        try {
-            if (dialog.matches(":modal")) {
-                return true;
-            }
-        } catch {
-            return false;
-        }
-    }
-
-    return false;
 }
 
 /**

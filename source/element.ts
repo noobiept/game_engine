@@ -485,7 +485,14 @@ export abstract class Element extends EventDispatcher {
      *     if ( player.overlaps( car ) ) {
      *         loseLife();
      *     }
+     *
+     *     const hit = cars.some( player.overlaps, player );
      */
+    overlaps(other: Element): boolean;
+    overlaps(
+        other: Element,
+        options?: CollisionDetection.QueryOptions,
+    ): boolean;
     overlaps(other: Element, options?: CollisionDetection.QueryOptions) {
         if (!canQuery(this, other, options?.respectFilters)) {
             return false;

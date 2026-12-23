@@ -242,6 +242,13 @@ function square(x: number, y: number, size = 10) {
 }
 
 describe("Element.overlaps()", function () {
+    test("can be passed directly to an array method with the player as this", function () {
+        const player = square(0, 0);
+        const cars = [square(100, 0), square(5, 0)];
+
+        expect(cars.filter(player.overlaps, player)).toEqual([cars[1]]);
+    });
+
     test("uses the current positions (not the ones from the start of the update)", function () {
         const player = square(0, 0);
         const car = square(100, 0);

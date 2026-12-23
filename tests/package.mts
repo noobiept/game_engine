@@ -90,6 +90,7 @@ const contact: number | null = Game.CollisionDetection.sweep(
     options,
 );
 const overlap: boolean = shot.overlaps(target, options);
+const anyOverlap: boolean = [target].some(shot.overlaps, shot);
 new Game.Movement({ element: target, movementSpeed: 30, faceDirection: false });
 new Game.Message({
     container: Game.getCanvasContainer(),

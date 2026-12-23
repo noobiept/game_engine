@@ -1,9 +1,8 @@
 # Updating from 5.2 to 5.3
 
-A game that uses the engine's elements, controls and messages needs no changes. Check these if you go further than that:
+A game that uses the engine's elements, controls and messages needs no changes.
 
-- **`overlaps()` as a callback:** it takes options as a second argument now, so TypeScript rejects `enemies.some(player.overlaps, player)`. Use `enemies.some((enemy) => player.overlaps(enemy))`.
-- **Your own canvases and movements:** a `Canvas` now has the methods of an `EventDispatcher` (`addEventListener()`, `removeEventListener()`, `removeAllEventListeners()`, `dispatchEvent()` and `hasListeners()`), and a `Movement` has `faceDirection` and `moveVelocity()`. Rename members of a subclass that have the same names.
+If you subclass `Canvas` or `Movement`, rename any members that conflict with the new ones. `Canvas` now has the methods of an `EventDispatcher` (`addEventListener()`, `removeEventListener()`, `removeAllEventListeners()`, `dispatchEvent()` and `hasListeners()`), and `Movement` has `faceDirection` and `moveVelocity()`.
 
 # Updating from 5.1 to 5.2
 
