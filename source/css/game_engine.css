@@ -79,32 +79,6 @@ body {
 
 /* ---- Message ---- */
 
-.Game-Message-dialog {
-    position: absolute;
-    inset: var(--message-y, 50%) auto auto var(--message-x, 50%);
-    transform: translate(-50%, -50%);
-    margin: 0;
-    padding: 0;
-    border: 0;
-    max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 16px);
-    overflow: auto;
-    text-align: inherit;
-}
-
-.Game-Message-dialog[aria-modal="true"] {
-    position: fixed;
-}
-
-.Game-Message-dialog::backdrop {
-    background: transparent;
-}
-
-.Game-Message-dialog > .Game-Message-container {
-    position: static;
-    transform: none;
-}
-
 .Game-Message-container {
     position: absolute;
     left: 50%;
@@ -155,4 +129,23 @@ body {
 
 .Game-Message-container .Game-Text {
     text-align: end;
+}
+
+/* a modal message is in a dialog, an invisible layer over the game */
+.Game-Message-dialog::backdrop {
+    background: none;
+}
+
+/* these don't take precedence over a game's own rules */
+:where(.Game-Message-dialog) > .Game-Message-container {
+    max-width: calc(100vw / var(--Game-Message-zoom, 1) - 40px);
+    max-height: calc(100vh / var(--Game-Message-zoom, 1) - 40px);
+    max-height: calc(100dvh / var(--Game-Message-zoom, 1) - 40px);
+    overflow: auto;
+}
+
+/* of a message over a modal one, whose dialog may be moved into the window */
+:where(.Game-Message-dialog) > .Game-Message-background {
+    top: var(--Game-Message-y);
+    left: var(--Game-Message-x);
 }

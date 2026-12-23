@@ -6,15 +6,17 @@ import { chromium, webkit } from "playwright";
 const files = new Map([
     [
         "/",
-        '<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0} button{display:block;height:40px;margin:0} canvas{display:block;width:200px;height:100px}</style><button>Test</button>',
+        '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/game_engine.css"><style>body{margin:0} button{display:block;height:40px;margin:0} canvas{display:block;width:200px;height:100px} #Cover{left:0;top:0;transform:none;padding:0} #Cover button{width:200px;height:100px}</style><button>Test</button>',
     ],
 ]);
-for (const file of ["game_engine.js", "engine.js"]) {
+for (const file of ["game_engine.js", "engine.js", "game_engine.css"]) {
     files.set(
         "/" + file,
         await readFile(new URL("../dist/" + file, import.meta.url)),
     );
 }
+
+const contentTypes = { js: "text/javascript", css: "text/css" };
 
 for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
@@ -29,7 +31,8 @@ for (const engine of [chromium, webkit]) {
             const path = new URL(route.request().url()).pathname;
             return route.fulfill({
                 status: files.has(path) ? 200 : 404,
-                contentType: path === "/" ? "text/html" : "text/javascript",
+                contentType:
+                    contentTypes[path.split(".").at(-1)] ?? "text/html",
                 body: files.get(path) ?? "",
             });
         });
@@ -65,6 +68,7 @@ for (const engine of [chromium, webkit]) {
                 const message = new Game.Message({
                     container: Game.getCanvasContainer(),
                     background: true,
+                    modal: true,
                     body: "Game over",
                     buttons: new Game.Html.Button({
                         value: "Restart",
@@ -72,6 +76,28 @@ for (const engine of [chromium, webkit]) {
                             message.clear();
                             Game.startGameLoop();
                         },
+                    }),
+                });
+            };
+            // A message with its button over the whole game, right away or on an event of the box.
+            window.cover = (type) => {
+                if (type) {
+                    box.addEventListener(type, function open() {
+                        box.removeEventListener(type, open);
+                        window.cover();
+                    });
+                    return;
+                }
+                window.answers = 0;
+                window.message = new Game.Message({
+                    container: Game.getCanvasContainer(),
+                    cssId: "Cover",
+                    background: true,
+                    modal: true,
+                    body: "",
+                    buttons: new Game.Html.Button({
+                        value: "Restart",
+                        callback: () => window.answers++,
                     }),
                 });
             };
@@ -123,6 +149,7 @@ for (const engine of [chromium, webkit]) {
             ["pointerup", "touch", 100, 100],
         ]);
         await checkInterruptedDrags(page, x, y);
+        await checkEarlierInput(page, x, y);
         await page.keyboard.down("d");
         assert.equal(
             await page.evaluate(() => window.controls.isHeld("right")),
@@ -147,11 +174,12 @@ for (const engine of [chromium, webkit]) {
                 [[expected, expected]],
             );
         }
+        if (engine === chromium) await checkTouchDrags(page, x, y);
         assert.deepEqual(errors, []);
         console.log(
             "Checked packaged input in " +
                 engine.name() +
-                " with drag capture, modal and disabled canvas input, touch, scaling, a stopped key release and live motion preferences.",
+                " with drag capture, modal and disabled canvas input, presses that open a message, touch, scaling, a stopped key release and live motion preferences.",
         );
     } finally {
         await browser.close();
@@ -186,6 +214,7 @@ async function checkInterruptedDrags(page, x, y) {
         new Game.Message({
             container: Game.getCanvasContainer(),
             background: true,
+            modal: true,
             body: "Controls",
             closeOnEscape: true,
             buttons: new Game.Html.Button({ value: "Close" }),
@@ -225,4 +254,128 @@ async function checkInterruptedDrags(page, x, y) {
             (await import("/game_engine.js")).isGameLoopRunning(),
         ),
     );
+}
+
+// The press that opens a modal message doesn't answer it. The next one does.
+async function checkEarlierInput(page, x, y) {
+    const answers = async (expected, when) => {
+        await page.waitForTimeout(100); // a browser can take its time for the click of a tap
+        assert.deepEqual(
+            await page.evaluate(() => ({
+                answers: window.answers,
+                shown: window.message.container.getClientRects().length > 0,
+            })),
+            { answers: expected, shown: true },
+            when,
+        );
+    };
+    const clear = () =>
+        page.evaluate(() => {
+            window.message.clear();
+            window.events.length = window.mouseEvents.length = 0;
+        });
+    const presses = {
+        touch: () => page.touchscreen.tap(x, y),
+        mouse: () => page.mouse.click(x, y),
+    };
+    for (const [kind, press] of Object.entries(presses)) {
+        for (const type of ["pointerdown", "pointerup", "mousedown", "click"]) {
+            await page.evaluate((type) => window.cover(type), type);
+            await press();
+            await answers(0, `opened on ${type} with a ${kind}`);
+            await press();
+            await answers(1, `answered with a ${kind}`);
+            await clear();
+        }
+    }
+    for (const key of ["Enter", "Space"]) {
+        await page.keyboard.down(key);
+        await page.evaluate(() => window.cover());
+        for (let repeat = 0; repeat < 3; repeat++) {
+            await page.keyboard.down(key);
+        }
+        await page.keyboard.up(key);
+        await answers(0, `opened with ${key} held down`);
+        await page.keyboard.press(key);
+        await answers(1, `answered with ${key}`);
+        await clear();
+    }
+
+    // When nothing has the focus, Escape goes to the browser and not to the message.
+    await page.evaluate(() => window.cover());
+    await answers(0, "opened from the page's code");
+    for (let press = 0; press < 4; press++) {
+        await page.evaluate(() => document.activeElement.blur());
+        await page.keyboard.press("Escape");
+        await answers(0, "Escape without the focus");
+    }
+    await clear();
+}
+
+// Only Chromium can move a finger from a script.
+async function checkTouchDrags(page, x, y) {
+    const cdp = await page.context().newCDPSession(page);
+    const start = (pointerEvents) =>
+        page.evaluate(async (pointerEvents) => {
+            const Game = await import("/game_engine.js");
+            await Game.init({
+                container: document.body,
+                width: 400,
+                height: 200,
+                startPaused: true,
+                pointerEvents,
+            });
+            window.drag = [];
+            for (const type of [
+                "pointerdown",
+                "pointermove",
+                "pointerup",
+                "pointercancel",
+            ]) {
+                Game.getCanvas().addEventListener(type, ({ canvasY }) =>
+                    window.drag.push([type, Math.round(canvasY)]),
+                );
+            }
+        }, pointerEvents);
+    const drag = () => page.evaluate(() => window.drag);
+
+    // With `capture: false` a finger that leaves the game ends the drag, like a mouse.
+    for (const [capture, end] of [
+        [true, ["pointerup", 400]],
+        [false, ["pointercancel", 140]],
+    ]) {
+        await start({ capture, preventScroll: true });
+        for (const [type, move] of [
+            ["touchStart", 0],
+            ["touchMove", 20],
+            ["touchMove", 150],
+        ]) {
+            await cdp.send("Input.dispatchTouchEvent", {
+                type,
+                touchPoints: [{ x, y: y + move }],
+            });
+        }
+        await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchEnd",
+            touchPoints: [],
+        });
+        assert.deepEqual((await drag()).slice(0, 2), [
+            ["pointerdown", 100],
+            ["pointermove", 140],
+        ]);
+        assert.deepEqual((await drag()).at(-1), end);
+    }
+
+    // The browser scrolls the page with the finger, and its pointercancel comes from nowhere.
+    await start(true);
+    await page.evaluate(() => (document.body.style.height = "3000px"));
+    await cdp.send("Input.synthesizeScrollGesture", {
+        x,
+        y,
+        yDistance: -120,
+        gestureSourceType: "touch",
+    });
+    const scrolled = await drag();
+    assert.deepEqual(scrolled[0], ["pointerdown", 100]);
+    assert.deepEqual(scrolled.at(-1), ["pointercancel", scrolled.at(-2)[1]]);
 }

@@ -479,6 +479,7 @@ runOnLoad(async function () {
             body: table,
             container: canvasContainer,
             background: true,
+            modal: true,
             closeOnEscape: true,
             buttons: close,
         });

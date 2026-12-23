@@ -60,13 +60,96 @@ test("only opted-in properties skip. Waits, callbacks and ordinary tweens keep t
         .to({ x: 20 }, 5)
         .call(() => log.push(o.x))
         .start();
+    expect(o.x).toBe(10);
+    expect(log).toEqual([]);
+    Game.Tween.update(0.5);
     expect(log).toEqual([10]);
-    Game.Tween.update(0.5);
     expect(o).toEqual({ x: 10, opacity: 0.75 });
-    Game.Tween.update(0.5);
-    expect(log).toEqual([10, 20]);
+    Game.Tween.update(0.4);
+    expect(o.x).toBe(10);
+    Game.Tween.update(0.1); // the wait still ends one second after the start
+    expect(o.x).toBe(20);
+    expect(log).toEqual([10]);
     Game.Tween.update(1);
+    expect(log).toEqual([10, 20]);
     expect(Game.Tween.getTween(o)).toBeNull();
+});
+
+test("the callback of a skipped move can use the tween that start() returns", () => {
+    motion(true);
+    const o = { x: 0 };
+    const spin: Game.Tween = new Game.Tween(o, { reducedMotion: "skip" })
+        .to({ x: 10 }, 1)
+        .call(() => spin.remove())
+        .to({ x: 20 }, 1)
+        .start();
+    Game.Tween.update(0.1);
+    expect(o.x).toBe(10);
+    expect(Game.Tween.getTween(o)).toBeNull();
+});
+
+test("a loop that waits for each skipped move leaves the page its turn", async () => {
+    motion(true);
+    const o = { x: 0 };
+    let turns = 0;
+    let playing = true;
+    const loop = (async () => {
+        // stop on our own, so the broken version fails instead of freezing the test
+        while (playing && turns < 50) {
+            turns++;
+            await new Promise<void>((resolve) => {
+                new Game.Tween(o, { reducedMotion: "skip" })
+                    .to({ x: turns }, 1)
+                    .call(resolve)
+                    .start();
+            });
+        }
+    })();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(turns).toBe(1);
+    Game.Tween.update(0.1);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(turns).toBe(2);
+    playing = false;
+    Game.Tween.update(0.1);
+    await loop;
+});
+
+test.each([0, 0.05])(
+    "a skipped tween that extends itself takes one turn per update, with a wait of %s",
+    (wait) => {
+        motion(true);
+        const o = { x: 0 };
+        const steps = vi.fn(() => {
+            tween
+                .to({ x: o.x + 1 }, 1)
+                .wait(wait)
+                .call(steps);
+        });
+        const tween = new Game.Tween(o, { reducedMotion: "skip" });
+        steps();
+        tween.start();
+        for (let update = 1; update <= 3; update++) {
+            Game.Tween.update(0.1);
+            expect(steps).toHaveBeenCalledTimes(1 + update);
+        }
+    },
+);
+
+test("starting a tween again while a callback waits doesn't lose the callback", () => {
+    motion(true);
+    const done = vi.fn();
+    const tween = new Game.Tween({ x: 0 }, { reducedMotion: "skip" })
+        .to({ x: 10 }, 1)
+        .call(done);
+    tween.start().start();
+    Game.Tween.update(0.1);
+    expect(done).toHaveBeenCalledOnce();
+
+    // the callback comes first the next time, so there's nothing to wait for
+    tween.to({ x: 20 }, 1).start();
+    tween.call(done).start();
+    expect(done).toHaveBeenCalledTimes(2);
 });
 
 test("switching during a move completes it on the next tick and respects later preference changes", () => {

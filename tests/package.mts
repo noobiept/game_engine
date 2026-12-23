@@ -91,6 +91,13 @@ const contact: number | null = Game.CollisionDetection.sweep(
 );
 const overlap: boolean = shot.overlaps(target, options);
 new Game.Movement({ element: target, movementSpeed: 30, faceDirection: false });
+new Game.Message({
+    container: Game.getCanvasContainer(),
+    body: "Paused",
+    modal: true,
+    label: "Pause menu",
+    closeOnEscape: true,
+});
 
 const canvas = Game.getCanvas();
 canvas.addEventListener("pointermove", (data) => {

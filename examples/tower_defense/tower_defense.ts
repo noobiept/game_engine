@@ -343,6 +343,7 @@ Main.gameOver = function () {
             closeOnEscape: false,
             container: container,
             background: true,
+            modal: true,
             buttons: button,
         });
     }

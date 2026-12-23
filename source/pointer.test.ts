@@ -28,6 +28,7 @@ function fire(
         clientY: y,
         bubbles: true,
         cancelable: true,
+        composed: true,
     });
     target.dispatchEvent(event);
     return event;
@@ -40,6 +41,25 @@ function box(x: number) {
         height: 20,
         color: "red",
     });
+}
+// "who pointerId type x", for each event an element or canvas gets
+function record(listeners: Record<string, Game.Element | Game.Canvas>) {
+    const log: string[] = [];
+    for (const [name, listener] of Object.entries(listeners)) {
+        for (const type of [
+            "pointerdown",
+            "pointermove",
+            "pointerup",
+            "pointercancel",
+        ] as const) {
+            listener.addEventListener(
+                type,
+                ({ pointerId, type, x }: Game.PointerData) =>
+                    log.push([name, pointerId, type, x].join(" ")),
+            );
+        }
+    }
+    return log;
 }
 let restore: () => void;
 beforeEach(() => {
@@ -88,27 +108,7 @@ test("two captured pointers stay with their own targets and bubble through the p
         right = box(150);
     const group = new Game.Container({ children: [behind, left, right] });
     canvas.addChild(group);
-    const log: string[] = [];
-    for (const [name, element] of [
-        ["back", behind],
-        ["left", left],
-        ["right", right],
-        ["group", group],
-        ["canvas", canvas],
-    ] as const) {
-        for (const type of [
-            "pointerdown",
-            "pointermove",
-            "pointerup",
-            "pointercancel",
-        ] as const) {
-            element.addEventListener(
-                type,
-                ({ pointerId, type, x }: Game.PointerData) =>
-                    log.push([name, pointerId, type, x].join(" ")),
-            );
-        }
-    }
+    const log = record({ back: behind, left, right, group, canvas });
     fire("pointerdown", 1);
     fire("pointerdown", 2, 150);
     expect(capture.mock.calls).toEqual([[1], [2]]);
@@ -121,7 +121,7 @@ test("two captured pointers stay with their own targets and bubble through the p
     fire("pointermove", 1, 150);
     fire("pointerup", 2, -30);
     fire("lostpointercapture", 2);
-    fire("pointercancel", 1, 230);
+    fire("pointercancel", 1, 0, 0); // a browser doesn't tell where it cancelled a touch
     expect(log).toEqual([
         "left 1 pointermove 150",
         "group 1 pointermove 150",
@@ -129,9 +129,9 @@ test("two captured pointers stay with their own targets and bubble through the p
         "right 2 pointerup -30",
         "group 2 pointerup -30",
         "canvas 2 pointerup -30",
-        "left 1 pointercancel 230",
-        "group 1 pointercancel 230",
-        "canvas 1 pointercancel 230",
+        "left 1 pointercancel 150",
+        "group 1 pointercancel 150",
+        "canvas 1 pointercancel 150",
     ]);
 });
 
@@ -181,6 +181,7 @@ test.each([
     "hidden",
     "lostpointercapture",
     "outside",
+    "an element that stops the event",
     "reinit",
 ])("ends a drag once on %s", async (reason) => {
     const canvas = await start(true);
@@ -194,6 +195,12 @@ test.each([
     if (reason === "hidden") setDocumentHidden(true);
     if (reason === "lostpointercapture") fire(reason, 7);
     if (reason === "outside") fire("pointerup", 7, 900, 0, document.body);
+    if (reason === "an element that stops the event") {
+        const hud = document.createElement("div");
+        hud.addEventListener("pointerup", (event) => event.stopPropagation());
+        Game.getCanvasContainer().append(hud);
+        fire("pointerup", 7, 900, 0, hud);
+    }
     if (reason === "reinit") await start();
     fire("pointerup", 7, 5, 5, surface);
     window.dispatchEvent(new Event("blur"));
@@ -355,4 +362,225 @@ test("canvas-only input skips hit testing and disabled canvases in a stack", asy
     expect(other).not.toHaveBeenCalled();
     expect(down).toHaveBeenCalledOnce();
     expect(overlay.getHtmlCanvasElement().style.touchAction).toBe("none");
+});
+
+test("a child that listens gets the press under a sibling that doesn't, before their container", async () => {
+    const canvas = await start(true);
+    const button = box(50);
+    const icon = box(60); // drawn over a part of the button
+    const panel = new Game.Container({ children: [button, icon] });
+    canvas.addChild(panel);
+    const log = record({ button, panel });
+    fire("pointerdown", 1, 55);
+    fire("pointerdown", 2, 67); // only the icon is there
+    expect(log).toEqual([
+        "button 1 pointerdown 55",
+        "panel 1 pointerdown 55",
+        "panel 2 pointerdown 67",
+    ]);
+});
+
+test("a container keeps the drag of a child that is moved to another canvas, and then destroyed", async () => {
+    const canvas = await start(true);
+    const front = new Game.Canvas(dimensions);
+    front.camera = new Game.Camera({ ...dimensions, zoom: 2 });
+    Game.addCanvas(front);
+    const card = box(50);
+    const hand = new Game.Container({ children: card });
+    canvas.addChild(hand);
+    const log = record({ card, hand });
+    hand.addEventListener("pointerdown", () => front.addChild(card));
+    fire("pointerdown", 1);
+    fire("pointermove", 1, 70);
+    card.destroy();
+    fire("pointerup", 1, 90);
+    expect(log).toEqual([
+        "card 1 pointerdown 50",
+        "hand 1 pointerdown 50",
+        "card 1 pointermove 85", // where the front canvas' camera draws x 70
+        "hand 1 pointermove 70",
+        "hand 1 pointerup 90",
+    ]);
+});
+
+test.each(["pointerdown", "pointermove"] as const)(
+    "an element that is moved to the canvas behind on a %s gets it once",
+    async (type) => {
+        const game = await start(true);
+        const shop = new Game.Canvas(dimensions);
+        Game.addCanvas(shop);
+        const slot = box(50);
+        const label = box(50);
+        const icon = box(50);
+        const tower = new Game.Container({ children: [label, icon] });
+        game.addChild(slot);
+        shop.addChild(tower);
+        const log = record({ icon, label, tower, slot });
+        icon.addEventListener(type, () => game.addChild(tower));
+        fire(type, 1);
+        expect(log).toEqual([
+            `icon 1 ${type} 50`,
+            `tower 1 ${type} 50`,
+            `slot 1 ${type} 50`,
+        ]);
+        if (type === "pointermove") return;
+        log.length = 0;
+        fire("pointerup", 1, 90);
+        expect(log).toEqual([
+            "icon 1 pointerup 90",
+            "tower 1 pointerup 90",
+            "slot 1 pointerup 90",
+        ]);
+    },
+);
+
+test("a smaller canvas over the game only gets the input on it, and the rest of a drag that starts there", async () => {
+    const game = await start(true);
+    const minimap = new Game.Canvas({ width: 50, height: 40 });
+    Game.addCanvas(minimap);
+    const log = record({ minimap, game });
+    fire("pointermove", 1, 150);
+    fire("pointerdown", 1, 150);
+    fire("pointerup", 1, 30, 30);
+    expect(log).toEqual([
+        "game 1 pointermove 150",
+        "game 1 pointerdown 150",
+        "game 1 pointerup 30",
+    ]);
+    log.length = 0;
+    fire("pointerdown", 2, 30, 30);
+    fire("pointerup", 2, 150);
+    expect(log).toEqual([
+        "minimap 2 pointerdown 30",
+        "game 2 pointerdown 30",
+        "minimap 2 pointerup 150",
+        "game 2 pointerup 150",
+    ]);
+    log.length = 0;
+    fire("pointerdown", 3, -0.5); // on the game's edge, where the browser rounds the position down
+    expect(log).toEqual(["game 3 pointerdown -0.5"]);
+});
+
+test.each(["open", "closed"] as const)(
+    "a game in a shadow root (%s) tells a release on it from one beside it",
+    async (mode) => {
+        const host = document.createElement("div");
+        const root = host.attachShadow({ mode });
+        const container = document.createElement("div");
+        const aside = document.createElement("div");
+        root.append(container, aside);
+        document.body.append(host);
+        try {
+            await Game.init({
+                ...dimensions,
+                container,
+                pointerEvents: true,
+                startPaused: true,
+            });
+            const log = record({ canvas: Game.getCanvas() });
+            fire("pointerdown", 1);
+            fire("pointerup", 1, 60);
+            fire("pointerdown", 2);
+            fire("pointerup", 2, 900, 0, aside);
+            expect(log).toEqual([
+                "canvas 1 pointerdown 50",
+                "canvas 1 pointerup 60",
+                "canvas 2 pointerdown 50",
+                "canvas 2 pointercancel 50",
+            ]);
+        } finally {
+            host.remove();
+        }
+    },
+);
+
+test("without capture, a touch is let go of when it starts, so it ends like a mouse", async () => {
+    const canvas = await start({ capture: false });
+    const surface = canvas.getHtmlCanvasElement();
+    let captured = true; // a browser captures every touch on its own
+    surface.hasPointerCapture = () => captured;
+    surface.releasePointerCapture = () => {
+        captured = false;
+    };
+    const log = record({ canvas });
+    fire("pointerdown", 2);
+    expect(captured).toBe(false);
+    fire("lostpointercapture", 2);
+    fire("pointermove", 2, 70);
+    fire("pointerup", 2, 900, 0, document.body);
+    expect(log).toEqual([
+        "canvas 2 pointerdown 50",
+        "canvas 2 pointermove 70",
+        "canvas 2 pointercancel 70",
+    ]);
+});
+
+test("without capture, a smaller canvas over the game gets what is dragged onto it", async () => {
+    const game = await start({ capture: false });
+    const trash = new Game.Canvas({ width: 60, height: 60 });
+    Game.addCanvas(trash);
+    const bin = box(30);
+    trash.addChild(bin);
+    const log = record({ bin, trash, game });
+    fire("pointerdown", 1, 150);
+    fire("pointermove", 1, 140);
+    fire("pointermove", 1, 30);
+    fire("pointerup", 1, 30);
+    fire("pointerup", 1, 30);
+    expect(log).toEqual([
+        "game 1 pointerdown 150",
+        "game 1 pointermove 140",
+        "bin 1 pointermove 30",
+        "trash 1 pointermove 30",
+        "game 1 pointermove 30",
+        "bin 1 pointerup 30",
+        "trash 1 pointerup 30",
+        "game 1 pointerup 30",
+    ]);
+
+    log.length = 0;
+    fire("pointerdown", 2, 150);
+    fire("pointermove", 2, 30);
+    window.dispatchEvent(new Event("blur"));
+    expect(log.slice(4)).toEqual([
+        "bin 2 pointercancel 30",
+        "trash 2 pointercancel 30",
+        "game 2 pointercancel 30",
+    ]);
+
+    // like for the drags that started on it, enabling it again is for the next one
+    log.length = 0;
+    fire("pointerdown", 3, 150);
+    trash.eventsEnabled = false;
+    trash.eventsEnabled = true;
+    fire("pointerup", 3, 30);
+    expect(log).toEqual(["game 3 pointerdown 150", "game 3 pointerup 30"]);
+});
+
+test("a mouse that moves without a button ends the drag whose release was lost", async () => {
+    const canvas = await start(true);
+    const log = record({ canvas });
+    const mouse = (type: string, clientX: number, buttons: number) =>
+        canvas.getHtmlCanvasElement().dispatchEvent(
+            new PointerEvent(type, {
+                pointerId: 9,
+                pointerType: "mouse",
+                clientX,
+                clientY: 50,
+                buttons,
+                bubbles: true,
+            }),
+        );
+    mouse("pointerdown", 50, 2);
+    mouse("pointermove", 70, 2);
+    // the browser's context menu took the release
+    mouse("pointermove", 150, 0);
+    mouse("pointermove", 160, 0);
+    expect(log).toEqual([
+        "canvas 9 pointerdown 50",
+        "canvas 9 pointermove 70",
+        "canvas 9 pointercancel 70",
+        "canvas 9 pointermove 150",
+        "canvas 9 pointermove 160",
+    ]);
 });

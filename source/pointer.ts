@@ -32,14 +32,18 @@ export interface PointerData {
     canvas: Canvas;
     /** The front element handling this event, or null for input on the canvas alone. */
     target: Element | null;
-    /** The browser event, or the last pointer event when the game cancels a drag. */
+    /** The browser event. For a cancelled drag, the last one with a position. */
     event: PointerEvent;
 }
 
 interface Drag {
     surface: HTMLCanvasElement;
     last: PointerEvent;
-    targets: Map<Canvas, Element | null>;
+    /**
+     * The canvases that were enabled when it started. For each one that got the press, the pressed element and the
+     * containers it was in.
+     */
+    targets: Map<Canvas, readonly Element[] | null>;
 }
 
 /** Only the game's own canvas surfaces receive gameplay input. @internal */
@@ -52,15 +56,21 @@ export function isCanvasSurface(
     );
 }
 
-// A listener can detach or destroy the pressed element while a pointer is down.
-function pathToCanvas(target: Element | null, canvas: Canvas) {
+function pathOf(target: Element | null) {
     const path: Element[] = [];
     for (let element = target; element; element = element._container) {
-        if (element._destroyed) return [];
         path.push(element);
-        if (element._parent_canvas === canvas) return path;
     }
-    return [];
+    return path;
+}
+
+// The canvas and layer an element is in now. A listener can move, detach or destroy it while a pointer is down.
+function placeOf(element: Element) {
+    let top = element;
+    while (top._container && !top._destroyed) top = top._container;
+    return top._destroyed || !top._parent_canvas
+        ? null
+        : { canvas: top._parent_canvas, parallax: top.parallax };
 }
 
 /** @internal */
@@ -79,61 +89,74 @@ export function listenForPointers(
         layers = canvases.slice().reverse(),
     ) {
         const { pointerId, pointerType, clientX, clientY } = event;
+        const at = (canvas: Canvas, parallax = 1) => {
+            const point = canvas.clientToCanvas(clientX, clientY);
+            const { camera } = canvas;
+            // A layer that the camera has passed uses the position on the canvas.
+            const layer = camera && camera.zoomAt(parallax) > 0 ? parallax : 1;
+            const { x, y } =
+                camera?.screenToWorld(point.x, point.y, layer) ?? point;
+            return { canvas, canvasX: point.x, canvasY: point.y, x, y };
+        };
         const pressing = type === "pointerdown";
         const ending = type === "pointerup" || type === "pointercancel";
+        // A listener can move an element to the next canvas, where it doesn't get the same event again.
+        const received = new Set<Element>();
         // A release-only handler still needs to own its drag from the start.
         const listens = (element: Element) =>
-            pressing && capture
+            (pressing && capture
                 ? ACTIONS.some((action) => element.hasListeners(action))
-                : element.hasListeners(type);
+                : element.hasListeners(type)) &&
+            !pathOf(element).some((parent) => received.has(parent));
         for (const canvas of layers) {
             if (drag && !ending && active.get(pointerId) !== drag) return;
             const held = drag?.targets.get(canvas);
-            // Only layers that received the press can finish it, even without capture.
+            const position = at(canvas);
+            const point = { x: position.canvasX, y: position.canvasY };
+            // The canvases can have different sizes, and only one of them is the browser's target.
+            const inside =
+                event.target === canvas._canvas ||
+                canvas.isInCanvas(point.x, point.y);
             if (drag && !pressing) {
+                // A canvas that a press enables doesn't get the rest of it, even without capture.
                 if (held === undefined) continue;
                 if (ending) drag.targets.delete(canvas);
-            } else if (!canvas.eventsEnabled) continue;
-            const point = canvas.clientToCanvas(clientX, clientY);
-            const target =
+                // It started on another canvas. Without capture, it's also for the ones that it's moved onto.
+                if (held === null && (capture || !inside)) continue;
+            } else {
+                if (!canvas.eventsEnabled) continue;
+                if (!inside) {
+                    drag?.targets.set(canvas, null);
+                    continue;
+                }
+            }
+            const path =
                 options.elements === false
-                    ? null
-                    : !capture || held === undefined
-                      ? canvas._pointerTarget(point, listens)
-                      : held;
-            if (pressing) drag?.targets.set(canvas, target);
+                    ? []
+                    : capture && held
+                      ? held
+                      : pathOf(canvas._pointerTarget(point, listens));
+            for (const element of path) received.add(element);
+            if (pressing) drag?.targets.set(canvas, path);
             const interrupted = () =>
                 drag && !ending && !drag.targets.has(canvas);
-            const path = pathToCanvas(target, canvas);
-            const world =
-                canvas.camera?.screenToWorld(point.x, point.y) ?? point;
+            const receivers = path.flatMap((element) => {
+                const place = placeOf(element);
+                return place
+                    ? { element, position: at(place.canvas, place.parallax) }
+                    : [];
+            });
             const data: PointerData = {
                 type,
                 pointerId,
                 pointerType,
                 event,
-                canvas,
-                target: path[0] ?? null,
-                canvasX: point.x,
-                canvasY: point.y,
-                x: world.x,
-                y: world.y,
+                target: receivers[0]?.element ?? null,
+                ...position,
             };
-            if (path.length) {
-                const { parallax } = path[path.length - 1];
-                const position =
-                    canvas.camera && canvas.camera.zoomAt(parallax) > 0
-                        ? canvas.camera.screenToWorld(
-                              point.x,
-                              point.y,
-                              parallax,
-                          )
-                        : world;
-                const local = { ...data, ...position };
-                for (const element of path) {
-                    if (interrupted()) break;
-                    element.dispatchEvent(type, local);
-                }
+            for (const { element, position } of receivers) {
+                if (interrupted()) break;
+                element.dispatchEvent(type, { ...data, ...position });
             }
             if (!interrupted()) canvas.dispatchEvent(type, data);
         }
@@ -166,22 +189,35 @@ export function listenForPointers(
                     } catch {
                         // Synthetic or already released pointers cannot be captured.
                     }
+                } else if (surface.hasPointerCapture?.(pointerId)) {
+                    // The browser captures a touch by itself, unlike a mouse.
+                    surface.releasePointerCapture(pointerId);
                 }
                 dispatch("pointerdown", event, drag);
                 break;
             case "pointermove":
+                // The page can miss a release, like the one of a right click that opens the browser's menu.
+                if (
+                    drag &&
+                    event.pointerType === "mouse" &&
+                    event.buttons === 0
+                ) {
+                    finish(drag, "pointercancel");
+                    drag = undefined;
+                }
                 if (drag) drag.last = event;
                 dispatch("pointermove", event, drag);
                 break;
             case "pointerup":
             case "pointercancel":
                 if (drag) {
-                    drag.last = event;
+                    // The browser's pointercancel has no position.
+                    if (event.type === "pointerup") drag.last = event;
                     finish(drag, event.type);
                 }
                 break;
             case "lostpointercapture":
-                if (drag && drag.surface === surface)
+                if (capture && drag && drag.surface === surface)
                     finish(drag, "pointercancel");
                 break;
         }
@@ -224,14 +260,24 @@ export function listenForPointers(
     // A release outside the game can still arrive at the window if capture was unavailable or disabled.
     function outside(event: PointerEvent) {
         if (isCanvasSurface(event.target, container)) return;
+        // In a shadow root, the target is hidden from the window. The game's own listener goes first, and what it
+        // doesn't get still bubbles up to here.
+        if (
+            event.eventPhase === Event.CAPTURING_PHASE &&
+            container.getRootNode() instanceof ShadowRoot
+        ) {
+            return;
+        }
         const drag = active.get(event.pointerId);
         if (drag) finish(drag, "pointercancel");
     }
 
     for (const type of ACTIONS) container.addEventListener(type, pointer);
     container.addEventListener("lostpointercapture", pointer);
-    window.addEventListener("pointerup", outside, true);
-    window.addEventListener("pointercancel", outside, true);
+    for (const phase of [true, false]) {
+        window.addEventListener("pointerup", outside, phase);
+        window.addEventListener("pointercancel", outside, phase);
+    }
     window.addEventListener("blur", cancelAll);
     return {
         attach,
@@ -240,8 +286,10 @@ export function listenForPointers(
             for (const type of ACTIONS)
                 container.removeEventListener(type, pointer);
             container.removeEventListener("lostpointercapture", pointer);
-            window.removeEventListener("pointerup", outside, true);
-            window.removeEventListener("pointercancel", outside, true);
+            for (const phase of [true, false]) {
+                window.removeEventListener("pointerup", outside, phase);
+                window.removeEventListener("pointercancel", outside, phase);
+            }
             window.removeEventListener("blur", cancelAll);
             cancelAll();
             for (const canvas of canvases) {

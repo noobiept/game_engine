@@ -397,25 +397,27 @@ export class Container extends Element {
         return all;
     }
 
-    /** @internal */
+    /** Like with the mouse, a child that listens goes before the container, also when another child covers it. @internal */
     override _pointerTarget(
         x: number,
         y: number,
         listens: (element: Element) => boolean,
-        ancestor?: Element,
     ): Element | null {
         if (!this.visible || this._destroyed) return null;
-        const listener = listens(this) ? this : ancestor;
         for (let i = this._children.length - 1; i >= 0; i--) {
-            const target = this._children[i]._pointerTarget(
-                x,
-                y,
-                listens,
-                listener,
-            );
+            const target = this._children[i]._pointerTarget(x, y, listens);
             if (target) return target;
         }
-        return null;
+        return super._pointerTarget(x, y, listens);
+    }
+
+    /** @internal */
+    override _isVisibleAt(x: number, y: number) {
+        return (
+            this.visible &&
+            !this._destroyed &&
+            this._children.some((child) => child._isVisibleAt(x, y))
+        );
     }
 
     /**

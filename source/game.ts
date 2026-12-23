@@ -2,12 +2,9 @@ import { CollisionDetectionAlgorithm } from "./collision-detection/collision_det
 import { Element } from "./element.js";
 import { EventDispatcher } from "./event_dispatcher.js";
 import * as Keyboard from "./keyboard.js";
+import { isForMessageDialog } from "./message_dialog.js";
 import { motionQuery, resetMotionQuery } from "./motion.js";
-import {
-    isCanvasSurface,
-    listenForPointers,
-    type PointerOptions,
-} from "./pointer.js";
+import { listenForPointers, type PointerOptions } from "./pointer.js";
 import * as Utilities from "@drk4/utilities";
 import * as CollisionDetection from "./collision-detection/collision_detection.js";
 import * as Sound from "./sound.js";
@@ -109,6 +106,7 @@ const ELEMENTS_UNDER_MOUSE: Element[] = [];
 let MOUSE_X: number = -1;
 let MOUSE_Y: number = -1;
 let MOUSE_MOVED = false; // if the mouse moved since the last time we checked
+let MOUSE_BLOCKED = false; // if a modal message opened over the game since the last time the mouse moved on it
 
 const CALLBACKS: Callback[] = [];
 
@@ -286,6 +284,7 @@ export function _reset() {
     MOUSE_X = -1;
     MOUSE_Y = -1;
     MOUSE_MOVED = false;
+    MOUSE_BLOCKED = false;
 }
 
 /**
@@ -406,7 +405,7 @@ export function _onModalOpen() {
     Keyboard.clearKeys();
     pointers?.cancelAll();
     MOUSE_MOVED = false;
-    MOUSE_X = MOUSE_Y = -1;
+    MOUSE_BLOCKED = true;
 }
 
 /**
@@ -589,11 +588,15 @@ export function setMaxDeltaTime(seconds: number) {
 }
 
 function updateMousePosition(event: MouseEvent) {
-    if (!isCanvasSurface(event.target, CANVAS_CONTAINER)) return;
+    if (isForMessageDialog(event, CANVAS_CONTAINER)) {
+        return;
+    }
+
     MOUSE_X = event.clientX;
     MOUSE_Y = event.clientY;
 
     MOUSE_MOVED = true;
+    MOUSE_BLOCKED = false;
 }
 
 /**
@@ -833,8 +836,10 @@ export function removeAllCallbacks() {
  * @param event The mouse event fired.
  */
 function clickEvents(event: MouseEvent) {
-    // Dialogs and their backdrops also bubble mouse events through the game container.
-    if (!isCanvasSurface(event.target, CANVAS_CONTAINER)) return;
+    if (isForMessageDialog(event, CANVAS_CONTAINER)) {
+        return;
+    }
+
     // go through a copy, since the listeners can change the canvas list
     const allCanvas = ALL_CANVAS.slice();
 
@@ -858,7 +863,7 @@ function mouseMoveEvents() {
     for (a = ALL_CANVAS.length - 1; a >= 0; a--) {
         const canvas = ALL_CANVAS[a];
 
-        if (canvas.eventsEnabled) {
+        if (canvas.eventsEnabled && !MOUSE_BLOCKED) {
             const elements = canvas._getChildrenAt(MOUSE_X, MOUSE_Y);
 
             // found some elements that are under the x/y position

@@ -383,6 +383,7 @@ function gameOver() {
         closeOnEscape: false,
         container: Game.getCanvasContainer(),
         background: true,
+        modal: true,
         buttons: again,
     });
 }

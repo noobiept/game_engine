@@ -87,4 +87,39 @@ describe("Message", function () {
 
         expect(vi.getTimerCount()).toBe(0);
     });
+
+    test.each([true, false])(
+        "a modal one works without `showModal()` (closeOnEscape: %s)",
+        function (closeOnEscape) {
+            const opener = document.createElement("button");
+            container.appendChild(opener);
+            opener.focus();
+
+            const button = new Button({ value: "Ok" });
+            const message = new Message({
+                container,
+                body: "Hi",
+                buttons: button,
+                modal: true,
+                closeOnEscape,
+            });
+            const dialog = container.querySelector("dialog");
+
+            expect(dialog?.open).toBe(true);
+            expect(dialog?.contains(message.container)).toBe(true);
+            expect(document.activeElement).toBe(button.element);
+
+            const escape = new KeyboardEvent("keydown", {
+                key: "Escape",
+                bubbles: true,
+                cancelable: true,
+            });
+            button.element.dispatchEvent(escape);
+            expect(message.isCleared()).toBe(closeOnEscape);
+
+            message.clear();
+            expect(container.children).toHaveLength(1);
+            expect(document.activeElement).toBe(opener);
+        },
+    );
 });

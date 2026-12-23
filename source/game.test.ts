@@ -656,4 +656,77 @@ describe("Mouse move events", function () {
         Game.disableMouseMoveEvents();
         expect(vi.getTimerCount()).toBe(0);
     });
+
+    test("a modal message ends the hover until the mouse moves again, and keeps the mouse position", function () {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+        const { box, move } = makeTarget();
+        const log: string[] = [];
+        for (const type of ["mouseover", "mouseout"] as const) {
+            box.addEventListener(type, () => log.push(type));
+        }
+        Game.activateMouseMoveEvents(10);
+        const surface = Game.getCanvas().getHtmlCanvasElement();
+        move(surface);
+        vi.advanceTimersByTime(10);
+
+        Game._onModalOpen();
+        vi.advanceTimersByTime(20);
+        expect(log).toEqual(["mouseover", "mouseout"]);
+        expect(Game.getMousePosition()).toEqual({ x: 50, y: 50 });
+
+        move(surface);
+        vi.advanceTimersByTime(10);
+        expect(log).toEqual(["mouseover", "mouseout", "mouseover"]);
+    });
 });
+
+describe("Mouse events from the page's elements in the game's container", function () {
+    test.each(["a HUD over the canvas", "the container beside the canvas"])(
+        "%s: clicks and hovering reach the elements at that point",
+        function (from) {
+            vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+            const { box, move } = makeTarget();
+            const container = Game.getCanvasContainer();
+            const target = from.startsWith("a HUD")
+                ? container.appendChild(document.createElement("div"))
+                : container;
+            const clicked = vi.fn();
+            const over = vi.fn();
+            box.addEventListener("click", clicked);
+            box.addEventListener("mouseover", over);
+            Game.activateMouseMoveEvents(10);
+
+            move(target);
+            vi.advanceTimersByTime(10);
+            expect(over).toHaveBeenCalledOnce();
+
+            target.dispatchEvent(
+                new MouseEvent("click", {
+                    clientX: 50,
+                    clientY: 50,
+                    bubbles: true,
+                }),
+            );
+            expect(clicked).toHaveBeenCalledOnce();
+        },
+    );
+});
+
+function makeTarget() {
+    const box = new Rectangle({
+        ...{ x: 50, y: 50, width: 20, height: 20 },
+        color: "red",
+    });
+    Game.addElement(box);
+    return {
+        box,
+        move: (target: EventTarget) =>
+            target.dispatchEvent(
+                new MouseEvent("mousemove", {
+                    clientX: 50,
+                    clientY: 50,
+                    bubbles: true,
+                }),
+            ),
+    };
+}

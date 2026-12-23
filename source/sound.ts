@@ -303,8 +303,9 @@ export function resetGroupGains() {
     for (const node of GROUPS.values()) node.gain.value = 1;
 }
 
+// Not `Number.isFinite()`: a game can pass a checkbox's `false`, or the text of a slider.
 function validGain(gain: number) {
-    return Number.isFinite(gain) && gain >= 0 && gain <= 1;
+    return gain >= 0 && gain <= 1;
 }
 
 /**

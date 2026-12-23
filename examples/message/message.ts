@@ -78,6 +78,7 @@ runOnLoad(async function () {
                 body: body,
                 container: container,
                 background: true,
+                modal: true,
                 closeOnEscape: true,
                 buttons: [button1, button2],
             });
@@ -135,6 +136,7 @@ runOnLoad(async function () {
                 body: body,
                 container: container,
                 background: true,
+                modal: true,
                 closeOnEscape: true,
                 buttons: [ok, cancel],
             });

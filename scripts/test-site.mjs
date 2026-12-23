@@ -162,8 +162,11 @@ async function checkMessage(page) {
             window.scrollTo(0, top);
             await scrolled;
         }, offset);
+        await page.clock.runFor(16); // the message follows the game in every frame
         const canvas = await page.locator("canvas").boundingBox();
-        const box = await dialog.boundingBox();
+        const box = await dialog
+            .locator(".Game-Message-container")
+            .boundingBox();
         assert.ok(
             Math.abs(box.x + box.width / 2 - canvas.x - canvas.width / 2) < 2,
         );

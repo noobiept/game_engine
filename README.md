@@ -320,7 +320,7 @@ canvas.addEventListener("pointerup", release);
 canvas.addEventListener("pointercancel", release);
 ```
 
-With `pointerEvents: true`, the front visible element with a pointer listener receives the drag. Events reach its containers and the canvas. Each pointer stays captured until release or cancellation, even outside the canvas. Use `capture: false` to hit-test on each event.
+With `pointerEvents: true`, the front visible element with a pointer listener receives the drag. Events reach its containers and the canvas, which keep getting them if a listener moves or destroys the element during the drag. Each pointer stays captured until release or cancellation, even outside the canvas. Use `capture: false` to hit-test on each event. A release outside the game then arrives as `pointercancel`.
 
 Stopping the loop, opening a modal `Game.Message`, hiding the page or losing window focus cancels active drags. Setting `canvas.eventsEnabled = false` sends `pointercancel` for that canvas alone. After you enable it again, the player can start a new drag.
 
@@ -464,7 +464,7 @@ tween
 tween.start();
 ```
 
-For an optional transition, pass `{ reducedMotion: "skip" }`. With reduced motion on, each `.to()` sets its final values immediately. Explicit waits retain their duration and callbacks run in order. Switching the setting on during a transition finishes that step on the next update. A tween started inside a callback waits until the next update to skip its first animation, so a repeating effect can safely restart. Ordinary tweens keep their timing.
+For an optional transition, pass `{ reducedMotion: "skip" }`. With reduced motion on, each `.to()` sets its final values immediately. Explicit waits retain their duration and callbacks run in order. A callback after a skipped `.to()` runs on the next update, so a repeating effect can safely restart. Switching the setting on during a transition finishes that step on the next update. Ordinary tweens keep their timing.
 
 The ease function (the third argument of `to()`) changes the speed along the way. `Game.Tween.Ease` has the usual ones, the `Easing` of `@drk4/utilities` (see [easings.net](https://easings.net/) for how each one moves): `quadIn` starts slow, `quadOut` ends slow, `quadInOut` does both, and the same with `sine`, `cubic`, `quart`, `quint`, `expo` and `circ`. `backOut` and `elasticOut` go past the end value on the way (and `backIn` and `elasticIn` back from the start), and `bounceOut` bounces on it. The tween still ends on the end value (an `opacity` past `0` or `1` is drawn as `0` or `1`).
 
@@ -1213,7 +1213,9 @@ Game.addEventListener("reducedmotionchange", (reduce) => {
 
 ### Messages
 
-A `Game.Message` with buttons opens a dialog and focuses its first available button. The message body names the dialog by default. Supply a short `label` for a form or table. With `background: true` the dialog is modal, centered over the game and the game's held controls are released. Other interactive messages let the player move focus outside.
+A `Game.Message` shows text, elements and buttons over the game until `clear()` or its `timeout`. It leaves the focus and the game's controls alone, and announces its text to screen readers.
+
+For something the player has to answer, pass `modal: true`. The message opens as a dialog that focuses its first available button and blocks the rest of the page, including the game's keys, gamepads and pointers. It has the same place as any other message, but a CSS `transform` that scales the game doesn't scale it. The message body names the dialog by default. Supply a short `label` for a form or table.
 
 ```ts
 const close = new Game.Html.Button({
@@ -1224,12 +1226,15 @@ const message = new Game.Message({
     container: Game.getCanvasContainer(),
     body: "Shield restored",
     background: true,
+    modal: true,
     closeOnEscape: true,
     buttons: close,
 });
 ```
 
-By default, Escape leaves the dialog open so the player can still choose an action such as Restart. With `closeOnEscape: true`, Escape dismisses the dialog and returns focus to the opener without running a button callback. Opening a dialog leaves the game loop running. Messages without controls, such as timed level announcements, keep focus in the game and announce their text to screen readers.
+By default, Escape leaves a modal message open so the player can still choose an action such as Restart. With `closeOnEscape: true`, Escape clears the message and returns focus to the opener without running a button callback. A key or tap that opens the message doesn't press its button. Opening a dialog leaves the game loop running.
+
+A gamepad can't press the buttons of a dialog. Leave out `modal` when the game reads the answer from its own controls.
 
 ### Controls and translations
 

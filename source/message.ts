@@ -1,8 +1,8 @@
 import * as Html from "./html.js";
 import { _onModalOpen } from "./game.js";
+import { layerOf, MessageDialog } from "./message_dialog.js";
 import * as Utilities from "@drk4/utilities";
 
-let nextBodyId = 0;
 const focusable =
     "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex], [contenteditable=true]";
 
@@ -11,49 +11,16 @@ export interface MessageArgs extends Html.HtmlContainerArgs {
     container: HTMLElement; // where the message is going to be added to
     buttons?: Html.HtmlElement | Html.HtmlElement[];
     timeout?: number; // remove the message after a certain time (in seconds)
-    /** Dim the game and make a message with controls modal. */
-    background?: boolean;
-    /** Accessible name for an interactive message. Defaults to the message body. */
+    background?: boolean; // add a faded background behind the message
+    /**
+     * Block the rest of the page (the game's controls as well) until the message is cleared, for something the player
+     * has to answer. It's a `<dialog>`, and its first button gets the focus. Defaults to false.
+     */
+    modal?: boolean;
+    /** The name of a modal message for screen readers. Defaults to its body. */
     label?: string;
-    /** Allow Escape to dismiss the dialog without running a button callback. Defaults to false. */
+    /** Let Escape clear a modal message, without running a button's callback. Defaults to false. */
     closeOnEscape?: boolean;
-}
-
-// A modal dialog lives in the browser's top layer. Keep it over the game
-// when the canvas is offset, scaled or inside a scrolling playground.
-function anchor(dialog: HTMLDialogElement, host: HTMLElement) {
-    function position() {
-        if (!dialog.isConnected) {
-            detach();
-            return;
-        }
-        const { left, top, width, height } = host.getBoundingClientRect();
-        const x = Math.max(
-            dialog.offsetWidth / 2,
-            Math.min(innerWidth - dialog.offsetWidth / 2, left + width / 2),
-        );
-        const y = Math.max(
-            dialog.offsetHeight / 2,
-            Math.min(innerHeight - dialog.offsetHeight / 2, top + height / 2),
-        );
-        dialog.style.setProperty("--message-x", x + "px");
-        dialog.style.setProperty("--message-y", y + "px");
-    }
-    const observer =
-        typeof ResizeObserver === "undefined"
-            ? null
-            : new ResizeObserver(position);
-    function detach() {
-        observer?.disconnect();
-        window.removeEventListener("resize", position);
-        window.removeEventListener("scroll", position, true);
-    }
-    observer?.observe(host);
-    observer?.observe(dialog);
-    window.addEventListener("resize", position);
-    window.addEventListener("scroll", position, true);
-    position();
-    return detach;
 }
 
 /**
@@ -72,6 +39,7 @@ function anchor(dialog: HTMLDialogElement, host: HTMLElement) {
  *             body: 'Hi there!',
  *             container: container,
  *             background: true,
+ *             modal: true,
  *             buttons: button
  *         });
  *
@@ -82,7 +50,7 @@ export class Message extends Html.HtmlContainer {
     protected buttons: Html.HtmlContainer | null;
     protected background: HTMLElement | null;
     protected timeout: Utilities.Timeout | null;
-    private closeDialog?: () => void;
+    private modalDialog: MessageDialog | null;
 
     constructor(args: MessageArgs) {
         super(args);
@@ -98,6 +66,7 @@ export class Message extends Html.HtmlContainer {
         this.timeout = null;
         this.background = null;
         this.buttons = null;
+        this.modalDialog = null;
 
         if (typeof args.buttons !== "undefined") {
             let buttons;
@@ -129,98 +98,60 @@ export class Message extends Html.HtmlContainer {
             }, args.timeout * 1000);
         }
 
+        const layer = layerOf(args.container);
+
         if (args.background === true) {
             this.background = document.createElement("div");
             this.background.className = "Game-Message-background";
 
-            args.container.appendChild(this.background);
+            layer.appendChild(this.background);
         }
 
         const control =
             this.buttons?.container.querySelector<HTMLElement>(focusable) ??
             this.container.querySelector<HTMLElement>(focusable);
-        if (control || this.buttons?.container.childElementCount) {
-            this.openDialog(args, control);
+
+        if (args.modal === true) {
+            this.modalDialog = new MessageDialog({
+                host: args.container,
+                message: this.container,
+                label: args.label || this.body.container,
+                control,
+                onBlock: _onModalOpen,
+                onDismiss:
+                    args.closeOnEscape === true
+                        ? () => this.clear()
+                        : undefined,
+            });
         } else {
-            args.container.appendChild(this.container);
-            // Announce the initial content in an existing live region, and
-            // let the status itself announce later changes from setBody().
-            this.container.setAttribute("role", "status");
+            layer.appendChild(this.container);
+
+            // the announcement is for the initial content, and the status itself for the changes with `setBody()`
+            if (!control) {
+                this.container.setAttribute("role", "status");
+            }
+
             queueMicrotask(() => {
-                if (this.container.isConnected && !this.isCleared()) {
-                    const text = this.body.container.textContent?.trim();
-                    if (text) Utilities.announce(text);
+                const text = this.body.container.textContent?.trim();
+
+                if (text && !this.isCleared() && this.container.isConnected) {
+                    Utilities.announce(text);
                 }
             });
         }
-    }
-
-    private openDialog(args: MessageArgs, control: HTMLElement | null) {
-        const opener = document.activeElement;
-        const dialog = document.createElement("dialog");
-        dialog.className = "Game-Message-dialog";
-        if (args.label) dialog.setAttribute("aria-label", args.label);
-        else {
-            this.body.container.id = "Game-Message-body-" + ++nextBodyId;
-            dialog.setAttribute("aria-labelledby", this.body.container.id);
-        }
-        if (args.background) dialog.setAttribute("aria-modal", "true");
-        dialog.appendChild(this.container);
-        args.container.appendChild(dialog);
-        const cancel = (event: Event) => {
-            event.preventDefault();
-            if (args.closeOnEscape) this.clear();
-        };
-        dialog.addEventListener("cancel", cancel);
-        dialog.addEventListener("keydown", (event) => {
-            if (
-                event.key === "Escape" &&
-                !event.defaultPrevented &&
-                !event.isComposing
-            ) {
-                event.stopPropagation();
-                cancel(event);
-            }
-        });
-        dialog.addEventListener("close", () => this.clear());
-
-        let detach: (() => void) | undefined;
-        this.closeDialog = () => {
-            detach?.();
-            const restore = dialog.contains(document.activeElement);
-            if (dialog.open) dialog.close?.();
-            dialog.remove();
-            if (
-                restore &&
-                opener instanceof HTMLElement &&
-                document.activeElement === document.body
-            ) {
-                opener.focus({ preventScroll: true });
-            }
-        };
-        if (args.background) _onModalOpen();
-        // Browsers without native dialogs and detached containers still
-        // display the content and accept keyboard dismissal.
-        if (dialog.isConnected && typeof dialog.showModal === "function") {
-            if (args.background) dialog.showModal();
-            else dialog.show();
-        } else {
-            dialog.setAttribute("open", "");
-            dialog.setAttribute("role", "dialog");
-        }
-        if (args.background && dialog.isConnected)
-            detach = anchor(dialog, args.container);
-        (control ?? dialog).focus({ preventScroll: true });
     }
 
     /**
      * Remove the message.
      */
     override clear() {
-        if (this.isCleared()) return;
-        const close = this.closeDialog;
-        this.closeDialog = undefined;
-        close?.();
+        if (this.isCleared()) {
+            return;
+        }
+
+        this.modalDialog?.close();
+        this.modalDialog = null;
+
         if (this.timeout) {
             this.timeout.clear();
             this.timeout = null;

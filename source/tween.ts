@@ -9,14 +9,16 @@ export enum TweenAction {
 }
 
 type TweenProperties = Record<string, number>;
-let inCallback = false;
 
 export interface TweenArgs {
     // `true` removes the target's other tweens when this one is created. `"properties"` only takes the properties this
     // tween animates out of the target's other tweens, when the step that animates them starts (they keep animating
     // the rest, and their `.call()` steps still run).
     override?: boolean | "properties";
-    /** Finish .to() steps immediately when the player requests reduced motion. Keep waits and callbacks. */
+    /**
+     * Finish .to() steps immediately when the player requests reduced motion. Keep waits and callbacks (a .call()
+     * after a skipped step runs in the next update).
+     */
     reducedMotion?: "skip";
 }
 
@@ -76,6 +78,7 @@ export class Tween {
     protected _active: boolean; // if it's in the list of tweens being updated
     protected _override_properties: boolean; // take this tween's properties out of the element's other tweens when it starts
     private readonly skipMotion: boolean;
+    private skipped = false; // if a `.to()` step was skipped since the last update
 
     constructor(element: object, options?: TweenArgs) {
         // remove any existing tweens on the target (`this` isn't registered yet, so it won't remove itself)
@@ -246,6 +249,7 @@ export class Tween {
         this._active = false;
         this._current_step = null;
         this._update = null;
+        this.skipped = false;
     }
 
     /**
@@ -254,6 +258,14 @@ export class Tween {
      * @param leftover Time (in seconds) left over from the previous step, which is applied to this step (so the steps don't fall behind).
      */
     nextStep(leftover = 0) {
+        // A skipped animation takes no time, so one that repeats itself from its callback would never end. The callback
+        // waits for the next update, where the steps after it still get all the time that passed.
+        if (this.skipped && this._steps[0]?.action === TweenAction.call) {
+            this._current_step = null;
+            this._update = (deltaTime) => this.nextStep(leftover + deltaTime);
+            return;
+        }
+
         const step = this._steps.shift();
 
         if (!step) {
@@ -264,13 +276,7 @@ export class Tween {
         this._current_step = step;
 
         if (step.action === TweenAction.call) {
-            const before = inCallback;
-            inCallback = true;
-            try {
-                step.callback();
-            } finally {
-                inCallback = before;
-            }
+            step.callback();
 
             // the callback may have removed the tween
             if (this._active) {
@@ -300,12 +306,7 @@ export class Tween {
             this._count = 0;
             this._update = this.propertiesUpdate;
 
-            // A callback can start another copy of the same animation. Let
-            // that copy run on the next update instead of recursing forever.
-            if (
-                leftover > 0 ||
-                (this.skipMotion && !inCallback && prefersReducedMotion())
-            ) {
+            if (leftover > 0 || (this.skipMotion && prefersReducedMotion())) {
                 this.propertiesUpdate(leftover);
             }
         }
@@ -354,6 +355,10 @@ export class Tween {
             // make sure it ends exactly on the end value
             for (const property in step.end_properties) {
                 this._element[property] = step.end_properties[property];
+            }
+
+            if (skip) {
+                this.skipped = true;
             }
 
             // A mid-animation change gives only this update's time to the next step.
@@ -456,6 +461,7 @@ export class Tween {
         for (const tween of tweens) {
             // skip the ones removed in the meantime
             if (tween._active) {
+                tween.skipped = false;
                 tween._update?.(deltaTime);
             }
         }

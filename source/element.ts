@@ -569,16 +569,20 @@ export abstract class Element extends EventDispatcher {
             : Transform.apply(parent, this.x, this.y);
     }
 
-    /** @internal */
+    /** The front element that listens under a pointer, out of this one and its children. @internal */
     _pointerTarget(
         x: number,
         y: number,
         listens: (element: Element) => boolean,
-        ancestor?: Element,
     ): Element | null {
-        if (this._destroyed || !this.visible) return null;
-        const listener = listens(this) ? this : ancestor;
-        return listener && this.intersect(x, y).length ? listener : null;
+        return listens(this) && this._isVisibleAt(x, y) ? this : null;
+    }
+
+    /** @internal */
+    _isVisibleAt(x: number, y: number) {
+        return (
+            this.visible && !this._destroyed && this.intersect(x, y).length > 0
+        );
     }
 
     mouseClickEvents(x: number, y: number, event: MouseEvent) {
