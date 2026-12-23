@@ -380,6 +380,7 @@ function gameOver() {
     });
     const message = new Game.Message({
         body: `The monsters got through on wave ${world.wave}.`,
+        closeOnEscape: false,
         container: Game.getCanvasContainer(),
         background: true,
         buttons: again,

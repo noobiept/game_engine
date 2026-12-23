@@ -21,6 +21,25 @@ export interface QueryOptions {
     respectFilters?: boolean;
 }
 
+export interface SweepOptions extends QueryOptions {
+    /** Both elements are already at the end of their travel. Keep the forward displacements and time order. */
+    fromEnd?: boolean;
+}
+
+export interface SweepAllOptions<T extends Element> extends SweepOptions {
+    /** Each target's travel in world pixels over this same step. Targets are stationary by default. */
+    targetDisplacement?: (target: T) => Vector.Vector;
+}
+
+/** The first hit on a target during a sweep or a raycast. */
+export interface CastHit<T extends Element> {
+    target: T;
+    /** Time along the path, from 0 to 1. */
+    fraction: number;
+    /** World position of the moving element's origin, or the point on the ray. */
+    point: Vector.Vector;
+}
+
 let COLLISION: CollisionDetectionAlgorithm | null = null;
 
 function getCollision() {
@@ -157,6 +176,7 @@ const STATIONARY = { x: 0, y: 0 };
 /**
  * First contact as two elements travel from their current positions by the given displacements in world pixels.
  * Their rotations and scales stay fixed. Use separate sweeps for the parts of a path on either side of a teleport.
+ * Pass `{ fromEnd: true }` if both elements have already moved by those displacements.
  * Like `Element.overlaps()`, this works on detached shapes and containers, and dispatches no events.
  *
  * @returns A fraction from 0 (already touching) to 1 (touching at the end), or null for a miss.
@@ -169,25 +189,151 @@ export function sweep(
     displacement: Vector.Vector,
     two: Element,
     otherDisplacement: Vector.Vector = STATIONARY,
-    options?: QueryOptions,
+    options?: SweepOptions,
 ): number | null {
     if (!canQuery(one, two, options?.respectFilters)) return null;
-    // Work in the second element's frame so only the first polygon moves.
-    const relative = Vector.subtract(displacement, otherDisplacement);
-    if (!Number.isFinite(relative.x) || !Number.isFinite(relative.y)) {
-        throw new RangeError("Sweep displacements must be finite.");
-    }
+    const relative = validMotion(
+        Vector.subtract(displacement, otherDisplacement),
+    );
+    return firstContact(
+        polygons(one),
+        polygons(two),
+        relative,
+        options?.fromEnd,
+    );
+}
 
-    one._refreshVertices();
-    two._refreshVertices();
-    const first = one.getVertices();
-    const second = two.getVertices();
+/**
+ * Sweep against a collection of targets, including detached hitboxes. Each live target appears once, in travel
+ * order. Equal fractions keep the input order. No events are dispatched and no positions are changed.
+ * Keep a hit history across steps in the game if a projectile should damage each target only once.
+ */
+export function sweepAll<T extends Element>(
+    source: Element,
+    displacement: Vector.Vector,
+    targets: Iterable<T>,
+    options?: SweepAllOptions<T>,
+): CastHit<T>[] {
+    const hits: CastHit<T>[] = [];
+    if (source._destroyed) return hits;
+    validMotion(displacement);
+    const first = polygons(source);
+    if (!first?.length) return hits;
+    const origin = source.getWorldOrigin();
+    const fromEnd = options?.fromEnd ?? false;
+    for (const target of unique(targets)) {
+        if (
+            target === source ||
+            !canQuery(source, target, options?.respectFilters)
+        )
+            continue;
+        const relative = options?.targetDisplacement
+            ? validMotion(
+                  Vector.subtract(
+                      displacement,
+                      options.targetDisplacement(target),
+                  ),
+              )
+            : displacement;
+        const fraction = firstContact(
+            first,
+            polygons(target),
+            relative,
+            fromEnd,
+        );
+        if (fraction !== null) {
+            const point = along(
+                origin,
+                displacement,
+                fromEnd ? fraction - 1 : fraction,
+            );
+            hits.push({ target, fraction, point });
+        }
+    }
+    return hits.sort((a, b) => a.fraction - b.fraction);
+}
+
+/**
+ * Cast a finite line segment between two world positions. Return the nearest hit, or null.
+ * Starting on or inside a target counts at fraction 0. The first target wins a tie.
+ * Pass the targets the ray can hit, such as a set of active enemies.
+ */
+export function raycast<T extends Element>(
+    start: Vector.Vector,
+    end: Vector.Vector,
+    targets: Iterable<T>,
+): CastHit<T> | null {
+    const motion = validMotion(Vector.subtract(end, start));
+    const ray = [[start]];
+    let nearest: CastHit<T> | null = null;
+    for (const target of targets) {
+        if (target._destroyed) continue;
+        const fraction = firstContact(ray, polygons(target), motion);
+        if (fraction === null || (nearest && fraction >= nearest.fraction))
+            continue;
+        nearest = { target, fraction, point: along(start, motion, fraction) };
+        if (fraction === 0) break;
+    }
+    return nearest;
+}
+
+/**
+ * Find live targets overlapping an area such as a blast circle, in input order. Uses the same shapes
+ * and optional filters as overlaps(). Skips the area itself and returns each target once.
+ */
+export function queryArea<T extends Element>(
+    area: Element,
+    targets: Iterable<T>,
+    options?: QueryOptions,
+): T[] {
+    const result: T[] = [];
+    if (area._destroyed) return result;
+    area._refreshVertices();
+    for (const target of unique(targets)) {
+        if (target === area || !canQuery(area, target, options?.respectFilters))
+            continue;
+        target._refreshVertices();
+        if (area.checkCollision(target)) result.push(target);
+    }
+    return result;
+}
+
+function unique<T>(targets: Iterable<T>): Set<T> {
+    return targets instanceof Set ? targets : new Set(targets);
+}
+
+function validMotion(motion: Vector.Vector) {
+    if (!Number.isFinite(motion.x) || !Number.isFinite(motion.y)) {
+        throw new RangeError("Cast displacements must be finite.");
+    }
+    return motion;
+}
+
+function along(origin: Vector.Vector, motion: Vector.Vector, fraction: number) {
+    return {
+        x: origin.x + motion.x * fraction,
+        y: origin.y + motion.y * fraction,
+    };
+}
+
+function polygons(element: Element) {
+    element._refreshVertices();
+    return element.getVertices();
+}
+
+// Work in the target's frame so only the first polygon moves.
+function firstContact(
+    first: Vertices[] | null,
+    second: Vertices[] | null,
+    relative: Vector.Vector,
+    fromEnd = false,
+) {
     if (!first || !second) return null;
 
     let earliest: number | null = null;
     for (const a of first) {
         for (const b of second) {
-            const time = sweepPolygons(a, b, relative);
+            const time = sweepPolygons(a, b, relative, fromEnd);
             if (time === 0) return 0;
             if (time !== null && (earliest === null || time < earliest)) {
                 earliest = time;
@@ -198,15 +344,21 @@ export function sweep(
 }
 
 // Intersect the time intervals when the projected polygons touch on each separating axis.
-function sweepPolygons(one: Vertices, two: Vertices, motion: Vector.Vector) {
+function sweepPolygons(
+    one: Vertices,
+    two: Vertices,
+    motion: Vector.Vector,
+    fromEnd: boolean,
+) {
     if (!one.length || !two.length) return null;
     let enter = 0;
     let exit = 1;
+    const poseTime = fromEnd ? 1 : 0;
 
     function clip(low: number, high: number, speed: number) {
         if (speed === 0) return low <= 0 && high >= 0;
-        const start = low / speed;
-        const end = high / speed;
+        const start = poseTime + low / speed;
+        const end = poseTime + high / speed;
         enter = Math.max(enter, Math.min(start, end));
         exit = Math.min(exit, Math.max(start, end));
         // Repeated fractional movement can leave an endpoint a few trillionths of a step away.
@@ -224,6 +376,7 @@ function sweepPolygons(one: Vertices, two: Vertices, motion: Vector.Vector) {
         return null;
 
     for (const polygon of [one, two]) {
+        if (polygon.length === 1) continue; // the point at the start of a ray has no edges
         for (const axis of getAxes(polygon)) {
             const first = projectShapeIntoAxis(one, axis);
             const second = projectShapeIntoAxis(two, axis);

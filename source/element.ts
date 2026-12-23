@@ -74,6 +74,7 @@ export interface ElementArgs extends EventDispatcherArgs {
  * - `mousemove` -- `listener( data: { element: Element; } );`
  * - `mouseover` -- `listener( data: { element: Element; } );`
  * - `mouseout`  -- `listener( data: { element: Element; } );`
+ * - `pointerdown`, `pointermove`, `pointerup`, `pointercancel` -- `listener(data: PointerData)` with pointer events enabled.
  * - `collision` -- `listener( data: element: Element; collidedWith: Element; bullet?: Bullet; );`
  */
 export abstract class Element extends EventDispatcher {
@@ -566,6 +567,18 @@ export abstract class Element extends EventDispatcher {
         return parent === Transform.IDENTITY
             ? this
             : Transform.apply(parent, this.x, this.y);
+    }
+
+    /** @internal */
+    _pointerTarget(
+        x: number,
+        y: number,
+        listens: (element: Element) => boolean,
+        ancestor?: Element,
+    ): Element | null {
+        if (this._destroyed || !this.visible) return null;
+        const listener = listens(this) ? this : ancestor;
+        return listener && this.intersect(x, y).length ? listener : null;
     }
 
     mouseClickEvents(x: number, y: number, event: MouseEvent) {

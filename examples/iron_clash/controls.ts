@@ -63,18 +63,8 @@ const keyboards = {
     },
 } satisfies Record<string, Record<Action, string[]>>;
 
-const symbols: Record<string, string> = {
-    ArrowLeft: "←",
-    ArrowRight: "→",
-    ArrowUp: "↑",
-    ArrowDown: "↓",
-    Comma: ",",
-    Period: ".",
-    Slash: "/",
-};
-
 function keyName(code: string) {
-    return symbols[code] ?? code.replace("Key", "").replace("pad", "pad ");
+    return Game.Keyboard.getKeyLabel(code);
 }
 
 export type Player = ReturnType<typeof controls>;

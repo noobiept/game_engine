@@ -66,6 +66,40 @@ class KeyState {
 const SHARED = new KeyState();
 const REPORTED_KEYS = new Map<string, string>(); // code to key, for releases missing their physical code
 
+type KeyLayout = Pick<ReadonlyMap<string, string>, "get">;
+let layout: KeyLayout | undefined;
+let layoutRequest = 0;
+const keyNames = new Map(
+    Object.entries({
+        ArrowLeft: "←",
+        ArrowUp: "↑",
+        ArrowRight: "→",
+        ArrowDown: "↓",
+        Backquote: "`",
+        Minus: "-",
+        Equal: "=",
+        BracketLeft: "[",
+        BracketRight: "]",
+        Backslash: "\\",
+        Semicolon: ";",
+        Quote: "'",
+        Comma: ",",
+        Period: ".",
+        Slash: "/",
+        ShiftLeft: "Left Shift",
+        ShiftRight: "Right Shift",
+        ControlLeft: "Left Ctrl",
+        ControlRight: "Right Ctrl",
+        AltLeft: "Left Alt",
+        AltRight: "Right Alt",
+        MetaLeft: "Left Meta",
+        MetaRight: "Right Meta",
+        PageUp: "Page Up",
+        PageDown: "Page Down",
+        CapsLock: "Caps Lock",
+    }),
+);
+
 // the gamepads (by their number) when they were last read
 const GAMEPADS = new Map<number, GamepadReading>();
 const GAMEPAD_RELEASES: Change[] = [];
@@ -136,6 +170,57 @@ const CLICKED_BY_SPACE = "button, summary, [role='button']";
  *     controls.setKeys( 'fire', [ 'Space', 'Enter' ] ); // change the keys (an options screen, for example)
  */
 export class Keyboard<Action extends string> {
+    /**
+     * Load the player's layout for getKeyLabel(). Call again to refresh a help screen.
+     * Returns false and uses the default labels if the browser cannot supply a layout.
+     * A slower request never overwrites a newer one.
+     */
+    static async loadLayout(): Promise<boolean> {
+        const request = ++layoutRequest;
+        let result: KeyLayout | undefined;
+        try {
+            if (typeof navigator !== "undefined") {
+                const keyboard = (
+                    navigator as Navigator & {
+                        keyboard?: { getLayoutMap(): Promise<KeyLayout> };
+                    }
+                ).keyboard;
+                result = await keyboard?.getLayoutMap();
+            }
+        } catch {
+            // Some browsers expose the API but deny access inside an iframe.
+        }
+        if (request !== layoutRequest) return false;
+        layout = result;
+        return !!layout;
+    }
+
+    /**
+     * Display a physical key without changing the binding. Uses US labels until
+     * loadLayout() succeeds. Pass translations by code, e.g. { Space: "Espace" }.
+     */
+    static getKeyLabel(
+        code: KeyboardKey,
+        translations?: Readonly<Record<string, string>>,
+    ): string {
+        if (
+            translations &&
+            Object.prototype.hasOwnProperty.call(translations, code)
+        ) {
+            return translations[code];
+        }
+        const label = layout?.get(code);
+        if (label?.trim()) {
+            if (code.startsWith("Digit")) return label;
+            const upper = label.toUpperCase();
+            return upper.length === 1 ? upper : label;
+        }
+        if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+        if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+        if (/^Numpad[0-9]$/.test(code)) return "Num " + code.slice(6);
+        return keyNames.get(code) ?? code;
+    }
+
     protected _bindings: Map<Action, string[]>;
     protected _prevent_default: boolean;
     /** @internal */
@@ -753,7 +838,8 @@ function resetControls() {
     GAMEPAD_RELEASES.length = 0;
 }
 
-function clearKeys() {
+/** Drop controls when the window loses focus or a modal message takes over. @internal */
+export function clearKeys() {
     resetControls();
     SHARED.held.clear();
     REPORTED_KEYS.clear();
@@ -766,6 +852,8 @@ function clearKeys() {
  * @internal
  */
 export function _reset() {
+    layoutRequest++;
+    layout = undefined;
     clearKeys();
     for (const keyboard of ALL_KEYBOARDS) keyboard.destroy();
     GAMEPADS_IGNORED = false;

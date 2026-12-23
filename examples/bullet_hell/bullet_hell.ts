@@ -1,4 +1,4 @@
-import { Game, eventPosition, exampleRenderer, runOnLoad } from "../shared";
+import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Starfield } from "./starfield";
 
 // A stress test: 3 ships fire spirals of bullets, keeping up to 50,000 of them on the screen, and the player (which
@@ -36,6 +36,7 @@ async function start() {
         width: WIDTH,
         height: HEIGHT,
         renderer: exampleRenderer,
+        pointerEvents: { preventScroll: true, elements: false },
         // only the bullets near the player are compared with it
         collision: new Game.CollisionDetection.SpatialPartition({
             canvasWidth: WIDTH,
@@ -78,12 +79,13 @@ async function start() {
     // the player follows the mouse (or a finger), and the bullets that hit it are gone
     let hits = 0;
 
-    Game.getCanvasContainer().addEventListener("pointermove", function (event) {
-        const position = eventPosition(event);
-
-        player.x = Math.min(Math.max(position.x, 0), WIDTH);
-        player.y = Math.min(Math.max(position.y, 0), HEIGHT);
-    });
+    function aim({ x, y, event }: Game.PointerData) {
+        if (!event.isPrimary) return;
+        player.x = Math.min(Math.max(x, 0), WIDTH);
+        player.y = Math.min(Math.max(y, 0), HEIGHT);
+    }
+    canvas.addEventListener("pointerdown", aim);
+    canvas.addEventListener("pointermove", aim);
     player.addEventListener("collision", function (data) {
         hits++;
         data.collidedWith.destroy();

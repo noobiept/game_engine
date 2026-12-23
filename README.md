@@ -7,14 +7,16 @@ A small TypeScript-first 2D game engine for browser games rendered with the HTML
 
 - **Canvas & game loop** — automatic canvas setup and a frame loop you can hook into.
 - **Drawable elements** — rectangles, circles, text, bitmaps, and sprites, and your own elements drawn through a renderer.
-- **Input & events** — keyboard, gamepad and touch actions, buffered presses and mouse events on elements.
+- **Input & events** — keyboard, gamepad and touch actions, buffered presses, mouse events and multi-pointer drags.
 - **Tweens** — animate element properties over time.
-- **Assets & sound** — preload images, audio, JSON, and text, plus sound playback.
+- **Assets & sound** — preload images, audio, JSON and text, and mix sounds in groups.
 - **Sprite animation** — frame-based animation from sprite sheets.
-- **Collision detection** — category-based collisions, with a spatial-partition mode for many elements.
+- **Collision detection** — category-based collisions, spatial partitioning, raycasts, sweeps and area queries.
 - **HTML helpers** — lightweight, styled UI helpers like buttons, menus, and messages, which work from the keyboard and with screen readers.
 
 Browse the [API reference](https://noobiept.github.io/game_engine/modules.html) or [run the examples](https://noobiept.github.io/game_engine/playground/) with Canvas 2D or WebGPU.
+
+Try [Orbit Guard](examples/orbit_guard/orbit_guard.ts) in **Games & Showcases**. Drag to aim and fire, steer with WASD or a second finger, or hold Space to auto-aim. Switch weapons with 1, 2 and 3. On a gamepad, steer with the left stick, aim and fire with the right stick, and switch weapons with the right bumper.
 
 ## Contents
 
@@ -227,6 +229,24 @@ const engine = Game.Sound.play(rumble, { pan: (2 * x) / canvas.width - 1 });
 
 The sounds pause while the page is hidden, like the game loop (see `Game.Sound.setPauseWhenHidden()`). Browsers only play audio after the player interacts with the page, so the sounds played before that (the music, when the game starts) start on the first key press, click or touch.
 
+### Sound groups
+
+After `Game.init()`, set a separate volume for music, effects or any other named group. Changes affect sounds already playing and future sounds. The volume of each sound is multiplied by the group gain and the global gain.
+
+```ts
+Game.Sound.setGroupGain("music", 0.3);
+Game.Sound.setGroupGain("effects", 0.8);
+Game.Sound.play(hit, { group: "effects", volume: 0.5 });
+
+// Keep the existing playback and crossfade controls for a streaming track.
+const track = new Audio("/music/theme.ogg");
+Game.Sound.connectMedia(track, "music");
+```
+
+Start the track with `track.play()` during a user gesture. Use same-origin or CORS-enabled media. Once connected, the browser routes the element through Web Audio for its lifetime. Call `connectMedia(track)` to send it directly to the master volume. The function returns `false` when it cannot connect.
+
+Group gains range from 0 to 1 and start at 1. Read them with `getGroupGain(name)` or restore them with `resetGroupGains()`. When audio is unavailable, the getter returns `-1` and the setter returns `false`.
+
 ## Sprites and animation
 
 A `Sprite` animates frames from a sprite sheet. Pass `{ loop: false }` to play an animation once; it emits an `animationend` event when it reaches the last frame. Add `destroyOnEnd: true` to destroy the sprite then (for one-shot effects).
@@ -274,6 +294,47 @@ Game.addElement(button);
 button.addEventListener("click", function () {
     console.log("clicked!");
 });
+```
+
+### Pointer controls
+
+Enable `pointerEvents` in `Game.init()` to handle a mouse, pen and multiple fingers through the same events. For aiming in a busy scene, skip individual hit tests with `elements: false`. Set `preventScroll: true` to disable browser panning and zooming over the game canvases.
+
+```ts
+await Game.init({
+    container: document.body,
+    width: 720,
+    height: 390,
+    pointerEvents: { elements: false, preventScroll: true },
+});
+const canvas = Game.getCanvas();
+const held = new Map<number, { x: number; y: number }>();
+canvas.addEventListener("pointerdown", ({ pointerId, x, y }) => {
+    held.set(pointerId, { x, y });
+});
+canvas.addEventListener("pointermove", ({ pointerId, x, y }) => {
+    if (held.has(pointerId)) held.set(pointerId, { x, y });
+});
+const release = ({ pointerId }: Game.PointerData) => held.delete(pointerId);
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", release);
+```
+
+With `pointerEvents: true`, the front visible element with a pointer listener receives the drag. Events reach its containers and the canvas. Each pointer stays captured until release or cancellation, even outside the canvas. Use `capture: false` to hit-test on each event. Stopping the loop, hiding the page or losing window focus cancels active drags.
+
+Use `x` and `y` for world coordinates, including layer parallax on elements, or `canvasX` and `canvasY` for screen controls. The original browser event is available as `event`. The existing mouse listeners still work, so bind each action to just one input path.
+
+### Keyboard controls
+
+For a help screen, call `await Game.Keyboard.loadLayout()` once, then use `Game.Keyboard.getKeyLabel(code)` to display each binding. The controls keep their physical positions. On an AZERTY layout the player may see Z for `KeyW`. If the browser cannot provide a layout, the loader returns `false` and the labels use US key names and arrow symbols. Call it again to refresh the layout.
+
+```ts
+const input = new Game.Input({ up: ["KeyW", "ArrowUp"], fire: "Space" });
+await Game.Keyboard.loadLayout();
+const labels = input
+    .getKeys("up")
+    .map((code) => Game.Keyboard.getKeyLabel(code));
+const fire = Game.Keyboard.getKeyLabel("Space", { Space: "Espace" });
 ```
 
 For the keyboard, name the game's actions and bind keys to them once, with `Game.Keyboard`. The game code then only asks about the actions:
@@ -401,6 +462,8 @@ tween
 tween.start();
 ```
 
+For an optional transition, pass `{ reducedMotion: "skip" }`. With reduced motion on, each `.to()` sets its final values immediately. Explicit waits retain their duration and callbacks run in order. Switching the setting on during a transition finishes that step on the next update. A tween started inside a callback waits until the next update to skip its first animation, so a repeating effect can safely restart. Ordinary tweens keep their timing.
+
 The ease function (the third argument of `to()`) changes the speed along the way. `Game.Tween.Ease` has the usual ones, the `Easing` of `@drk4/utilities` (see [easings.net](https://easings.net/) for how each one moves): `quadIn` starts slow, `quadOut` ends slow, `quadInOut` does both, and the same with `sine`, `cubic`, `quart`, `quint`, `expo` and `circ`. `backOut` and `elasticOut` go past the end value on the way (and `backIn` and `elasticIn` back from the start), and `bounceOut` bounces on it. The tween still ends on the end value (an `opacity` past `0` or `1` is drawn as `0` or `1`).
 
 Try [Tween Override](https://noobiept.github.io/game_engine/playground/#/examples/tween_override/tween_override.ts) in the playground. Click a track to interrupt a four-second slide with a half-second move. Green cancels both the slide and the pulse. Blue cancels only the slide. Red keeps both tweens running, so it jumps back to where the original slide has reached when the short move ends.
@@ -447,7 +510,19 @@ class Tower extends Game.Rectangle {
 }
 ```
 
-To aim or spin while moving, use `new Game.Movement({ element: ship, movementSpeed: 100, faceDirection: false })`. Both `moveAngle()` and `follow()` then leave the ship's rotation to the game.
+To aim or spin while moving, set `faceDirection: false`. This keeps the element's rotation independent of `moveAngle()`, `follow()` and `moveVelocity()`.
+
+```ts
+const steering = new Game.Movement({
+    element: ship,
+    movementSpeed: 100,
+    faceDirection: false,
+});
+steering.moveVelocity(80, -60); // 80 px/s to the right and 60 px/s up.
+Game.addToGameLoop((dt) => steering.logic(dt));
+```
+
+The velocity components are in the parent's coordinates. Set both to zero to stop without turning. Changing velocity leaves `movementSpeed` available for the next path, angle or follow command.
 
 For a start menu, pass `startPaused: true` to `Game.init()`. The canvas is ready for `draw()` and manual steps. Call `Game.startGameLoop()` to begin play. The first `resume` event waits for that start, even if the page becomes visible in the meantime.
 
@@ -675,7 +750,25 @@ if (fraction !== null) {
 
 Omit `drift` for a stationary target. To apply the same filters as `overlaps()`, pass `{ respectFilters: true }` as the fifth argument. Sweeps use the current collision polygons, including transformed children and 16-sided circles. Orientation and scale stay fixed during each sweep. Split a path at turns and start a new sweep after a teleport or wrap.
 
-For a piercing shot, collect the hits before applying damage, sort by fraction and use a stable ID for ties. Keep a set of targets already hit by this shot. To detect re-entry instead, compare this step's overlaps with the previous step's set. In [Swept Collisions](examples/sweep/sweep.ts), use **Next step** to compare both methods of checking the path. The same shot grazes two targets between samples and crosses another target on two consecutive updates.
+### Raycasts, piercing shots and blasts
+
+Pass an iterable of targets, including detached hitboxes. These queries leave the shapes in place and send no collision events. They check the supplied candidates, so pass nearby targets when the game already has a spatial index.
+
+```ts
+const { raycast, sweepAll, queryArea } = Game.CollisionDetection;
+const hit = raycast(start, end, enemies);
+const hits = sweepAll(shot, travel, enemies, {
+    targetDisplacement: (enemy) => enemy.travel,
+    fromEnd: true,
+});
+const nearby = queryArea(blastCircle, enemies, { respectFilters: true });
+```
+
+- `raycast` checks the finite segment from `start` to `end` in world coordinates. It returns the nearest `{ target, fraction, point }` or `null`. Starting inside a target counts at fraction 0.
+- `sweepAll` returns one hit per target in travel order. Its `point` is the projectile's world origin at impact. Equal fractions keep the order of the targets. For both `sweep` and `sweepAll`, set `fromEnd: true` when the shapes have already moved and pass the same forward displacements. Omit `targetDisplacement` for stationary targets.
+- `queryArea` returns the overlapping targets once each in input order. Both `queryArea` and `sweepAll` accept `respectFilters: true`.
+
+For a piercing shot, keep a set of targets already hit across updates. To detect re-entry, compare this step's overlaps with the previous step's set. In [Swept Collisions](examples/sweep/sweep.ts), use **Next step** to compare the two methods. [Orbit Guard](examples/orbit_guard/round.ts) uses each query for a different weapon.
 
 ### Pixel masks
 
@@ -1103,6 +1196,40 @@ The 2d context can't draw what's rendered on the GPU, so it calls the drawing's 
 
 ## Accessibility and translation
 
+### Reduced motion
+
+Read `Game.prefersReducedMotion()` even before initialization. It returns `false` if media queries are unavailable. The `reducedmotionchange` event supplies the new boolean value, even while the game is paused.
+
+```ts
+let showDebris = !Game.prefersReducedMotion();
+Game.addEventListener("reducedmotionchange", (reduce) => {
+    showDebris = !reduce;
+});
+```
+
+[Orbit Guard](examples/orbit_guard/scene.ts) hides the beam flash and moving debris while keeping the reticle, damage indicators and combat simulation. For optional transitions see [Tweens](#tweens).
+
+### Messages
+
+A `Game.Message` with buttons opens a dialog and focuses its first available button. The message body names the dialog by default. Supply a short `label` for a form or table. With `background: true` the dialog is modal, centered over the game and the game's held controls are released. Other interactive messages let the player move focus outside.
+
+```ts
+const close = new Game.Html.Button({
+    value: "Continue",
+    callback: () => message.clear(),
+});
+const message = new Game.Message({
+    container: Game.getCanvasContainer(),
+    body: "Shield restored",
+    background: true,
+    buttons: close,
+});
+```
+
+Escape dismisses the dialog and returns focus to the opener. Use `closeOnEscape: false` when the player must choose an action to continue. Opening a dialog leaves the game loop running. Messages without controls, such as timed level announcements, keep focus in the game and announce their text to screen readers.
+
+### Controls and translations
+
 The HTML helpers (`Game.Html`) work from the keyboard and with screen readers:
 
 - The buttons are `<button>` elements: the player can go to them with Tab and click them with Enter and Space, and screen readers announce them. An inactive element (`setActive(false)`) is disabled.
@@ -1199,7 +1326,7 @@ The [documentation site](https://noobiept.github.io/game_engine/) covers the [en
 
 ## Release
 
-1. Run the checks (`pnpm run format:check`, `pnpm run typecheck:all`, `pnpm run lint`, `pnpm test`, `pnpm run test:browser`, `pnpm run build`, `pnpm run site` and `pnpm run test:site`), and try the examples (`pnpm run dev`) in the different browsers. The browser tests draw the same scenes with the 2d context and with WebGPU in Chromium, and compare them (install it once with `pnpm exec playwright install --only-shell chromium`).
+1. Run the checks (`pnpm run format:check`, `pnpm run typecheck:all`, `pnpm run lint`, `pnpm test`, `pnpm run test:browser`, `pnpm run build`, `pnpm run test:input`, `pnpm run site` and `pnpm run test:site`), and try the examples (`pnpm run dev`) in the different browsers. Install the browsers once with `pnpm exec playwright install --only-shell chromium webkit`. The browser tests compare Canvas 2D and WebGPU in Chromium. The input tests use the built package in Chromium and WebKit.
 2. Update the version in `package.json` and set the version and release date in `CHANGELOG.md`, then commit the source changes.
 3. Tag the commit and push it (`git tag vX.Y.Z` and `git push origin master vX.Y.Z`).
 4. The `release` workflow stages the package on npm (with provenance), then approve it on [npmjs.com](https://www.npmjs.com/package/@drk4/game-engine) to publish it.

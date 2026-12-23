@@ -40,6 +40,7 @@ export {
 export * from "./event_dispatcher.js";
 export * from "./element.js";
 export * from "./canvas.js";
+export type { PointerAction, PointerData, PointerOptions } from "./pointer.js";
 export * from "./camera.js";
 export type { DebugOptions } from "./debug.js";
 export { Drawing2D } from "./renderer/drawing_2d.js";
@@ -66,6 +67,7 @@ export * from "./rectangle.js";
 export * from "./grid.js";
 export * from "./element_grid.js";
 export * from "./movement.js";
+export { prefersReducedMotion } from "./motion.js";
 export * from "./preload.js";
 export * from "./scrolling_bitmap.js";
 export * from "./sprite.js";

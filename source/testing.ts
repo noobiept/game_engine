@@ -151,7 +151,7 @@ export function stubAnimationFrames() {
  * (canvas, elements, collision detection), the game loop is stopped, and the game loop callbacks, the loop's
  * event listeners, the tweens, the held keys, the `Keyboard` objects and the files saved in `Game.Preload` are
  * removed. The settings (`setFps()`, `setMaxDeltaTime()`, `setFixedTimestep()`, `Sound.setPauseWhenHidden()`,
- * `Sound.setGlobalGain()`) go back to their defaults. The stubs (`stubCanvasContext()`, `stubAnimationFrames()`) are
+ * `Sound.setGlobalGain()`, `Sound.setGroupGain()`) go back to their defaults. The stubs (`stubCanvasContext()`, `stubAnimationFrames()`) are
  * kept.
  *
  * Files that are still loading aren't cancelled (with `saveGlobal`, they'd be saved in `Game.Preload` once they load),
@@ -163,6 +163,7 @@ export function resetGame() {
     Keyboard._reset();
     Sound.setPauseWhenHidden(true);
     Sound.setGlobalGain(1);
+    Sound.resetGroupGains();
 
     for (const id of Object.keys(Preload.DATA)) {
         delete Preload.DATA[id];

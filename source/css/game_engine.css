@@ -79,6 +79,32 @@ body {
 
 /* ---- Message ---- */
 
+.Game-Message-dialog {
+    position: absolute;
+    inset: var(--message-y, 50%) auto auto var(--message-x, 50%);
+    transform: translate(-50%, -50%);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    text-align: inherit;
+}
+
+.Game-Message-dialog[aria-modal="true"] {
+    position: fixed;
+}
+
+.Game-Message-dialog::backdrop {
+    background: transparent;
+}
+
+.Game-Message-dialog > .Game-Message-container {
+    position: static;
+    transform: none;
+}
+
 .Game-Message-container {
     position: absolute;
     left: 50%;

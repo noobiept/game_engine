@@ -1,6 +1,8 @@
 import { drawDebug, type DebugOptions } from "./debug.js";
 import type { Camera } from "./camera.js";
 import { Element } from "./element.js";
+import { EventDispatcher } from "./event_dispatcher.js";
+import type { PointerData, PointerAction } from "./pointer.js";
 import { takeOut } from "./element_list.js";
 import {
     _createRenderer,
@@ -51,7 +53,7 @@ export interface CanvasArgs {
  *
  * Examples -- `multiple_canvas`
  */
-export class Canvas {
+export class Canvas extends EventDispatcher {
     /** @internal */
     _canvas: HTMLCanvasElement;
     private readonly _renderer: FrameRenderer;
@@ -67,6 +69,7 @@ export class Canvas {
     updateOnLoop: boolean; // if it calls the .logic() and .draw() on the game loop (if false, then you need to call it manually)
 
     constructor(args: CanvasArgs) {
+        super();
         this._canvas = document.createElement("canvas");
         this._canvas.className = "Game-Canvas";
         const renderer = _createRenderer(this._canvas);
@@ -430,6 +433,41 @@ export class Canvas {
     clientToWorld(clientX: number, clientY: number, parallax = 1) {
         const point = this.clientToCanvas(clientX, clientY);
         return this.camera?.screenToWorld(point.x, point.y, parallax) ?? point;
+    }
+
+    /** Listen for pointer input anywhere on this canvas. Enable it with `pointerEvents` in Game.init(). */
+    override addEventListener(
+        type: PointerAction,
+        listener: (data: PointerData) => void,
+    ) {
+        return super.addEventListener(type, listener);
+    }
+
+    /** Remove one pointer listener, or all listeners for the action. */
+    override removeEventListener(
+        type: PointerAction,
+        listener?: (data: PointerData) => void,
+    ) {
+        return super.removeEventListener(type, listener);
+    }
+
+    /** The front listener under the pointer, in the same view as the drawing. @internal */
+    _pointerTarget(
+        point: Vector,
+        listens: (element: Element) => boolean,
+    ): Element | null {
+        for (let i = this._children.length - 1; i >= 0; i--) {
+            const child = this._children[i];
+            const position = this._toLayer(child, point);
+            if (!position) continue;
+            const target = child._pointerTarget(
+                position.x,
+                position.y,
+                listens,
+            );
+            if (target) return target;
+        }
+        return null;
     }
 
     /**

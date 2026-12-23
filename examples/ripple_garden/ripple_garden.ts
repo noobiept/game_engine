@@ -106,6 +106,7 @@ runOnLoad(async function () {
         height: HEIGHT,
         label: "Ripple Garden. Tap the pond or use the Ripple button to open the lilies.",
         renderer: exampleRenderer,
+        pointerEvents: { preventScroll: true, elements: false },
     });
     const canvas = Game.getCanvas();
     canvas.ambientLight = "#a0c1ee";
@@ -243,33 +244,26 @@ runOnLoad(async function () {
         }
     }
 
-    const field = canvas.getHtmlCanvasElement();
-    field.style.touchAction = "none";
-    field.style.cursor = "crosshair";
-    let lastDrop = 0;
-    function touch(event: PointerEvent) {
-        const rect = field.getBoundingClientRect();
-        const x = ((event.clientX - rect.left) * WIDTH) / rect.width;
-        const y = ((event.clientY - rect.top) * HEIGHT) / rect.height;
+    canvas.getHtmlCanvasElement().style.cursor = "crosshair";
+    const lastDrop = new Map<number, number>();
+    function touch({ x, y, pointerId }: Game.PointerData) {
         if (canvas.isInCanvas(x, y)) {
             drop(x, y);
-            lastDrop = water.time;
+            lastDrop.set(pointerId, water.time);
         }
     }
-    field.addEventListener("pointerdown", (event) => {
-        if (event.button === 0) {
-            field.setPointerCapture(event.pointerId);
-            touch(event);
-        }
+    canvas.addEventListener("pointerdown", (data) => {
+        if (data.event.button === 0) touch(data);
     });
-    field.addEventListener("pointermove", (event) => {
-        if (
-            field.hasPointerCapture(event.pointerId) &&
-            water.time - lastDrop > 0.16
-        ) {
-            touch(event);
-        }
+    canvas.addEventListener("pointermove", (data) => {
+        const last = lastDrop.get(data.pointerId);
+        if (last !== undefined && water.time - last > 0.16) touch(data);
     });
+    function release({ pointerId }: Game.PointerData) {
+        lastDrop.delete(pointerId);
+    }
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
 
     Game.addToGameLoop((dt) => {
         water.time += dt;

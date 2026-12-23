@@ -45,6 +45,7 @@ function describe(f: Fighter) {
 }
 
 runOnLoad(async function () {
+    const layout = Game.Keyboard.loadLayout();
     const assets = "../assets/iron_clash/";
     const images = new Game.Preload();
     await images.loadManifest(
@@ -59,6 +60,7 @@ runOnLoad(async function () {
         assets,
     );
 
+    await layout;
     const root = document.createElement("main");
     root.id = "iron-clash";
     document.body.append(root);

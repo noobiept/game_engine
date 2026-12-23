@@ -397,6 +397,27 @@ export class Container extends Element {
         return all;
     }
 
+    /** @internal */
+    override _pointerTarget(
+        x: number,
+        y: number,
+        listens: (element: Element) => boolean,
+        ancestor?: Element,
+    ): Element | null {
+        if (!this.visible || this._destroyed) return null;
+        const listener = listens(this) ? this : ancestor;
+        for (let i = this._children.length - 1; i >= 0; i--) {
+            const target = this._children[i]._pointerTarget(
+                x,
+                y,
+                listens,
+                listener,
+            );
+            if (target) return target;
+        }
+        return null;
+    }
+
     /**
      * The front child under the mouse that listens to the event gets it (and it reaches this container through it).
      * When no child listens to it, this container gets it if the mouse is over one of its children.

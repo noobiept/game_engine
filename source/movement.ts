@@ -5,7 +5,7 @@ import * as Game from "./game.js";
 export interface MovementArgs {
     element: Element;
     movementSpeed: number;
-    /** Turn the element when calling moveAngle() or following a target. Defaults to true. */
+    /** Turn the element when using moveAngle(), moveVelocity() or follow(). Defaults to true. */
     faceDirection?: boolean;
 }
 
@@ -209,11 +209,47 @@ export class Movement {
             angle = (Math.PI / 180) * angle;
         }
 
+        this.startVelocity(
+            Math.cos(angle) * this.movementSpeed,
+            Math.sin(angle) * this.movementSpeed,
+            angle,
+            callback,
+        );
+    }
+
+    /**
+     * Move at (x, y) pixels per second in the element's parent coordinates.
+     * Zero velocity stops without turning. The configured movementSpeed is
+     * kept for the next moveAngle(), path or follow(). As with moveAngle(),
+     * the optional callback runs when the element is outside the canvas.
+     */
+    moveVelocity(x: number, y: number, callback?: () => any) {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) {
+            throw new RangeError("Velocity components must be finite.");
+        }
+        if (x === 0 && y === 0) {
+            this.stop();
+            return;
+        }
+        if (this._movement_state !== MovementState.angle) this.stop();
+        this.startVelocity(
+            x,
+            y,
+            this.faceDirection ? Math.atan2(y, x) : 0,
+            callback,
+        );
+    }
+
+    private startVelocity(
+        x: number,
+        y: number,
+        angle: number,
+        callback?: () => any,
+    ) {
         this._movement_state = MovementState.angle;
         this._is_moving = true;
-
-        this._move_x = Math.cos(angle) * this.movementSpeed;
-        this._move_y = Math.sin(angle) * this.movementSpeed;
+        this._move_x = x;
+        this._move_y = y;
 
         if (this.faceDirection && this._element !== null) {
             this._element.rotation = angle;

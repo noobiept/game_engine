@@ -42,12 +42,25 @@ class Controls extends Game.Keyboard<"jump"> {
 }
 
 const controls = new Game.Input({ left: "KeyA" }, { requireFreshPress: true });
+const reduced: boolean = Game.prefersReducedMotion();
+Game.addEventListener("reducedmotionchange", (reduce: boolean) => {});
+new Game.Tween({ x: 0 }, { reducedMotion: "skip" }).to({ x: 1 }, 2);
+const loadedLayout: Promise<boolean> = Game.Keyboard.loadLayout();
+const fireLabel: string = Game.Keyboard.getKeyLabel("Space", {
+    Space: "Espace",
+});
+new Game.Movement({
+    element: new Game.Container(),
+    movementSpeed: 100,
+    faceDirection: false,
+}).moveVelocity(-80, 60);
 controls.clear();
 const initArgs: Game.InitArgs = {
     container: document.body,
     width: 320,
     height: 200,
     startPaused: true,
+    pointerEvents: { preventScroll: true, elements: false },
 };
 // Existing loop listeners can take optional arguments when called by the game.
 const pause = (mute = false) => mute;
@@ -75,6 +88,29 @@ const overlap: boolean = shot.overlaps(target, options);
 new Game.Movement({ element: target, movementSpeed: 30, faceDirection: false });
 
 const canvas = Game.getCanvas();
+canvas.addEventListener("pointermove", (data) => {
+    const p: Game.PointerData = data;
+    const input: PointerEvent = p.event;
+    shot.setPosition(p.x, p.y);
+});
+const targets = new Set([target]);
+const path = { x: 12, y: 0 };
+const ray: Game.CollisionDetection.CastHit<Game.Circle> | null =
+    Game.CollisionDetection.raycast(shot, target, targets);
+const hits = Game.CollisionDetection.sweepAll(shot, path, targets, {
+    fromEnd: true,
+    targetDisplacement: (enemy) => ({ x: enemy.deltaX, y: enemy.deltaY }),
+});
+const radius: number = hits[0].target.radius;
+const nearby: Game.Circle[] = Game.CollisionDetection.queryArea(
+    shot,
+    targets,
+    options,
+);
+Game.Sound.setGroupGain("music", 0.5);
+const level: number = Game.Sound.getGroupGain("music");
+Game.Sound.play(Game.Preload.requireAudio("laser"), { group: "effects" });
+Game.Sound.connectMedia(document.createElement("audio"), "music");
 const info: Game.RendererInfo = canvas.getRenderer();
 canvas.draw((frame) => frame.fillRect(0, 0, 10, 10, "red"));
 canvas.collectStats = true;

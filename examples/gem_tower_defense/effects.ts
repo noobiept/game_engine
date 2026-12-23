@@ -65,7 +65,7 @@ export function chain(
 
         line.rotation = Math.atan2(to.y - from.y, to.x - from.x);
         world.effects.addChild(line);
-        new Game.Tween(line)
+        new Game.Tween(line, { reducedMotion: "skip" })
             .to({ opacity: 0 }, 0.3)
             .call(() => line.destroy())
             .start();

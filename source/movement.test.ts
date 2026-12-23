@@ -31,6 +31,38 @@ function run(movement: Movement, seconds: number, delta = 0.01) {
     }
 }
 
+describe("Movement.moveVelocity()", () => {
+    test("uses signed pixels per second, stops without turning and keeps the configured speed", () => {
+        const { element, movement } = makeUnit(10, 20);
+        movement.moveVelocity(-60, 80);
+        movement.logic(0.25);
+        expect([element.x, element.y]).toEqual([-5, 40]);
+        expect(element.rotation).toBeCloseTo(Math.atan2(80, -60));
+        movement.moveVelocity(0, 0);
+        movement.logic(1);
+        expect([element.x, element.y]).toEqual([-5, 40]);
+        expect(element.rotation).toBeCloseTo(Math.atan2(80, -60));
+        movement.moveVelocity(-24, 0);
+        movement.moveAngle(0);
+        movement.logic(1);
+        expect(element.x).toBe(95);
+    });
+
+    test("replaces a path, respects independent aiming and rejects invalid motion before changing course", () => {
+        const { element, movement } = makeUnit();
+        const done = vi.fn();
+        movement.moveTo(30, 40, done);
+        element.rotation = 1.3;
+        movement.faceDirection = false;
+        movement.moveVelocity(0, -140);
+        expect(() => movement.moveVelocity(Infinity, 0)).toThrow(RangeError);
+        expect(() => movement.moveVelocity(1, NaN)).toThrow(RangeError);
+        movement.logic(0.5);
+        expect([element.x, element.y, element.rotation]).toEqual([0, -70, 1.3]);
+        expect(done).not.toHaveBeenCalled();
+    });
+});
+
 describe("Movement.moveTo()", function () {
     test("moves towards the destination at the movement speed, and stops there", function () {
         const { element, movement } = makeUnit(0, 0);

@@ -130,6 +130,7 @@ runOnLoad(async function () {
             body = [range, text, boolean, twoState];
 
             const message4 = new Game.Message({
+                label: "Configuration",
                 body: body,
                 container: container,
                 background: true,

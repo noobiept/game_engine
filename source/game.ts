@@ -2,6 +2,8 @@ import { CollisionDetectionAlgorithm } from "./collision-detection/collision_det
 import { Element } from "./element.js";
 import { EventDispatcher } from "./event_dispatcher.js";
 import * as Keyboard from "./keyboard.js";
+import { motionQuery, resetMotionQuery } from "./motion.js";
+import { listenForPointers, type PointerOptions } from "./pointer.js";
 import * as Utilities from "@drk4/utilities";
 import * as CollisionDetection from "./collision-detection/collision_detection.js";
 import * as Sound from "./sound.js";
@@ -58,11 +60,24 @@ export interface GameEvents {
     resume: void; // the loop is running again (the page is visible again, `startGameLoop()`, or `init()`)
     /** Automatic WebGPU recovery failed. The original device's loss information is supplied. */
     webgpuerror: GPUDeviceLostInfo;
+    /** The player's system preference changed. True means reduce decorative motion. */
+    reducedmotionchange: boolean;
 }
 
 const ALL_CANVAS: Canvas[] = [];
 const EVENTS = new EventDispatcher();
+let motionListener: MediaQueryList | undefined;
+
+function onMotionChange(event: MediaQueryListEvent) {
+    EVENTS.dispatchEvent("reducedmotionchange", event.matches);
+}
+
+function stopWatchingMotion() {
+    motionListener?.removeEventListener("change", onMotionChange);
+    motionListener = undefined;
+}
 let CANVAS_CONTAINER: HTMLDivElement;
+let pointers: ReturnType<typeof listenForPointers> | undefined;
 let INITIALIZED = false;
 let detachGPUListener: (() => void) | undefined;
 let INIT_ID = 0; // goes up with each `init()`, so only the last one sets up the game
@@ -97,6 +112,8 @@ const TO_BE_DESTROYED: Element[] = [];
 let DESTROY_SCHEDULED = false;
 
 export interface InitArgs extends CanvasArgs {
+    /** Enable pointer events on canvases and elements. Pass true for drag capture with normal page scrolling. */
+    pointerEvents?: boolean | PointerOptions;
     /** Keep the loop stopped until startGameLoop(), even if the page becomes visible. */
     startPaused?: boolean;
     container: HTMLElement; // the canvas is appended to this html element
@@ -163,6 +180,13 @@ export async function init(args: InitArgs) {
     // set up the collision detection first, so it's ready when elements are added
     CollisionDetection.init(args.collision);
 
+    if (args.pointerEvents) {
+        pointers = listenForPointers(
+            CANVAS_CONTAINER,
+            ALL_CANVAS,
+            args.pointerEvents === true ? {} : args.pointerEvents,
+        );
+    }
     addCanvas(canvas);
 
     Sound.init();
@@ -196,6 +220,8 @@ function prepareCanvas(options: CanvasArgs, backend: RendererBackend) {
  * Undo what `init()` did, so it can be initialized again.
  */
 function teardown() {
+    pointers?.destroy();
+    pointers = undefined;
     detachGPUListener?.();
     detachGPUListener = undefined;
     pauseLoop();
@@ -222,6 +248,8 @@ function teardown() {
 export function _reset() {
     // no `pause` event for this
     EVENTS.removeAllEventListeners();
+    stopWatchingMotion();
+    resetMotionQuery();
 
     if (INITIALIZED) {
         teardown();
@@ -291,6 +319,7 @@ export function isGameLoopRunning() {
  * - `resume` -- the loop is running again: the page is visible again, or `startGameLoop()` was called (and when
  *   `init()` starts it).
  * - `webgpuerror` -- replacing a lost device failed. The game can pause and offer a restart with Canvas 2D.
+ * - `reducedmotionchange` -- the player changed the system motion preference. Receives the new boolean value.
  *
  * Pause and resume listeners run after the loop changes state. Listeners are kept when `init()` is called again.
  *
@@ -305,7 +334,12 @@ export function addEventListener<K extends keyof GameEvents>(
         ? () => any
         : (data: GameEvents[K]) => any,
 ) {
-    return EVENTS.addEventListener(type, listener);
+    const added = EVENTS.addEventListener(type, listener);
+    if (added && type === "reducedmotionchange" && !motionListener) {
+        motionListener = motionQuery();
+        motionListener?.addEventListener("change", onMotionChange);
+    }
+    return added;
 }
 
 /**
@@ -319,7 +353,11 @@ export function removeEventListener<K extends keyof GameEvents>(
         ? () => any
         : (data: GameEvents[K]) => any,
 ) {
-    return EVENTS.removeEventListener(type, listener);
+    const removed = EVENTS.removeEventListener(type, listener);
+    if (type === "reducedmotionchange" && !EVENTS.hasListeners(type)) {
+        stopWatchingMotion();
+    }
+    return removed;
 }
 
 function resumeLoop() {
@@ -340,6 +378,7 @@ function resumeLoop() {
 }
 
 function pauseLoop() {
+    pointers?.cancelAll();
     if (ANIMATION_ID !== null) {
         window.cancelAnimationFrame(ANIMATION_ID);
         ANIMATION_ID = null;
@@ -571,6 +610,7 @@ export function addCanvas(canvas: Canvas, position?: number) {
     const previous = ALL_CANVAS[position];
 
     ALL_CANVAS.splice(position, 0, canvas);
+    if (pointers?.preventScroll) canvas._canvas.style.touchAction = "none";
 
     if (previous) {
         CANVAS_CONTAINER.insertBefore(canvas._canvas, previous._canvas);

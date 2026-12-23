@@ -90,6 +90,7 @@
         "test:unit": "vitest run --project unit",
         "test:types": "tsc --ignoreConfig --strict --noEmit --module nodenext tests/package.mts && tsc --ignoreConfig --strict --noEmit --module esnext --moduleResolution bundler tests/package.mts",
         "test:browser": "vitest run --project browser",
+        "test:input": "node scripts/test-input.mjs",
         "test:site": "node scripts/test-site.mjs",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",

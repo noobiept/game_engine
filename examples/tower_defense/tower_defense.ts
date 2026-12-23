@@ -340,6 +340,7 @@ Main.gameOver = function () {
         });
         const message = new Game.Message({
             body: "Game Over!",
+            closeOnEscape: false,
             container: container,
             background: true,
             buttons: button,

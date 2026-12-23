@@ -1,0 +1,176 @@
+.OrbitGuard {
+    width: min(100%, 720px);
+    margin-inline: auto;
+    background: #0b1425;
+    color: #c6d6ed;
+    font:
+        14px/1.4 system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    --edge: #273755;
+    --mint: #5ff4dd;
+}
+.OrbitGuard header,
+.OrbitGuard nav,
+.OrbitGuard footer,
+.OrbitGuard label,
+.OrbitGuard strong {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.OrbitGuard header {
+    padding: 16px 20px;
+    gap: clamp(12px, 4vw, 32px);
+    border-bottom: 1px solid var(--edge);
+}
+.OrbitGuard strong {
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: -0.5px;
+    color: #f3fcff;
+    margin-right: auto;
+}
+.OrbitGuard i {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--mint), #2893b3);
+}
+.OrbitGuard i::after {
+    content: "";
+    position: absolute;
+    inset: 5px -6px;
+    border: 1.5px solid var(--mint);
+    border-radius: 50%;
+    transform: rotate(-32deg);
+}
+.OrbitGuard header span {
+    color: #91a6c7;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.OrbitGuard header b {
+    color: white;
+    letter-spacing: 0.3px;
+    font-size: 16px;
+    margin-left: 5px;
+    text-transform: none;
+}
+.OrbitGuard header .hull {
+    color: var(--mint);
+}
+.OrbitGuard canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    cursor: crosshair;
+}
+.OrbitGuard canvas:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: -2px;
+}
+.OrbitGuard nav {
+    border-top: 1px solid var(--edge);
+    padding: 15px 18px 0;
+}
+.OrbitGuard button {
+    border: 1px solid #364969;
+    background: #15223a;
+    border-radius: 8px;
+    padding: 10px 0;
+    flex: 1;
+    color: #e4f1ff;
+    font:
+        600 14px system-ui,
+        sans-serif;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.OrbitGuard button:hover {
+    background: #233654;
+}
+.OrbitGuard button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+.OrbitGuard button[aria-pressed]::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+.OrbitGuard button[aria-pressed="true"] {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, #0b1425);
+}
+.OrbitGuard .launch {
+    margin-left: 5%;
+    background: var(--mint);
+    border-color: transparent;
+    color: #08212b;
+}
+.OrbitGuard .launch:hover {
+    background: #b7ffed;
+}
+.OrbitGuard p {
+    color: #b9cbe3;
+    margin: 12px 12px 14px;
+}
+.OrbitGuard footer {
+    border-top: 1px solid var(--edge);
+    justify-content: center;
+    gap: clamp(12px, 6vw, 42px);
+    padding: 12px;
+    font-size: 13px;
+}
+.OrbitGuard input {
+    width: min(23vw, 136px);
+    accent-color: var(--mint);
+    margin: 0;
+}
+@media (max-width: 560px) {
+    .OrbitGuard header {
+        padding: 10px 12px;
+        gap: 11px;
+    }
+    .OrbitGuard strong {
+        font-size: 15px;
+        gap: 7px;
+    }
+    .OrbitGuard header b {
+        display: block;
+        font-size: 14px;
+        margin: 0;
+    }
+    .OrbitGuard header span {
+        font-size: 9px;
+    }
+    .OrbitGuard nav {
+        padding: 10px 8px 0;
+        gap: 5px;
+    }
+    .OrbitGuard button {
+        font-size: 13px;
+    }
+    .OrbitGuard button[aria-pressed]::before {
+        margin-right: 4px;
+        width: 5px;
+        height: 5px;
+    }
+    .OrbitGuard .launch {
+        margin-left: 1%;
+    }
+    .OrbitGuard p {
+        font-size: 12px;
+    }
+    .OrbitGuard label {
+        gap: 4px;
+    }
+}

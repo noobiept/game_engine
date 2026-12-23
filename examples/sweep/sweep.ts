@@ -129,6 +129,7 @@ function lane(top: number, swept: boolean) {
     }
 
     // The first target overlaps twice. Two grazes fall between samples, and one target is out of reach.
+    const labels = new Map<Game.Circle, Game.Text>();
     const targets = [
         [80, 0],
         [200, 14],
@@ -152,7 +153,8 @@ function lane(top: number, swept: boolean) {
             fontSize: 17,
         });
         canvas.addChild(shape, label);
-        return { shape, label };
+        labels.set(shape, label);
+        return shape;
     });
     const shot = new Game.Rectangle({
         x: START,
@@ -170,25 +172,19 @@ function lane(top: number, swept: boolean) {
         trail.visible = swept;
         trail.x = shot.x + TRAVEL.x / 2;
         trail.resetInterpolation();
-        if (!swept) shot.addToPosition(TRAVEL.x, TRAVEL.y);
-        const contacts = [];
-        for (const { shape, label } of targets) {
-            if (hits.has(shape)) continue;
-            const time = swept
-                ? Game.CollisionDetection.sweep(shot, TRAVEL, shape)
-                : shot.overlaps(shape)
-                  ? 1
-                  : null;
-            if (time !== null) contacts.push({ shape, label, time });
-        }
-        if (swept) shot.addToPosition(TRAVEL.x, TRAVEL.y);
+        shot.addToPosition(TRAVEL.x, TRAVEL.y);
         shot.resetInterpolation(); // show the exact sampled pose
-        for (const { shape, label } of contacts.sort(
-            (a, b) => a.time - b.time,
-        )) {
+        const contacts = swept
+            ? Game.CollisionDetection.sweepAll(shot, TRAVEL, targets, {
+                  fromEnd: true,
+              }).map((hit) => hit.target)
+            : Game.CollisionDetection.queryArea(shot, targets);
+        for (const shape of contacts) {
+            if (hits.has(shape)) continue;
             hits.add(shape);
             shape.color = color;
-            label.text = String(hits.size);
+            const label = labels.get(shape);
+            if (label) label.text = String(hits.size);
         }
     }
     function reset() {
@@ -196,7 +192,7 @@ function lane(top: number, swept: boolean) {
         shot.x = START;
         shot.resetInterpolation();
         trail.visible = false;
-        for (const { shape, label } of targets) {
+        for (const [shape, label] of labels) {
             shape.color = READY;
             label.text = "";
         }

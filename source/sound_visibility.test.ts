@@ -177,9 +177,11 @@ describe("Sound while the page is hidden", function () {
         const { resetGame } = await import("./testing");
 
         Sound.setGlobalGain(0.2);
+        Sound.setGroupGain("effects", 0);
         resetGame();
 
         expect(Sound.getGlobalGain()).toBe(1);
+        expect(Sound.getGroupGain("effects")).toBe(1);
     });
 
     test("play() returns null for something that isn't an audio buffer (a file that failed to load)", async function () {
@@ -301,4 +303,54 @@ describe("Sound before the user interacts with the page", function () {
         ctx.finishResume();
         expect(ctx.state).toBe("running");
     });
+});
+
+test("group gains work before playback and keep the previous mix on invalid input", async () => {
+    const { Sound } = await initSound();
+    expect(Sound.getGroupGain("music")).toBe(1);
+    expect(Sound.setGroupGain("music", 0.4)).toBe(true);
+    for (const gain of [NaN, Infinity, -1, 1.1]) {
+        expect(Sound.setGroupGain("music", gain)).toBe(false);
+        expect(Sound.setGlobalGain(gain)).toBe(false);
+    }
+    expect(Sound.getGroupGain("music")).toBe(0.4);
+    expect(Sound.getGlobalGain()).toBe(1);
+    expect(Sound.getGroupGain("effects")).toBe(1);
+});
+
+test("an HTML track can change groups without restarting or losing its own fade", async () => {
+    const { Sound, ctx } = await initSound();
+    const source = { connect: vi.fn(), disconnect: vi.fn() };
+    const create = vi.fn(() => source);
+    Object.assign(ctx, { createMediaElementSource: create });
+    const track = document.createElement("audio");
+    track.volume = 0.6;
+    Sound.setGroupGain("music", 0.25);
+    expect(Sound.connectMedia(track, "music")).toBe(true);
+    const music = source.connect.mock.calls[0][0];
+    expect(music.gain.value).toBe(0.25);
+    Sound.setGroupGain("music", 0);
+    expect(music.gain.value).toBe(0);
+    expect(track.volume).toBe(0.6);
+    expect(Sound.connectMedia(track, "effects")).toBe(true);
+    const effects = source.connect.mock.calls[1][0];
+    expect(effects).not.toBe(music);
+    Sound.setGroupGain("effects", 0.8);
+    expect(effects.gain.value).toBe(0.8);
+    expect(Sound.connectMedia(track)).toBe(true);
+    expect(source.connect.mock.calls[2][0].gain.value).toBe(1);
+    expect(source.disconnect).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledExactlyOnceWith(track);
+    create.mockImplementation(() => {
+        throw new Error("already connected");
+    });
+    expect(Sound.connectMedia(document.createElement("audio"))).toBe(false);
+});
+
+test("groups are safe when audio is unavailable", async () => {
+    vi.resetModules();
+    const Sound = await import("./sound");
+    expect(Sound.setGroupGain("music", 0)).toBe(false);
+    expect(Sound.getGroupGain("music")).toBe(-1);
+    expect(Sound.connectMedia(document.createElement("audio"))).toBe(false);
 });

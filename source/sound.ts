@@ -31,6 +31,9 @@
 
 let CTX: AudioContext | null = null;
 let GLOBAL_GAIN: GainNode | null = null;
+const GROUPS = new Map<string, GainNode>();
+// A media element can only have one Web Audio source, including across game restarts.
+const MEDIA = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
 let PAUSE_WHEN_HIDDEN = true;
 let RESUME_WHEN_VISIBLE = false; // the audio context was suspended (or kept suspended) because the page is hidden
 let WAITING_FOR_GESTURE = false; // the audio context is suspended until the user interacts with the page (autoplay)
@@ -209,6 +212,8 @@ export function decodeAudio(
 export interface PlayOptions {
     loop?: boolean;
     volume?: number; // value between 0 and 1
+    /** Optional shared volume set by Sound.setGroupGain(), for example "music" or "effects". */
+    group?: string;
     /**
      * How fast it plays, which changes its pitch too: `2` is twice as fast and an octave higher (`1` by default).
      * A slightly different one each time keeps a sound that's often repeated from getting boring.
@@ -225,7 +230,7 @@ export interface PlayOptions {
  * Play a sound.
  *
  * @param audioBuffer The audio buffer of the sound we want to play.
- * @param options Optional playback options (loop, per-sound volume, rate and pan).
+ * @param options Optional playback options (loop, per-sound volume, group, rate and pan).
  * @return A `SoundInstance` you can use to control the playback, or `null` if it wasn't possible to play the sound
  *         (audio isn't available, or `audioBuffer` isn't an audio buffer, like for a file that failed to load).
  */
@@ -234,7 +239,72 @@ export function play(audioBuffer: AudioBuffer, options?: PlayOptions) {
         return null;
     }
 
-    return new SoundInstance(CTX, GLOBAL_GAIN, audioBuffer, options);
+    return new SoundInstance(
+        CTX,
+        output(CTX, GLOBAL_GAIN, options?.group),
+        audioBuffer,
+        options,
+    );
+}
+
+function output(ctx: AudioContext, master: GainNode, group?: string) {
+    if (group === undefined) return master;
+    let node = GROUPS.get(group);
+    if (!node) {
+        node = ctx.createGain();
+        node.connect(master);
+        GROUPS.set(group, node);
+    }
+    return node;
+}
+
+/**
+ * Route a streaming audio or video element through the game's mixer. Its play, pause and volume controls
+ * still work. Use same-origin or CORS-enabled media. The browser keeps the element on Web Audio for life.
+ * Call again to change groups, or omit the group to route directly to the global gain.
+ * Returns false when audio is unavailable or the element already belongs to another Web Audio source.
+ */
+export function connectMedia(element: HTMLMediaElement, group?: string) {
+    if (!CTX || !GLOBAL_GAIN) return false;
+    let source = MEDIA.get(element);
+    if (source) {
+        source.disconnect();
+    } else {
+        try {
+            source = CTX.createMediaElementSource(element);
+        } catch {
+            return false;
+        }
+        MEDIA.set(element, source);
+    }
+    source.connect(output(CTX, GLOBAL_GAIN, group));
+    resumeContext(CTX);
+    return true;
+}
+
+/**
+ * Change the volume of current and future sounds in a named group. The effective volume is the sound's
+ * own volume times the group gain times the global gain. Returns false for an invalid gain or unavailable audio.
+ */
+export function setGroupGain(group: string, gain: number) {
+    if (!CTX || !GLOBAL_GAIN || !validGain(gain)) return false;
+    output(CTX, GLOBAL_GAIN, group).gain.value = gain;
+    return true;
+}
+
+/** The group's gain, initially 1, or -1 if audio is unavailable. */
+export function getGroupGain(group: string) {
+    if (!CTX || !GLOBAL_GAIN) return -1;
+    return GROUPS.get(group)?.gain.value ?? 1;
+}
+
+/** Restore all groups to full volume, preserving the global and per-sound volumes. */
+export function resetGroupGains() {
+    for (const node of GROUPS.values()) node.gain.value = 1;
+}
+
+function validGain(gain: number) {
+    return Number.isFinite(gain) && gain >= 0 && gain <= 1;
 }
 
 /**
@@ -260,7 +330,7 @@ export function isAudioBuffer(value: unknown): value is AudioBuffer {
  * @return If the gain was set or not.
  */
 export function setGlobalGain(gain: number) {
-    if (!CTX || !GLOBAL_GAIN || gain < 0 || gain > 1) {
+    if (!CTX || !GLOBAL_GAIN || !validGain(gain)) {
         return false;
     }
 
@@ -306,7 +376,7 @@ function validRate(rate: number) {
  *
  * Web audio source nodes are one-shot (can only be started once), so `pause()`/`resume()`
  * work by remembering the played offset and creating a new source node when resuming.
- * Each instance owns its own gain node (feeding the global/master gain), so its volume
+ * Each instance owns its own gain node (feeding its group or the global gain), so its volume
  * can be controlled independently from the other sounds.
  */
 export class SoundInstance {

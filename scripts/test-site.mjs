@@ -82,6 +82,10 @@ try {
     // Advance the examples explicitly so that slow frames don't affect the checks.
     await page.clock.install({ time: new Date(0) });
     await page.clock.pauseAt(new Date(1000));
+    await run("orbit_guard");
+    await checkOrbitGuard(page);
+    await run("orbit_guard");
+    await checkOrbitGuardKeyboard(page);
     await run("culling");
     await checkCulling(page);
     await run("iron_clash");
@@ -101,6 +105,8 @@ try {
     await checkInteractiveExamples(page, run);
     await checkReplay(page, run);
     await page.setViewportSize({ width: 800, height: 662 });
+    await run("message");
+    await checkMessage(page);
     await run("grid");
     await checkGrid(page);
     await run("tween");
@@ -131,6 +137,171 @@ async function checkPlaygroundFocus(page) {
     await page.locator("#status").getByText("Drawn with").waitFor();
     assert.ok(await snake.evaluate((el) => el === document.activeElement));
     console.log("Checked that the playground gives the keys to the example.");
+}
+
+async function checkMessage(page) {
+    const open = page.getByRole("button", { name: "With buttons" });
+    await open.waitFor();
+    await page.evaluate(() => {
+        document.body.style.height = "1400px";
+        const host = document.getElementById("Game-canvasContainer");
+        host.style.width = "400px";
+        host.style.margin = "80px 0 0 24px";
+    });
+    await open.press("Enter");
+    const dialog = page.getByRole("dialog", { name: /Nice message/ });
+    await dialog.waitFor();
+    for (const offset of [0, 65]) {
+        await page.evaluate(async (top) => {
+            if (window.scrollY === top) return;
+            const scrolled = new Promise((resolve) =>
+                window.addEventListener("scroll", () => resolve(), {
+                    once: true,
+                }),
+            );
+            window.scrollTo(0, top);
+            await scrolled;
+        }, offset);
+        const canvas = await page.locator("canvas").boundingBox();
+        const box = await dialog.boundingBox();
+        assert.ok(
+            Math.abs(box.x + box.width / 2 - canvas.x - canvas.width / 2) < 2,
+        );
+        assert.ok(
+            Math.abs(box.y + box.height / 2 - canvas.y - canvas.height / 2) < 4,
+        );
+    }
+    await page.keyboard.press("Escape");
+    assert.ok(await dialog.isHidden());
+    assert.ok(
+        await open.evaluate((button) => document.activeElement === button),
+    );
+    console.log(
+        "Checked keyboard dismissal and placement of messages over a scrolling game.",
+    );
+}
+
+async function checkOrbitGuard(page) {
+    await page.getByRole("button", { name: "Launch" }).waitFor();
+    await page.clock.runFor(64);
+    assert.ok(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    await page.keyboard.press("2");
+    await page.clock.runFor(48);
+    assert.equal(
+        await page.locator('button[aria-pressed="true"]').innerText(),
+        "Rail",
+    );
+
+    // The first two drones line up diagonally from the ship, even on a scaled canvas.
+    const box = await page.locator("canvas").boundingBox();
+    await page.mouse.click(box.x + box.width * 0.83, box.y + box.height * 0.19);
+    await page.clock.runFor(96);
+    assert.equal(await page.locator(".score").textContent(), "0200");
+    await page.keyboard.press("p");
+    await page.clock.runFor(1200);
+    assert.equal(await page.locator(".launch").textContent(), "Resume");
+    assert.equal(await page.locator(".time").textContent(), "30s");
+    await page.keyboard.down("Space");
+    await page.clock.runFor(1350);
+    await page.keyboard.up("Space");
+    assert.equal(await page.locator(".score").textContent(), "0400");
+    assert.equal(await page.locator(".time").textContent(), "29s");
+    console.log(
+        "Checked Orbit Guard aiming, pause and auto-fire at phone width.",
+    );
+}
+
+async function checkOrbitGuardKeyboard(page) {
+    const canvas = page.locator("canvas");
+    const launch = page.locator(".launch");
+    const music = page.getByRole("slider", { name: "Music volume" });
+    const focused = (locator) =>
+        locator.evaluate((el) => el === document.activeElement);
+    await launch.waitFor();
+    await page.clock.runFor(64);
+
+    // Reach Launch by keyboard. Space must fire rather than click Pause on release.
+    await page.getByRole("button", { name: "Burst" }).focus();
+    await page.keyboard.press("Tab");
+    assert.ok(await focused(launch));
+    await page.keyboard.press("Enter");
+    await page.keyboard.down("Space");
+    await page.clock.runFor(200);
+    await page.keyboard.up("Space");
+    await page.clock.runFor(64);
+    assert.equal(await launch.textContent(), "Pause");
+    assert.equal(await page.locator(".score").textContent(), "0200");
+
+    // A mouse adjustment should leave movement and weapon keys available.
+    const slider = await music.boundingBox();
+    await page.mouse.click(
+        slider.x + slider.width / 2,
+        slider.y + slider.height / 2,
+    );
+    await page.keyboard.press("2");
+    const cockpit = await pixel(canvas, 360, 195);
+    // The ship turns as it tracks enemies, and each input can straddle a
+    // physics step. Look for the cockpit near the expected position.
+    async function checkShipAt(x) {
+        const row = await canvas.evaluate(
+            (el, x) =>
+                Array.from(
+                    el.getContext("2d").getImageData(x - 12, 195, 25, 1).data,
+                ),
+            x,
+        );
+        assert.ok(
+            row.some(
+                (_, i) =>
+                    i % 4 === 0 && cockpit.every((v, c) => row[i + c] === v),
+            ),
+            `Expected the ship near x = ${x}`,
+        );
+    }
+    await page.keyboard.down("d");
+    await page.clock.runFor(250);
+    await music.focus();
+    await page.keyboard.up("d");
+    assert.equal(
+        await page.locator('[aria-pressed="true"]').innerText(),
+        "Rail",
+    );
+    await checkShipAt(406);
+
+    // Keyboard adjustments keep their native arrow keys. Escape returns to the game.
+    const volume = Number(await music.inputValue());
+    await page.keyboard.press("ArrowRight");
+    assert.equal(Number(await music.inputValue()), volume + 1);
+    assert.ok(await focused(music));
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(300);
+    assert.ok(await focused(canvas));
+    assert.equal(await launch.textContent(), "Pause");
+    await checkShipAt(406);
+    assert.equal(await page.locator(".score").textContent(), "0200");
+
+    // At 185 px/s a quarter second moves the ship about 46 pixels. Hold
+    // ArrowLeft throughout a reversal and a pause, without pressing it again.
+    await page.keyboard.down("ArrowLeft");
+    await page.clock.runFor(250);
+    await checkShipAt(360);
+    await page.keyboard.down("d");
+    await page.clock.runFor(250);
+    await checkShipAt(406);
+    await page.keyboard.up("d");
+    await page.keyboard.press("p");
+    await page.clock.runFor(120);
+    assert.equal(await launch.textContent(), "Resume");
+    await checkShipAt(406);
+    await page.keyboard.press("p");
+    await page.clock.runFor(266);
+    await page.keyboard.up("ArrowLeft");
+    await checkShipAt(360);
+    console.log(
+        "Checked Orbit Guard keyboard play, focus, reversals and held movement across pause.",
+    );
 }
 
 async function checkCulling(page) {
