@@ -11,7 +11,8 @@ export interface MessageDialogArgs {
     label: string | HTMLElement; // the name for screen readers, or the element that has it
     control: HTMLElement | null; // what gets the focus (the dialog itself by default)
     onBlock: () => void; // called whenever the dialog starts to block the page
-    onDismiss?: () => void; // the player closed the dialog (with Escape for example). It can't be closed without this.
+    closeOnEscape: boolean;
+    onDismiss: () => void; // the player submitted a dialog form or dismissed the message
 }
 
 /**
@@ -57,7 +58,7 @@ export class MessageDialog {
             element.setAttribute("aria-labelledby", label.id);
         }
 
-        if (!args.onDismiss) {
+        if (!args.closeOnEscape) {
             element.setAttribute("closedby", "none");
         }
 
@@ -167,7 +168,8 @@ export class MessageDialog {
 
     private listen(signal: AbortSignal) {
         const { element } = this;
-        const { onDismiss } = this.args;
+        const { closeOnEscape, onDismiss } = this.args;
+        let submission: SubmitEvent | undefined;
 
         element.addEventListener(
             "keydown",
@@ -179,18 +181,39 @@ export class MessageDialog {
                 ) {
                     event.preventDefault();
                     event.stopPropagation();
-                    onDismiss?.();
+                    if (closeOnEscape) onDismiss();
                 }
             },
             { signal },
         );
 
-        // Escape while nothing has the focus, or the back button of a phone (for the browsers without `closedby`)
-        if (!onDismiss) {
+        if (!closeOnEscape) {
+            // Escape while nothing has the focus, or the back button of a phone (for browsers without `closedby`).
             element.addEventListener(
                 "cancel",
                 (event) => event.preventDefault(),
                 { signal },
+            );
+
+            // A form can answer the message even with Escape disabled. Check defaultPrevented at close,
+            // after the form's own listeners have had a chance to cancel the submission.
+            element.addEventListener(
+                "submit",
+                (event) => {
+                    const form = event.target;
+                    if (
+                        form instanceof HTMLFormElement &&
+                        form.closest("dialog") === element
+                    ) {
+                        const method =
+                            event.submitter?.getAttribute("formmethod") ??
+                            form.getAttribute("method");
+                        if (method?.toLowerCase() === "dialog") {
+                            submission = event;
+                        }
+                    }
+                },
+                { signal, capture: true },
             );
         }
 
@@ -202,7 +225,10 @@ export class MessageDialog {
                     return; // a late event of when it was hidden
                 }
 
-                if (onDismiss) {
+                if (
+                    closeOnEscape ||
+                    (submission && !submission.defaultPrevented)
+                ) {
                     onDismiss();
                 } else {
                     this.hide();

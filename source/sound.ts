@@ -286,9 +286,10 @@ export function connectMedia(element: HTMLMediaElement, group?: string) {
  * Change the volume of current and future sounds in a named group. The effective volume is the sound's
  * own volume times the group gain times the global gain. Returns false for an invalid gain or unavailable audio.
  */
-export function setGroupGain(group: string, gain: number) {
-    if (!CTX || !GLOBAL_GAIN || !validGain(gain)) return false;
-    output(CTX, GLOBAL_GAIN, group).gain.value = gain;
+export function setGroupGain(group: string, gain: number | boolean | string) {
+    const value = parseGain(gain);
+    if (!CTX || !GLOBAL_GAIN || value === null) return false;
+    output(CTX, GLOBAL_GAIN, group).gain.value = value;
     return true;
 }
 
@@ -303,9 +304,15 @@ export function resetGroupGains() {
     for (const node of GROUPS.values()) node.gain.value = 1;
 }
 
-// Not `Number.isFinite()`: a game can pass a checkbox's `false`, or the text of a slider.
-function validGain(gain: number) {
-    return gain >= 0 && gain <= 1;
+// Accept a checkbox's state or a slider's text, without turning a missing setting into a mute.
+function parseGain(gain: unknown) {
+    if (
+        typeof gain === "boolean" ||
+        (typeof gain === "string" && gain.trim() !== "")
+    ) {
+        gain = Number(gain);
+    }
+    return typeof gain === "number" && gain >= 0 && gain <= 1 ? gain : null;
 }
 
 /**
@@ -327,15 +334,16 @@ export function isAudioBuffer(value: unknown): value is AudioBuffer {
 /**
  * Sets the global gain/volume of all the sounds played.
  *
- * @param gain A number between 0 and 1.
+ * @param gain A number between 0 and 1, a slider's value or a checkbox's checked state.
  * @return If the gain was set or not.
  */
-export function setGlobalGain(gain: number) {
-    if (!CTX || !GLOBAL_GAIN || !validGain(gain)) {
+export function setGlobalGain(gain: number | boolean | string) {
+    const value = parseGain(gain);
+    if (!CTX || !GLOBAL_GAIN || value === null) {
         return false;
     }
 
-    GLOBAL_GAIN.gain.value = gain;
+    GLOBAL_GAIN.gain.value = value;
 
     return true;
 }

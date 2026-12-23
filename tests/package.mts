@@ -120,6 +120,8 @@ const nearby: Game.Circle[] = Game.CollisionDetection.queryArea(
     options,
 );
 Game.Sound.setGroupGain("music", 0.5);
+Game.Sound.setGroupGain("effects", document.createElement("input").value);
+Game.Sound.setGlobalGain(document.createElement("input").checked);
 const level: number = Game.Sound.getGroupGain("music");
 Game.Sound.play(Game.Preload.requireAudio("laser"), { group: "effects" });
 Game.Sound.connectMedia(document.createElement("audio"), "music");

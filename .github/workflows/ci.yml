@@ -79,6 +79,7 @@ jobs:
             - name: Check the bundled controls in Chromium and WebKit
               run: |
                   pnpm exec vite build
+                  pnpm run build:css
                   pnpm run test:input
 
             - name: Build documentation and examples

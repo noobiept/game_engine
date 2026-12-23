@@ -257,26 +257,41 @@ export function listenForPointers(
         });
     }
 
-    // A release outside the game can still arrive at the window if capture was unavailable or disabled.
-    function outside(event: PointerEvent) {
-        if (isCanvasSurface(event.target, container)) return;
-        // In a shadow root, the target is hidden from the window. The game's own listener goes first, and what it
-        // doesn't get still bubbles up to here.
-        if (
-            event.eventPhase === Event.CAPTURING_PHASE &&
-            container.getRootNode() instanceof ShadowRoot
-        ) {
-            return;
-        }
+    // Catch a release outside the game before another control can stop propagation.
+    const releases = new AbortController();
+    function outside(event: Event) {
+        if (!(event instanceof PointerEvent)) return;
         const drag = active.get(event.pointerId);
-        if (drag) finish(drag, "pointercancel");
+        if (!drag || isCanvasSurface(event.target, container)) return;
+
+        // Outside a shadow root the browser reports its host as the target. Continue capturing this event
+        // inside the root, where we can tell a release on the game from one on a neighbouring control.
+        if (event.eventPhase === Event.CAPTURING_PHASE) {
+            let root = container.getRootNode();
+            while (root instanceof ShadowRoot) {
+                if (root.host === event.target) {
+                    root.addEventListener(event.type, outside, {
+                        capture: true,
+                        once: true,
+                        signal: releases.signal,
+                    });
+                    return;
+                }
+                root = root.host.getRootNode();
+            }
+        }
+        finish(drag, "pointercancel");
     }
 
     for (const type of ACTIONS) container.addEventListener(type, pointer);
     container.addEventListener("lostpointercapture", pointer);
-    for (const phase of [true, false]) {
-        window.addEventListener("pointerup", outside, phase);
-        window.addEventListener("pointercancel", outside, phase);
+    for (const type of ["pointerup", "pointercancel"]) {
+        window.addEventListener(type, outside, {
+            capture: true,
+            signal: releases.signal,
+        });
+        // A release on the host itself never enters its shadow root.
+        window.addEventListener(type, outside, { signal: releases.signal });
     }
     window.addEventListener("blur", cancelAll);
     return {
@@ -286,10 +301,7 @@ export function listenForPointers(
             for (const type of ACTIONS)
                 container.removeEventListener(type, pointer);
             container.removeEventListener("lostpointercapture", pointer);
-            for (const phase of [true, false]) {
-                window.removeEventListener("pointerup", outside, phase);
-                window.removeEventListener("pointercancel", outside, phase);
-            }
+            releases.abort();
             window.removeEventListener("blur", cancelAll);
             cancelAll();
             for (const canvas of canvases) {

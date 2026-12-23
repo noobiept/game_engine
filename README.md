@@ -247,6 +247,8 @@ Start the track with `track.play()` during a user gesture. Use same-origin or CO
 
 Group gains range from 0 to 1 and start at 1. Read them with `getGroupGain(name)` or restore them with `resetGroupGains()`. When audio is unavailable, the getter returns `-1` and the setter returns `false`.
 
+`setGroupGain()` and `setGlobalGain()` also accept a slider's numeric text or a checkbox's checked state (`false` for 0, `true` for 1). A missing, blank or out-of-range value returns `false` and leaves the volume unchanged.
+
 ## Sprites and animation
 
 A `Sprite` animates frames from a sprite sheet. Pass `{ loop: false }` to play an animation once; it emits an `animationend` event when it reaches the last frame. Add `destroyOnEnd: true` to destroy the sprite then (for one-shot effects).
@@ -1233,6 +1235,8 @@ const message = new Game.Message({
 ```
 
 By default, Escape leaves a modal message open so the player can still choose an action such as Restart. With `closeOnEscape: true`, Escape clears the message and returns focus to the opener without running a button callback. A key or tap that opens the message doesn't press its button. Opening a dialog leaves the game loop running.
+
+A form in the message body can use `method="dialog"` to clear the message on submission, even with Escape disabled. The message stays open if validation fails or a handler cancels the submission. To submit from code, use `form.requestSubmit()` so the browser fires the `submit` event.
 
 A gamepad can't press the buttons of a dialog. Leave out `modal` when the game reads the answer from its own controls.
 

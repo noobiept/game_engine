@@ -37,7 +37,7 @@ test("the rendered mix combines live group, per-sound and master levels", async 
         expect(first.volume).toBe(0.5);
 
         // the value of a mute checkbox, or the text of a slider, straight from the page
-        const gains = [false, "0.5", true] as unknown as number[];
+        const gains = [false, "0.5", true];
         const set = gains.map((gain) => [
             Sound.setGlobalGain(gain),
             Sound.getGlobalGain(),

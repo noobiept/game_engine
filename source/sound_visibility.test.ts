@@ -309,13 +309,34 @@ test("group gains work before playback and keep the previous mix on invalid inpu
     const { Sound } = await initSound();
     expect(Sound.getGroupGain("music")).toBe(1);
     expect(Sound.setGroupGain("music", 0.4)).toBe(true);
-    for (const gain of [NaN, Infinity, -1, 1.1]) {
+    for (const gain of [NaN, Infinity, -1, 1.1, "", "  ", "0.5x", "-1", "2"]) {
         expect(Sound.setGroupGain("music", gain)).toBe(false);
+        expect(Sound.setGlobalGain(gain)).toBe(false);
+    }
+    // JavaScript games can pass the missing value of a setting or a different type altogether.
+    for (const gain of [null, undefined, [], [0], {}, 1n, Symbol()]) {
+        // @ts-expect-error Invalid gain from JavaScript.
+        expect(Sound.setGroupGain("music", gain)).toBe(false);
+        // @ts-expect-error Invalid gain from JavaScript.
         expect(Sound.setGlobalGain(gain)).toBe(false);
     }
     expect(Sound.getGroupGain("music")).toBe(0.4);
     expect(Sound.getGlobalGain()).toBe(1);
     expect(Sound.getGroupGain("effects")).toBe(1);
+});
+
+test("both gain setters convert checkbox and slider values to numbers", async () => {
+    const { Sound } = await initSound();
+    for (const [gain, expected] of [
+        [false, 0],
+        [true, 1],
+        [" 0.25 ", 0.25],
+    ] as const) {
+        expect(Sound.setGroupGain("effects", gain)).toBe(true);
+        expect(Sound.getGroupGain("effects")).toBe(expected);
+        expect(Sound.setGlobalGain(gain)).toBe(true);
+        expect(Sound.getGlobalGain()).toBe(expected);
+    }
 });
 
 test("an HTML track can change groups without restarting or losing its own fade", async () => {

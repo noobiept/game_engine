@@ -118,10 +118,8 @@ export class Message extends Html.HtmlContainer {
                 label: args.label || this.body.container,
                 control,
                 onBlock: _onModalOpen,
-                onDismiss:
-                    args.closeOnEscape === true
-                        ? () => this.clear()
-                        : undefined,
+                closeOnEscape: args.closeOnEscape === true,
+                onDismiss: () => this.clear(),
             });
         } else {
             layer.appendChild(this.container);

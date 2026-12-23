@@ -494,6 +494,53 @@ test.each(["open", "closed"] as const)(
     },
 );
 
+test.each(["open", "closed"] as const)(
+    "a release stopped beside the game still cancels the drag (%s shadow root)",
+    async (mode) => {
+        const host = document.createElement("div");
+        const root = host.attachShadow({ mode });
+        const container = document.createElement("div");
+        const inside = document.createElement("button");
+        const outside = document.createElement("button");
+        document.body.append(host, outside);
+        try {
+            await Game.init({
+                ...dimensions,
+                container,
+                pointerEvents: { capture: false },
+                startPaused: true,
+            });
+            // The page can put the game in a shadow tree after initialization.
+            root.append(container, inside);
+            const log = record({ canvas: Game.getCanvas() });
+            fire("pointerdown", 1);
+            fire("pointerup", 1);
+            expect(log.splice(0)).toEqual([
+                "canvas 1 pointerdown 50",
+                "canvas 1 pointerup 50",
+            ]);
+            for (const target of [outside, inside]) {
+                for (const type of ["pointerup", "pointercancel"]) {
+                    target.addEventListener(type, (event) =>
+                        event.stopPropagation(),
+                    );
+                    fire("pointerdown", 2);
+                    fire(type, 2, 900, 0, target);
+                    expect(log.splice(0)).toEqual([
+                        "canvas 2 pointerdown 50",
+                        "canvas 2 pointercancel 50",
+                    ]);
+                }
+            }
+            Game.stopGameLoop();
+            expect(log).toEqual([]);
+        } finally {
+            host.remove();
+            outside.remove();
+        }
+    },
+);
+
 test("without capture, a touch is let go of when it starts, so it ends like a mouse", async () => {
     const canvas = await start({ capture: false });
     const surface = canvas.getHtmlCanvasElement();

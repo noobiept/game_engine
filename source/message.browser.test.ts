@@ -283,6 +283,58 @@ describe("a modal message", () => {
         expect(container.children).toHaveLength(0);
     });
 
+    test.each(["form", "button"])(
+        "a dialog submission on the %s answers the message even with Escape disabled",
+        async (methodOn) => {
+            const form = document.createElement("form");
+            const submit = document.createElement("button");
+            submit.textContent = "Restart";
+            if (methodOn === "form") {
+                form.method = "dialog";
+                submit.value = "restart";
+            } else {
+                submit.formMethod = "dialog";
+            }
+            form.append(submit);
+            const message = open({ modal: true, body: form, background: true });
+            const native = dialog();
+            await userEvent.click(submit);
+            await settle();
+            expect(message.isCleared()).toBe(true);
+            expect(native.returnValue).toBe(submit.value);
+            expect(container.children).toHaveLength(0);
+            expect(document.activeElement).toBe(opener);
+        },
+    );
+
+    test("a blocked or cancelled form submission doesn't allow a later dismissal", async () => {
+        const form = document.createElement("form");
+        form.method = "dialog";
+        const input = document.createElement("input");
+        input.required = true;
+        form.append(input);
+        const message = open({ modal: true, body: form });
+        form.requestSubmit();
+        await settle();
+        expect(dialog().matches(":modal")).toBe(true);
+
+        input.value = "Player";
+        form.addEventListener("submit", (event) => event.preventDefault(), {
+            once: true,
+        });
+        form.requestSubmit();
+        await settle();
+        expect(dialog().matches(":modal")).toBe(true);
+        dialog().close();
+        await settle();
+        expect(message.isCleared()).toBe(false);
+        expect(dialog().matches(":modal")).toBe(true);
+
+        form.requestSubmit();
+        await settle();
+        expect(message.isCleared()).toBe(true);
+    });
+
     test("isn't opened again by a frame that comes before the browser says that it closed it", async () => {
         const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
         try {
