@@ -65,6 +65,7 @@ export class Canvas extends EventDispatcher {
 
     protected _children: Element[];
 
+    /** Disabling input cancels this canvas's active drags, leaving other layers alone. */
     eventsEnabled: boolean;
     updateOnLoop: boolean; // if it calls the .logic() and .draw() on the game loop (if false, then you need to call it manually)
 

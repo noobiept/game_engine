@@ -42,6 +42,16 @@ interface Drag {
     targets: Map<Canvas, Element | null>;
 }
 
+/** Only the game's own canvas surfaces receive gameplay input. @internal */
+export function isCanvasSurface(
+    target: EventTarget | null,
+    container: HTMLElement,
+): target is HTMLCanvasElement {
+    return (
+        target instanceof HTMLCanvasElement && target.parentNode === container
+    );
+}
+
 // A listener can detach or destroy the pressed element while a pointer is down.
 function pathToCanvas(target: Element | null, canvas: Canvas) {
     const path: Element[] = [];
@@ -62,30 +72,38 @@ export function listenForPointers(
     const active = new Map<number, Drag>();
     const capture = options.capture ?? true;
 
-    function dispatch(type: PointerAction, event: PointerEvent, drag?: Drag) {
+    function dispatch(
+        type: PointerAction,
+        event: PointerEvent,
+        drag?: Drag,
+        layers = canvases.slice().reverse(),
+    ) {
         const { pointerId, pointerType, clientX, clientY } = event;
-        const pressing = type === "pointerdown" && capture;
+        const pressing = type === "pointerdown";
+        const ending = type === "pointerup" || type === "pointercancel";
         // A release-only handler still needs to own its drag from the start.
         const listens = (element: Element) =>
-            pressing
+            pressing && capture
                 ? ACTIONS.some((action) => element.hasListeners(action))
                 : element.hasListeners(type);
-        const interrupted = () =>
-            drag &&
-            (type === "pointerdown" || type === "pointermove") &&
-            active.get(pointerId) !== drag;
-        for (const canvas of canvases.slice().reverse()) {
-            if (interrupted()) return;
-            if (!canvas.eventsEnabled) continue;
-            const point = canvas.clientToCanvas(clientX, clientY);
+        for (const canvas of layers) {
+            if (drag && !ending && active.get(pointerId) !== drag) return;
             const held = drag?.targets.get(canvas);
+            // Only layers that received the press can finish it, even without capture.
+            if (drag && !pressing) {
+                if (held === undefined) continue;
+                if (ending) drag.targets.delete(canvas);
+            } else if (!canvas.eventsEnabled) continue;
+            const point = canvas.clientToCanvas(clientX, clientY);
             const target =
                 options.elements === false
                     ? null
-                    : held === undefined
+                    : !capture || held === undefined
                       ? canvas._pointerTarget(point, listens)
                       : held;
             if (pressing) drag?.targets.set(canvas, target);
+            const interrupted = () =>
+                drag && !ending && !drag.targets.has(canvas);
             const path = pathToCanvas(target, canvas);
             const world =
                 canvas.camera?.screenToWorld(point.x, point.y) ?? point;
@@ -113,12 +131,11 @@ export function listenForPointers(
                         : world;
                 const local = { ...data, ...position };
                 for (const element of path) {
-                    if (interrupted()) return;
+                    if (interrupted()) break;
                     element.dispatchEvent(type, local);
                 }
             }
-            if (interrupted()) return;
-            canvas.dispatchEvent(type, data);
+            if (!interrupted()) canvas.dispatchEvent(type, data);
         }
     }
 
@@ -134,16 +151,13 @@ export function listenForPointers(
 
     function pointer(event: PointerEvent) {
         const surface = event.target;
-        if (
-            !(surface instanceof HTMLCanvasElement) ||
-            surface.parentNode !== container
-        )
-            return;
+        if (!isCanvasSurface(surface, container)) return;
         const { pointerId } = event;
         let drag = active.get(pointerId);
         switch (event.type) {
             case "pointerdown":
                 if (drag) finish(drag, "pointercancel");
+                if (!canvases.some((canvas) => canvas.eventsEnabled)) return;
                 drag = { surface, last: event, targets: new Map() };
                 active.set(pointerId, drag);
                 if (capture) {
@@ -177,13 +191,39 @@ export function listenForPointers(
         for (const drag of [...active.values()]) finish(drag, "pointercancel");
     }
 
+    function cancelCanvas(canvas: Canvas) {
+        // Native capture is shared by all layers on the same surface.
+        if (!canvases.some((layer) => layer.eventsEnabled)) {
+            cancelAll();
+            return;
+        }
+        for (const drag of [...active.values()]) {
+            if (drag.targets.has(canvas)) {
+                dispatch("pointercancel", drag.last, drag, [canvas]);
+            }
+        }
+    }
+
+    // Keep eventsEnabled a public field that subclasses can initialize. Observe
+    // it only after construction, while this game has pointer input enabled.
+    function attach(canvas: Canvas) {
+        if (options.preventScroll) canvas._canvas.style.touchAction = "none";
+        let enabled = canvas.eventsEnabled;
+        Object.defineProperty(canvas, "eventsEnabled", {
+            configurable: true,
+            enumerable: true,
+            get: () => enabled,
+            set(value: boolean) {
+                if (value === enabled) return;
+                enabled = value;
+                if (!enabled) cancelCanvas(canvas);
+            },
+        });
+    }
+
     // A release outside the game can still arrive at the window if capture was unavailable or disabled.
     function outside(event: PointerEvent) {
-        if (
-            event.target instanceof HTMLCanvasElement &&
-            event.target.parentNode === container
-        )
-            return;
+        if (isCanvasSurface(event.target, container)) return;
         const drag = active.get(event.pointerId);
         if (drag) finish(drag, "pointercancel");
     }
@@ -194,7 +234,7 @@ export function listenForPointers(
     window.addEventListener("pointercancel", outside, true);
     window.addEventListener("blur", cancelAll);
     return {
-        preventScroll: options.preventScroll,
+        attach,
         cancelAll,
         destroy() {
             for (const type of ACTIONS)
@@ -204,6 +244,12 @@ export function listenForPointers(
             window.removeEventListener("pointercancel", outside, true);
             window.removeEventListener("blur", cancelAll);
             cancelAll();
+            for (const canvas of canvases) {
+                Object.defineProperty(canvas, "eventsEnabled", {
+                    value: canvas.eventsEnabled,
+                    writable: true,
+                });
+            }
         },
     };
 }

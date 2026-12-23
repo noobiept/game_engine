@@ -3,7 +3,11 @@ import { Element } from "./element.js";
 import { EventDispatcher } from "./event_dispatcher.js";
 import * as Keyboard from "./keyboard.js";
 import { motionQuery, resetMotionQuery } from "./motion.js";
-import { listenForPointers, type PointerOptions } from "./pointer.js";
+import {
+    isCanvasSurface,
+    listenForPointers,
+    type PointerOptions,
+} from "./pointer.js";
 import * as Utilities from "@drk4/utilities";
 import * as CollisionDetection from "./collision-detection/collision_detection.js";
 import * as Sound from "./sound.js";
@@ -126,7 +130,8 @@ export interface InitArgs extends CanvasArgs {
  * created once the renderer is ready, which is never right away (WebGPU asks the browser for the GPU).
  *
  * Calling it again replaces the previous game: its canvas are taken out of the page (and their elements are detached),
- * and a new canvas/collision detection is set up. The game loop callbacks and the tweens are kept.
+ * and a new canvas/collision detection is set up. The game loop callbacks, tweens and timing settings are kept,
+ * but the new game starts with no elapsed frame time or partial logic step.
  *
  * @param args Initialization options.
  * @return Resolves once the game is ready. Rejects (keeping the previous game, if any) with an unknown `renderer`,
@@ -162,6 +167,9 @@ export async function init(args: InitArgs) {
         teardown();
     }
 
+    resetManualClock();
+    ACCUMULATOR = 0;
+    CAN_INTERPOLATE = false;
     INITIALIZED = true;
     if (renderer.type === "webgpu") {
         const { gpu } = renderer;
@@ -269,9 +277,7 @@ export function _reset() {
     FRAME_INTERVAL = 0;
     MAX_DELTA_TIME = 0.25;
     TIME_SCALE = 1;
-    MANUAL_TIME = 0;
-    LAST_UPDATE_TIME = 0;
-    NEXT_UPDATE_TIME = 0;
+    resetManualClock();
     FIXED_TIMESTEP = null;
     ACCUMULATOR = 0;
     CAN_INTERPOLATE = false;
@@ -377,18 +383,30 @@ function resumeLoop() {
     EVENTS.dispatchEvent("resume");
 }
 
+function resetManualClock() {
+    MANUAL_TIME = LAST_UPDATE_TIME = 0;
+    NEXT_UPDATE_TIME = FRAME_INTERVAL;
+}
+
 function pauseLoop() {
     pointers?.cancelAll();
     if (ANIMATION_ID !== null) {
         window.cancelAnimationFrame(ANIMATION_ID);
         ANIMATION_ID = null;
         // Start manual frames on their own clock, preserving any fractional logic step.
-        MANUAL_TIME = LAST_UPDATE_TIME = 0;
-        NEXT_UPDATE_TIME = FRAME_INTERVAL;
+        resetManualClock();
 
         Keyboard._onLoopPause();
         EVENTS.dispatchEvent("pause");
     }
+}
+
+/** Release held controls without stopping the game loop. @internal */
+export function _onModalOpen() {
+    Keyboard.clearKeys();
+    pointers?.cancelAll();
+    MOUSE_MOVED = false;
+    MOUSE_X = MOUSE_Y = -1;
 }
 
 /**
@@ -571,6 +589,7 @@ export function setMaxDeltaTime(seconds: number) {
 }
 
 function updateMousePosition(event: MouseEvent) {
+    if (!isCanvasSurface(event.target, CANVAS_CONTAINER)) return;
     MOUSE_X = event.clientX;
     MOUSE_Y = event.clientY;
 
@@ -610,7 +629,7 @@ export function addCanvas(canvas: Canvas, position?: number) {
     const previous = ALL_CANVAS[position];
 
     ALL_CANVAS.splice(position, 0, canvas);
-    if (pointers?.preventScroll) canvas._canvas.style.touchAction = "none";
+    pointers?.attach(canvas);
 
     if (previous) {
         CANVAS_CONTAINER.insertBefore(canvas._canvas, previous._canvas);
@@ -814,6 +833,8 @@ export function removeAllCallbacks() {
  * @param event The mouse event fired.
  */
 function clickEvents(event: MouseEvent) {
+    // Dialogs and their backdrops also bubble mouse events through the game container.
+    if (!isCanvasSurface(event.target, CANVAS_CONTAINER)) return;
     // go through a copy, since the listeners can change the canvas list
     const allCanvas = ALL_CANVAS.slice();
 

@@ -41,6 +41,11 @@ class Controls extends Game.Keyboard<"jump"> {
     }
 }
 
+// A 5.2 overlay can initialize the public field with input disabled.
+class Overlay extends Game.Canvas {
+    override eventsEnabled = false;
+}
+
 const controls = new Game.Input({ left: "KeyA" }, { requireFreshPress: true });
 const reduced: boolean = Game.prefersReducedMotion();
 Game.addEventListener("reducedmotionchange", (reduce: boolean) => {});

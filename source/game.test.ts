@@ -317,6 +317,34 @@ describe("Starting and stopping the game loop", function () {
         expect(driver.pending).toBe(0);
     });
 
+    test("replacing a paused game starts a fresh frame interval and fixed step", async () => {
+        const options = {
+            container: document.body,
+            width: 80,
+            height: 80,
+            startPaused: true,
+        };
+        await Game.init(options);
+        Game.setFps(10);
+        const updates = recordUpdates();
+        advanceFrame(0.09);
+        await Game.init(options);
+        advanceFrame(0.01);
+        expect(updates).toEqual([]);
+        advanceFrame(0.09);
+        expect(updates).toEqual([0.1]);
+
+        Game.setFps(Infinity);
+        Game.setFixedTimestep(0.05);
+        advanceFrame(0.03);
+        await Game.init(options);
+        advanceFrame(0.02);
+        expect(updates).toEqual([0.1]);
+        advanceFrame(0.03);
+        expect(updates).toEqual([0.1, 0.05]);
+        expect(driver.pending).toBe(0);
+    });
+
     test("elements destroyed while the loop is stopped are still taken out", async function () {
         const rect = new Rectangle({ width: 1, height: 1, color: "red" });
         Game.addElement(rect);

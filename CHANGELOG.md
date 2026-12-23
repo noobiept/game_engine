@@ -16,7 +16,7 @@ entries of 3.0.0 first.
 - Read `Game.prefersReducedMotion()`, listen for `reducedmotionchange` and opt decorative tweens into `reducedMotion: "skip"` while preserving waits and callbacks.
 - Show the player's keyboard labels with `Keyboard.loadLayout()` and `Keyboard.getKeyLabel()`. Translate special keys or supply custom names by code.
 - Set horizontal and vertical speeds in pixels per second with `Movement.moveVelocity()`.
-- Interactive messages now focus a dialog and support Escape, with `label` and `closeOnEscape` options. A background makes the dialog modal. Plain notices announce their text without taking focus.
+- Interactive messages now focus a dialog. Set `label` to name it or `closeOnEscape: true` to allow keyboard dismissal. A background makes the dialog modal and cancels active drags. Plain notices announce their text without taking focus.
 - Enable `pointerEvents` in `Game.init()` for mouse, pen and multi-touch controls on canvases and elements. Each drag has its own capture and cancellation.
 - Set independent music and effects volumes with `Sound.setGroupGain()`. Use `Sound.play(buffer, { group })` for samples and `Sound.connectMedia()` for streaming tracks.
 - Find the nearest hit with `CollisionDetection.raycast()`, all hits along a path with `sweepAll()`, or targets inside a blast with `queryArea()`. Pass `fromEnd: true` to a sweep after both bodies have moved.

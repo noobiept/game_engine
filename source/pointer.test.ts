@@ -254,6 +254,91 @@ test("a detached drag target does not send the release to another target", async
     expect(up).not.toHaveBeenCalled();
 });
 
+test.each([true, false])(
+    "disabling one canvas cancels only its own presses with capture %s",
+    async (capture) => {
+        const base = await start({ capture });
+        const overlay = new Game.Canvas(dimensions);
+        Game.addCanvas(overlay);
+        const child = box(50);
+        overlay.addChild(child);
+        const cancelled = vi.fn();
+        child.addEventListener("pointercancel", cancelled);
+        const events: string[] = [];
+        for (const type of ["pointerup", "pointercancel"] as const) {
+            base.addEventListener(type, ({ pointerId }) =>
+                events.push(`base ${type} ${pointerId}`),
+            );
+            overlay.addEventListener(type, ({ pointerId }) =>
+                events.push(`overlay ${type} ${pointerId}`),
+            );
+        }
+        fire("pointerdown", 1);
+        fire("pointerdown", 2);
+        overlay.eventsEnabled = false;
+        expect(cancelled).toHaveBeenCalledTimes(2);
+        expect(events).toEqual([
+            "overlay pointercancel 1",
+            "overlay pointercancel 2",
+        ]);
+        fire("pointerup", 1);
+        fire("pointerdown", 3);
+        overlay.eventsEnabled = true;
+        fire("pointerup", 2);
+        fire("pointerup", 3);
+        expect(events.slice(2)).toEqual([
+            "base pointerup 1",
+            "base pointerup 2",
+            "base pointerup 3",
+        ]);
+        fire("pointerdown", 4);
+        fire("pointerup", 4);
+        expect(events.slice(-2)).toEqual([
+            "overlay pointerup 4",
+            "base pointerup 4",
+        ]);
+    },
+);
+
+test("a child disabling its canvas interrupts the press before it bubbles", async () => {
+    const canvas = await start(true);
+    const child = box(50);
+    canvas.addChild(child);
+    const down = vi.fn();
+    const cancel = vi.fn();
+    child.addEventListener("pointerdown", () => {
+        canvas.eventsEnabled = false;
+    });
+    child.addEventListener("pointercancel", cancel);
+    canvas.addEventListener("pointerdown", down);
+    fire("pointerdown", 1);
+    canvas.eventsEnabled = true;
+    fire("pointerup", 1);
+    expect(down).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledOnce();
+});
+
+test("disabling the last canvas releases browser capture and teardown restores the field", async () => {
+    const canvas = await start({ elements: false });
+    const surface = canvas.getHtmlCanvasElement();
+    surface.setPointerCapture = vi.fn();
+    surface.hasPointerCapture = () => true;
+    surface.releasePointerCapture = vi.fn();
+    fire("pointerdown", 1);
+    canvas.eventsEnabled = false;
+    expect(surface.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(1);
+    fire("pointerdown", 2);
+    expect(surface.setPointerCapture).toHaveBeenCalledExactlyOnceWith(1);
+
+    await start();
+    expect(
+        Object.getOwnPropertyDescriptor(canvas, "eventsEnabled"),
+    ).toMatchObject({
+        value: false,
+        writable: true,
+    });
+});
+
 test("canvas-only input skips hit testing and disabled canvases in a stack", async () => {
     const canvas = await start({ elements: false, preventScroll: true });
     const overlay = new Game.Canvas(dimensions);

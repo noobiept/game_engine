@@ -320,7 +320,9 @@ canvas.addEventListener("pointerup", release);
 canvas.addEventListener("pointercancel", release);
 ```
 
-With `pointerEvents: true`, the front visible element with a pointer listener receives the drag. Events reach its containers and the canvas. Each pointer stays captured until release or cancellation, even outside the canvas. Use `capture: false` to hit-test on each event. Stopping the loop, hiding the page or losing window focus cancels active drags.
+With `pointerEvents: true`, the front visible element with a pointer listener receives the drag. Events reach its containers and the canvas. Each pointer stays captured until release or cancellation, even outside the canvas. Use `capture: false` to hit-test on each event.
+
+Stopping the loop, opening a modal `Game.Message`, hiding the page or losing window focus cancels active drags. Setting `canvas.eventsEnabled = false` sends `pointercancel` for that canvas alone. After you enable it again, the player can start a new drag.
 
 Use `x` and `y` for world coordinates, including layer parallax on elements, or `canvasX` and `canvasY` for screen controls. The original browser event is available as `event`. The existing mouse listeners still work, so bind each action to just one input path.
 
@@ -1222,11 +1224,12 @@ const message = new Game.Message({
     container: Game.getCanvasContainer(),
     body: "Shield restored",
     background: true,
+    closeOnEscape: true,
     buttons: close,
 });
 ```
 
-Escape dismisses the dialog and returns focus to the opener. Use `closeOnEscape: false` when the player must choose an action to continue. Opening a dialog leaves the game loop running. Messages without controls, such as timed level announcements, keep focus in the game and announce their text to screen readers.
+By default, Escape leaves the dialog open so the player can still choose an action such as Restart. With `closeOnEscape: true`, Escape dismisses the dialog and returns focus to the opener without running a button callback. Opening a dialog leaves the game loop running. Messages without controls, such as timed level announcements, keep focus in the game and announce their text to screen readers.
 
 ### Controls and translations
 

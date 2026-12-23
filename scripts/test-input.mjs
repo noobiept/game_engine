@@ -54,7 +54,27 @@ for (const engine of [chromium, webkit]) {
             });
             canvas.addChild(box);
             canvas.draw();
+            window.canvas = canvas;
             window.events = [];
+            window.mouseEvents = [];
+            for (const type of ["mousedown", "mouseup", "click"]) {
+                box.addEventListener(type, () => window.mouseEvents.push(type));
+            }
+            window.gameOver = () => {
+                Game.stopGameLoop();
+                const message = new Game.Message({
+                    container: Game.getCanvasContainer(),
+                    background: true,
+                    body: "Game over",
+                    buttons: new Game.Html.Button({
+                        value: "Restart",
+                        callback: () => {
+                            message.clear();
+                            Game.startGameLoop();
+                        },
+                    }),
+                });
+            };
             window.motion = [];
             Game.addEventListener("reducedmotionchange", (reduce) => {
                 window.motion.push([reduce, Game.prefersReducedMotion()]);
@@ -102,6 +122,7 @@ for (const engine of [chromium, webkit]) {
             ["pointerdown", "touch", 100, 100],
             ["pointerup", "touch", 100, 100],
         ]);
+        await checkInterruptedDrags(page, x, y);
         await page.keyboard.down("d");
         assert.equal(
             await page.evaluate(() => window.controls.isHeld("right")),
@@ -130,9 +151,78 @@ for (const engine of [chromium, webkit]) {
         console.log(
             "Checked packaged input in " +
                 engine.name() +
-                " with drag capture, touch, scaling, a stopped key release and live motion preferences.",
+                " with drag capture, modal and disabled canvas input, touch, scaling, a stopped key release and live motion preferences.",
         );
     } finally {
         await browser.close();
     }
+}
+
+async function checkInterruptedDrags(page, x, y) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.evaluate(() => {
+        window.canvas.eventsEnabled = false;
+    });
+    await page.mouse.up();
+    await page.evaluate(() => {
+        window.canvas.eventsEnabled = true;
+    });
+    const interrupted = [
+        ["pointerdown", "mouse", 100, 100],
+        ["pointercancel", "mouse", 100, 100],
+    ];
+    assert.deepEqual(
+        await page.evaluate(() => window.events.splice(0)),
+        interrupted,
+    );
+
+    // Open a modal during live play. Only the dialog can consume the release and the next click.
+    await page.mouse.down();
+    await page.evaluate(async () => {
+        const Game = await import("/game_engine.js");
+        Game.startGameLoop();
+        window.mouseEvents.length = 0;
+        new Game.Message({
+            container: Game.getCanvasContainer(),
+            background: true,
+            body: "Controls",
+            closeOnEscape: true,
+            buttons: new Game.Html.Button({ value: "Close" }),
+        });
+        if (!Game.isGameLoopRunning())
+            throw new Error("Modal stopped the game");
+    });
+    await page.mouse.move(x + 240, y);
+    await page.mouse.up();
+    await page.mouse.click(x, y);
+    assert.deepEqual(
+        await page.evaluate(() => window.events.splice(0)),
+        interrupted,
+    );
+    assert.deepEqual(
+        await page.evaluate(() => window.mouseEvents.splice(0)),
+        [],
+    );
+    await page.keyboard.press("Escape");
+    const dialog = page.getByRole("dialog");
+    assert.ok(await dialog.isHidden());
+    await page.mouse.click(x, y);
+    assert.deepEqual(await page.evaluate(() => window.mouseEvents.splice(0)), [
+        "mousedown",
+        "mouseup",
+        "click",
+    ]);
+
+    // A 5.2 game can rely on the restart callback as its only way back into the game.
+    await page.evaluate(() => window.gameOver());
+    await page.keyboard.press("Escape");
+    assert.ok(await dialog.isVisible());
+    await page.keyboard.press("Enter");
+    assert.ok(await dialog.isHidden());
+    assert.ok(
+        await page.evaluate(async () =>
+            (await import("/game_engine.js")).isGameLoopRunning(),
+        ),
+    );
 }

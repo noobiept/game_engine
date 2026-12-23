@@ -27,6 +27,7 @@ test("a modal message names the dialog, releases game input and restores focus o
         container,
         body: "Buy a shield?",
         background: true,
+        closeOnEscape: true,
         buttons: [button, close],
     });
     try {
@@ -58,7 +59,7 @@ test("a modal message names the dialog, releases game input and restores focus o
     }
 });
 
-test("a required choice survives Escape, and clearing a non-modal one leaves outside focus alone", async () => {
+test("a restart button survives Escape by default, and clearing a non-modal message leaves outside focus alone", async () => {
     const { container, opener } = setup();
     const retry = new Button({
         value: "Restart",
@@ -69,11 +70,11 @@ test("a required choice survives Escape, and clearing a non-modal one leaves out
         body: "Game over",
         buttons: retry,
         background: true,
-        closeOnEscape: false,
     });
     try {
         await userEvent.keyboard("{Escape}");
         expect(gameOver.isCleared()).toBe(false);
+        expect(document.activeElement).toBe(retry.element);
         await userEvent.keyboard("{Enter}");
         expect(gameOver.isCleared()).toBe(true);
         expect(document.activeElement).toBe(opener);

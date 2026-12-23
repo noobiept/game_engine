@@ -1,5 +1,5 @@
 import * as Html from "./html.js";
-import { clearKeys } from "./keyboard.js";
+import { _onModalOpen } from "./game.js";
 import * as Utilities from "@drk4/utilities";
 
 let nextBodyId = 0;
@@ -15,7 +15,7 @@ export interface MessageArgs extends Html.HtmlContainerArgs {
     background?: boolean;
     /** Accessible name for an interactive message. Defaults to the message body. */
     label?: string;
-    /** Set false when a choice is required, such as a game-over screen with a restart button. */
+    /** Allow Escape to dismiss the dialog without running a button callback. Defaults to false. */
     closeOnEscape?: boolean;
 }
 
@@ -169,7 +169,7 @@ export class Message extends Html.HtmlContainer {
         args.container.appendChild(dialog);
         const cancel = (event: Event) => {
             event.preventDefault();
-            if (args.closeOnEscape !== false) this.clear();
+            if (args.closeOnEscape) this.clear();
         };
         dialog.addEventListener("cancel", cancel);
         dialog.addEventListener("keydown", (event) => {
@@ -198,7 +198,7 @@ export class Message extends Html.HtmlContainer {
                 opener.focus({ preventScroll: true });
             }
         };
-        if (args.background) clearKeys();
+        if (args.background) _onModalOpen();
         // Browsers without native dialogs and detached containers still
         // display the content and accept keyboard dismissal.
         if (dialog.isConnected && typeof dialog.showModal === "function") {
