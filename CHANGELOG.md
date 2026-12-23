@@ -11,6 +11,20 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+### Added
+
+- Find the first contact between two moving shapes with `CollisionDetection.sweep()`. The Swept Collisions example shows how to count piercing hits in travel order.
+- Pass `{ respectFilters: true }` to `overlaps()` or `sweep()` to apply the collision categories and masks.
+- Use `faceDirection: false` on `Movement` to let an element aim or spin independently of its travel direction.
+- Set `requireFreshPress: true` on `Keyboard` or `Input` to ignore held keys and repeats after blur, loop resume or `Input.clear()`.
+- Pass `startPaused: true` to `Game.init()` to start with the game loop stopped. Simulate elapsed display frames, including fixed steps and interpolation, with `advanceFrame(seconds)` from `@drk4/game-engine/testing`.
+- Listen for `webgpuerror` when the engine cannot replace a lost GPU device.
+
+### Fixed
+
+- A control that stops `keyup` propagation no longer leaves a key held. Releases missing a physical code can also match the key reported on press.
+- A WebGPU replacement that arrives already lost now counts as a failed recovery.
+
 ## [5.2.0] - 2026-12-22
 
 Games can go back in time, run in slow motion and be played over a network

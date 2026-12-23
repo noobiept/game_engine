@@ -167,6 +167,67 @@ describe("Keyboard", function () {
         expect(controls.isHeld("left")).toBe(false);
     });
 
+    test("a control can consume keyup without leaving a hold or losing its default action", () => {
+        const button = document.createElement("button");
+        document.body.appendChild(button);
+        button.addEventListener("keyup", (event) => event.stopPropagation());
+        key("keydown", "ArrowLeft");
+        const event = key("keyup", "ArrowLeft", { target: button });
+        button.remove();
+        expect(event.defaultPrevented).toBe(false);
+        expect(controls.isHeld("left")).toBe(false);
+        expect(controls.wasReleased("left")).toBe(true);
+    });
+
+    test.each(["", "Unidentified"])(
+        "a release with code '%s' uses the label from the press",
+        (code) => {
+            key("keydown", "KeyA", { key: "q" });
+            key("keydown", "ArrowRight");
+            key("keyup", code, { key: "Q" });
+            expect(controls.isHeld("left")).toBe(false);
+            expect(controls.wasReleased("left")).toBe(true);
+            expect(controls.isHeld("right")).toBe(true);
+        },
+    );
+
+    test("fresh presses are optional per player after blur and resume", async () => {
+        const fresh = new Keyboard(
+            { left: "ArrowLeft" },
+            { requireFreshPress: true },
+        );
+        try {
+            Game.startGameLoop();
+            key("keydown", "ArrowLeft");
+            expect(fresh.isHeld("left")).toBe(true);
+            window.dispatchEvent(new Event("blur"));
+            key("keydown", "ArrowLeft", { repeat: true });
+            window.dispatchEvent(new Event("focus"));
+            await new Promise((resolve) => setTimeout(resolve)); // let the window finish refocusing
+            expect(controls.isHeld("left")).toBe(true);
+            expect(fresh.isHeld("left")).toBe(false);
+            expect(fresh.wasPressed("left")).toBe(false);
+            key("keydown", "ArrowLeft"); // the release went to another window
+            expect(fresh.isHeld("left")).toBe(true);
+            expect(fresh.wasPressed("left")).toBe(true);
+            expect(fresh.getPresses()).toEqual(["left"]);
+            expect(controls.wasPressed("left")).toBe(false);
+            expect(controls.getPresses()).toEqual([]);
+
+            Game.stopGameLoop();
+            key("keydown", "ArrowLeft");
+            Game.startGameLoop();
+            key("keydown", "ArrowLeft", { repeat: true });
+            expect(controls.isHeld("left")).toBe(true);
+            expect(fresh.isHeld("left")).toBe(false);
+            key("keyup", "ArrowLeft");
+            expect(fresh.wasReleased("left")).toBe(false);
+            expect(controls.wasReleased("left")).toBe(true);
+        } finally {
+            fresh.destroy();
+        }
+    });
+
     test("the keys are let go when cmd is released (macOS doesn't send their keyup while it's held)", function () {
         key("keydown", "ArrowLeft");
         key("keydown", "MetaLeft");

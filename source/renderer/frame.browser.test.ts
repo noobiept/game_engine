@@ -47,6 +47,25 @@ function pixel(x = 4, y = 4) {
 
 const blue = [0, 0, 255, 255];
 
+test("a game can restart on Canvas 2D if a lost device cannot be replaced", async () => {
+    await setup("webgpu");
+    const gpu = await WebGPUBackend.get();
+    if (!gpu?.device) throw new Error("Missing WebGPU device");
+    const lost = vi.fn();
+    Game.addEventListener("webgpuerror", lost);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(navigator.gpu, "requestAdapter").mockResolvedValue(null);
+    gpu.device.destroy();
+    await vi.waitFor(() => expect(lost).toHaveBeenCalledTimes(1), {
+        timeout: 5000,
+    });
+    expect(lost.mock.calls[0][0].reason).toBe("destroyed");
+    const canvas = await setup("2d");
+    canvas.draw((r) => r.fillRect(0, 0, 64, 64, "blue"));
+    expect(pixel()).toEqual(blue);
+});
+
 for (const change of ["move", "shrink", "rotate", "move child"]) {
     test.each(["2d", "webgpu"] as const)(
         "%s draws the same pixels at the edge with culling on and off: " +

@@ -1,6 +1,7 @@
 import * as Vector from "../vector.js";
 import { Element } from "../element.js";
 import { CheckAll } from "./collision_check_all.js";
+import { canQuery } from "./collision_pair.js";
 import { SpatialPartition } from "./collision_spatial_partition.js";
 
 export { CheckAll, SpatialPartition };
@@ -14,6 +15,11 @@ export interface CollisionDetectionAlgorithm {
 }
 
 export type Vertices = { x: number; y: number }[];
+
+export interface QueryOptions {
+    /** Require nonzero categories and a matching collidesWith mask on at least one side. Defaults to false. */
+    respectFilters?: boolean;
+}
 
 let COLLISION: CollisionDetectionAlgorithm | null = null;
 
@@ -144,6 +150,94 @@ export function polygonPolygonList(list1: Vertices[], list2: Vertices[]) {
     }
 
     return false;
+}
+
+const STATIONARY = { x: 0, y: 0 };
+
+/**
+ * First contact as two elements travel from their current positions by the given displacements in world pixels.
+ * Their rotations and scales stay fixed. Use separate sweeps for the parts of a path on either side of a teleport.
+ * Like `Element.overlaps()`, this works on detached shapes and containers, and dispatches no events.
+ *
+ * @returns A fraction from 0 (already touching) to 1 (touching at the end), or null for a miss.
+ *
+ *     const time = Game.CollisionDetection.sweep(shot, { x: 20, y: 0 }, target);
+ *     if (time !== null) shot.x += time * 20;
+ */
+export function sweep(
+    one: Element,
+    displacement: Vector.Vector,
+    two: Element,
+    otherDisplacement: Vector.Vector = STATIONARY,
+    options?: QueryOptions,
+): number | null {
+    if (!canQuery(one, two, options?.respectFilters)) return null;
+    // Work in the second element's frame so only the first polygon moves.
+    const relative = Vector.subtract(displacement, otherDisplacement);
+    if (!Number.isFinite(relative.x) || !Number.isFinite(relative.y)) {
+        throw new RangeError("Sweep displacements must be finite.");
+    }
+
+    one._refreshVertices();
+    two._refreshVertices();
+    const first = one.getVertices();
+    const second = two.getVertices();
+    if (!first || !second) return null;
+
+    let earliest: number | null = null;
+    for (const a of first) {
+        for (const b of second) {
+            const time = sweepPolygons(a, b, relative);
+            if (time === 0) return 0;
+            if (time !== null && (earliest === null || time < earliest)) {
+                earliest = time;
+            }
+        }
+    }
+    return earliest;
+}
+
+// Intersect the time intervals when the projected polygons touch on each separating axis.
+function sweepPolygons(one: Vertices, two: Vertices, motion: Vector.Vector) {
+    if (!one.length || !two.length) return null;
+    let enter = 0;
+    let exit = 1;
+
+    function clip(low: number, high: number, speed: number) {
+        if (speed === 0) return low <= 0 && high >= 0;
+        const start = low / speed;
+        const end = high / speed;
+        enter = Math.max(enter, Math.min(start, end));
+        exit = Math.min(exit, Math.max(start, end));
+        // Repeated fractional movement can leave an endpoint a few trillionths of a step away.
+        // Allow for that in time, without enlarging stationary hitboxes.
+        return enter <= exit + 1e-11;
+    }
+
+    // Reject paths whose bounding boxes never meet before projecting on the edges.
+    const a = getBounds(one);
+    const b = getBounds(two);
+    if (
+        !clip(b.minX - a.maxX, b.maxX - a.minX, motion.x) ||
+        !clip(b.minY - a.maxY, b.maxY - a.minY, motion.y)
+    )
+        return null;
+
+    for (const polygon of [one, two]) {
+        for (const axis of getAxes(polygon)) {
+            const first = projectShapeIntoAxis(one, axis);
+            const second = projectShapeIntoAxis(two, axis);
+            if (
+                !clip(
+                    second.min - first.max,
+                    second.max - first.min,
+                    Vector.dotProduct(motion, axis),
+                )
+            )
+                return null;
+        }
+    }
+    return Math.min(1, enter);
 }
 
 /**

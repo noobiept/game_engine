@@ -91,7 +91,7 @@ The changes in each version are in the [changelog](https://github.com/noobiept/g
 
 ## Getting started
 
-`Game.init()` creates the canvas, attaches it to the page, and starts the game loop. It returns a promise: wait for it (`await Game.init(...)`), then create elements and add them to the canvas with `Game.addElement()`.
+`Game.init()` creates the canvas, attaches it to the page, and starts the game loop unless you pass `startPaused: true`. Wait for the promise to resolve (`await Game.init(...)`), then create elements and add them to the canvas with `Game.addElement()`.
 
 This example creates a movable player, keeps it inside the canvas, updates text each frame, and uses a tween when the player is clicked.
 
@@ -299,6 +299,17 @@ Game.addToGameLoop(function (deltaTime) {
 
 The keys are `KeyboardEvent.code` values, which name a key by its position on the keyboard (`KeyW` is where W is on a US keyboard, and where Z is on a French one), so the controls stay in place with any layout. The action names are checked by TypeScript. The keys are let go when the window loses the focus or the game loop pauses, keys typed in form fields are ignored (and so are the keys that go to a dialog, and all of them while a modal one is open, so Enter, Space and Escape work in it), Enter and Space click a button that the player went to with Tab (but not one that was clicked), and the bound keys don't scroll the page (with Ctrl, Cmd or Alt held they do their default action, so the browser's shortcuts keep working). Change the keys with `controls.setKeys()` (for an options screen). For a game where every press is an action (a move in a turn-based game), `controls.getPresses()` gives the actions pressed since the last update, in order and once per press.
 
+By default a key pressed while paused can still count as held on resume. An auto-repeat after losing focus can also restore a hold. For movement that should wait for a new press, set `requireFreshPress` on `Keyboard` or `Input`.
+
+```ts
+const steering = new Game.Input(
+    { left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] },
+    { requireFreshPress: true },
+);
+```
+
+After window blur, loop resume or `steering.clear()`, this input ignores keyboard holds, repeats and releases until a fresh press of each key. Other controllers and gamepads keep their own behavior. The engine tracks releases even when a control stops the event from bubbling. If a release lacks a physical code, the engine uses the key label reported on press.
+
 ### Gamepads
 
 Bind a gamepad's buttons next to the keys. Everything that works with a key works with them too, like `wasPressed()`, buffered presses and `setKeys()`:
@@ -436,6 +447,10 @@ class Tower extends Game.Rectangle {
 }
 ```
 
+To aim or spin while moving, use `new Game.Movement({ element: ship, movementSpeed: 100, faceDirection: false })`. Both `moveAngle()` and `follow()` then leave the ship's rotation to the game.
+
+For a start menu, pass `startPaused: true` to `Game.init()`. The canvas is ready for `draw()` and manual steps. Call `Game.startGameLoop()` to begin play. The first `resume` event waits for that start, even if the page becomes visible in the meantime.
+
 By default the loop updates on every animation frame, which follows the display's refresh rate (60 times per second on most displays). To limit it, use `Game.setFps()`. The loop pauses while the page is hidden. To keep a long pause (a slow device, the debugger) from moving the elements a big distance at once, `deltaTime` is limited to `0.25` seconds (change it with `Game.setMaxDeltaTime()`). A loop stopped with `Game.stopGameLoop()` stays stopped until `Game.startGameLoop()` is called.
 
 To make the game behave the same on every display, run its logic at a fixed rate with `Game.setFixedTimestep()`. The logic (the callbacks, tweens, `logic()` and collisions) then always gets the same `deltaTime`, as many times as the time that passed calls for, and the elements are drawn between the last two steps, so they still move smoothly at 120 or 144Hz:
@@ -493,7 +508,7 @@ Game.addEventListener("pause", () => music.pause());
 Game.addEventListener("resume", () => music.resume());
 ```
 
-To test the game's timing, stop the loop and update it by hand with `Game.step(deltaTime)` (see [Testing](#testing)).
+With the loop stopped, use `Game.step(deltaTime)` for one logic update or `advanceFrame(seconds)` to simulate a display frame (see [Testing](#testing)).
 
 ### Slow motion
 
@@ -615,7 +630,7 @@ player.addEventListener("collision", function (data) {
 });
 ```
 
-The `collision` events come once per update, after the logic, from where the logic moved the elements (where they're drawn). To check two elements in the game's own logic instead (right after moving them), use `overlaps()`. It uses their current positions, and the same shapes as the collision detection, but not the categories:
+The engine checks for `collision` events once per update after the logic. To check two shapes directly, use `overlaps()` at their current positions. Manual checks work on detached shapes and never dispatch events. By default they ignore categories. Pass `{ respectFilters: true }` to require two nonzero categories and a matching `collidesWith` mask on either side.
 
 ```ts
 if (player.overlaps(enemy)) {
@@ -643,6 +658,24 @@ await Game.init({
 Choose the grid size so that a cell is at least as wide and tall as the largest collider after scaling and rotation. In this example, each cell is 40 × 40 pixels. The grid uses the center of each shape on the canvas, including its parent transforms and text alignment.
 
 In [Spatial Partition](https://noobiept.github.io/game_engine/playground/#/examples/collision_spatial_partition/collision_spatial_partititon.ts), pause the blue square in a corner and switch between `SpatialPartition` and `CheckAll`. With one target per cell, the first checks four pairs and the second checks all 16. Both find the same collisions. In [Transformed Collisions](https://noobiept.github.io/game_engine/playground/#/examples/collision_detection2/collision_detection2.ts), move the blue block along the edges of the rotated shape to see how its parent’s scale affects contact.
+
+### Swept collisions
+
+A fast projectile can pass through a target between updates. Before moving either element, give `Game.CollisionDetection.sweep()` their displacements for the step in world pixels. It returns the first contact as a fraction of the step, from `0` for shapes already touching to `1` for contact at the end. A miss returns `null`. Both elements stay in place.
+
+```ts
+const travel = { x: 20, y: 0 };
+const drift = { x: -2, y: 0 };
+const fraction = Game.CollisionDetection.sweep(shot, travel, enemy, drift);
+if (fraction !== null) {
+    // The projectile's center at impact, for an explosion.
+    explode(shot.x + travel.x * fraction, shot.y + travel.y * fraction);
+}
+```
+
+Omit `drift` for a stationary target. To apply the same filters as `overlaps()`, pass `{ respectFilters: true }` as the fifth argument. Sweeps use the current collision polygons, including transformed children and 16-sided circles. Orientation and scale stay fixed during each sweep. Split a path at turns and start a new sweep after a teleport or wrap.
+
+For a piercing shot, collect the hits before applying damage, sort by fraction and use a stable ID for ties. Keep a set of targets already hit by this shot. To detect re-entry instead, compare this step's overlaps with the previous step's set. In [Swept Collisions](examples/sweep/sweep.ts), use **Next step** to compare both methods of checking the path. The same shot grazes two targets between samples and crosses another target on two consecutive updates.
 
 ### Pixel masks
 
@@ -734,7 +767,17 @@ With WebGPU:
 - This also applies to images drawn inside `draw2D()`. If an image makes a shared texture unreadable, that texture's contents can disappear for one frame. The renderer then isolates custom drawings so a failed upload can't interrupt later frames.
 - Paint a source canvas before passing it to `drawImage()`. WebGPU uploads it on its first draw in each frame and again if its size changes. Further paints at the same size appear in the next frame.
 - The full image must fit the device's texture size limit, even for a small crop. WebGPU skips an oversized image and warns once per source. Other draws in the frame continue.
-- If the device is lost, the engine requests a replacement and resumes drawing when it becomes available. If that request fails, the next `Game.init()` with `"webgpu"` or `"auto"` tries again.
+- If the device is lost, the engine requests a replacement and resumes drawing when it becomes available. If recovery fails, the active game receives one `webgpuerror` event with the original device's loss information. The simulation can continue even while the canvas stays blank. The next `Game.init()` with `"webgpu"` or `"auto"` tries again.
+
+To offer a Canvas 2D restart, listen once during setup and show the choice outside the affected canvas. A new `Game.init()` replaces the canvas and detaches its children, so the game needs to restore its scene.
+
+```ts
+Game.addEventListener("webgpuerror", (info) => {
+    Game.stopGameLoop();
+    console.warn(info.message || info.reason);
+    restartButton.hidden = false;
+});
+```
 
 ### Drawing a frame by hand
 
@@ -1098,36 +1141,40 @@ A game can be tested with a test runner like [Vitest](https://vitest.dev/), in a
 
 - `stubCanvasContext()` gives the canvas a 2d context that does nothing (jsdom doesn't draw).
 - `stubAnimationFrames()` keeps the game loop from running by itself, so the game is updated with `Game.step(deltaTime)`.
+- `advanceFrame(seconds)` simulates a display frame while the loop is stopped. It uses the same frame limit, delta time clamp, time scale, fixed steps and interpolation as the running loop. `Game.step(seconds)` always runs one full update.
 - `RecordingRenderer` draws nothing, but records what an element draws with it (`element.draw(renderer)`), to check it.
 - `resetGame()` leaves the engine as if it was just loaded, so a test doesn't affect the next one: the game is taken out of the page, and its game loop callbacks, tweens, held keys and preloaded files are removed.
 
 ```ts
 import * as Game from "@drk4/game-engine";
 import {
+    advanceFrame,
     resetGame,
-    stubAnimationFrames,
     stubCanvasContext,
 } from "@drk4/game-engine/testing";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 beforeEach(async function () {
     stubCanvasContext();
-    stubAnimationFrames();
-
-    await Game.init({ container: document.body, width: 400, height: 400 });
-    Game.stopGameLoop();
+    await Game.init({
+        container: document.body,
+        width: 400,
+        height: 400,
+        startPaused: true,
+    });
 });
 
 afterEach(function () {
     resetGame();
 });
 
-test("a car spawns every 2 seconds", function () {
+test.each([30, 60, 144])("a car spawns after two seconds at %i Hz", (hz) => {
+    Game.setFixedTimestep(1 / 20);
     startLevel(1);
 
-    // Two seconds, at 60 updates per second.
-    for (let a = 0; a < 120; a++) {
-        Game.step(1 / 60);
+    // Two seconds of display frames give 40 logic steps.
+    for (let a = 0; a < 2 * hz; a++) {
+        advanceFrame(1 / hz);
     }
 
     expect(countCars()).toBe(1);

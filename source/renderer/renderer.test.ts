@@ -139,6 +139,82 @@ test("concurrent requests share a retry after a failed replacement", async () =>
     expect(navigator.gpu.requestAdapter).toHaveBeenCalledTimes(3);
 });
 
+test.each([
+    "unavailable",
+    "already lost",
+    "setup error",
+    "recovered",
+    "switched to 2d",
+] as const)(
+    "the active game hears about failed WebGPU recovery once, replacement %s",
+    async (scenario) => {
+        vi.resetModules();
+        const Game = await import("../index");
+        const { resetGame } = await import("../testing");
+        const first = createFakeDevice();
+        const next = createFakeDevice();
+        if (scenario === "already lost") next.lose();
+        if (scenario === "setup error") {
+            next.device.createRenderPipeline.mockImplementation(() => {
+                throw new Error("pipeline failed");
+            });
+        }
+        const replacement =
+            scenario === "recovered" ||
+            scenario === "already lost" ||
+            scenario === "setup error";
+        removeGPU = stubNavigatorGPU([
+            first.device,
+            replacement ? next.device : null,
+        ]);
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+            function (this: HTMLCanvasElement, type: string) {
+                return (
+                    type === "webgpu" ? createFakeGPUContext(this) : {}
+                ) as any;
+            },
+        );
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const failed = vi.fn();
+        const options = {
+            container: document.body,
+            width: 40,
+            height: 40,
+            startPaused: true,
+        };
+        try {
+            Game.addEventListener("webgpuerror", failed);
+            await Game.init({ ...options, renderer: "auto" });
+            Game.addCanvas(new Game.Canvas(options));
+            if (scenario === "switched to 2d") await Game.init(options);
+            first.lose();
+            if (scenario === "recovered") {
+                await vi.waitFor(() =>
+                    expect(next.device.createRenderPipeline).toHaveBeenCalled(),
+                );
+                expect(error).not.toHaveBeenCalled();
+            } else {
+                await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+            }
+            if (scenario === "recovered" || scenario === "switched to 2d") {
+                expect(failed).not.toHaveBeenCalled();
+            } else {
+                expect(failed).toHaveBeenCalledExactlyOnceWith({
+                    reason: "unknown",
+                    message: "the driver restarted",
+                });
+                expect(Game.getCanvas().getRenderer().type).toBe("webgpu");
+                await Game.init(options);
+                expect(Game.getCanvas().getRenderer().type).toBe("2d");
+            }
+            expect(navigator.gpu.requestAdapter).toHaveBeenCalledTimes(2);
+        } finally {
+            resetGame();
+        }
+    },
+);
+
 test("a failed canvas context preserves the running game and auto retries on a fresh canvas", async () => {
     vi.resetModules();
     const Game = await import("../index");

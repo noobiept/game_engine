@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import * as Game from "./index";
 import { Keyboard } from "./keyboard";
 import { Preload } from "./preload";
@@ -7,6 +7,7 @@ import { GPUDrawing } from "./renderer/gpu_drawing";
 import { Rectangle } from "./rectangle";
 import { Tween } from "./tween";
 import {
+    advanceFrame,
     RecordingRenderer,
     resetGame,
     stubAnimationFrames,
@@ -33,6 +34,58 @@ async function startGame() {
 }
 
 describe("@drk4/game-engine/testing", function () {
+    test.each([30, 60, 144])(
+        "three seconds at %i Hz produce 60 fixed steps",
+        async (hz) => {
+            restore.push(stubCanvasContext());
+            const resume = vi.fn();
+            const pause = vi.fn();
+            Game.addEventListener("resume", resume);
+            Game.addEventListener("pause", pause);
+            await Game.init({
+                container: document.body,
+                width: 100,
+                height: 100,
+                startPaused: true,
+            });
+            expect(resume).not.toHaveBeenCalled();
+            expect(pause).not.toHaveBeenCalled();
+            const draw = vi.spyOn(Game.getCanvas(), "draw");
+            const update = vi.fn();
+            Game.setFixedTimestep(1 / 20);
+            Game.addToGameLoop(update);
+            for (let i = 0; i < hz * 3; i++) advanceFrame(1 / hz);
+            expect(update).toHaveBeenCalledTimes(60);
+            expect(update).toHaveBeenCalledWith(1 / 20);
+            expect(draw).toHaveBeenCalledTimes(hz * 3);
+            expect(Game.isGameLoopRunning()).toBe(false);
+        },
+    );
+
+    test("advanceFrame uses frame limits, clamping and time scale while step stays manual", async () => {
+        await startGame();
+        const updates: number[] = [];
+        Game.addToGameLoop((dt) => updates.push(dt));
+        Game.setFps(10);
+        Game.setMaxDeltaTime(0.2);
+        Game.setTimeScale(0.5);
+        advanceFrame(0.05);
+        expect(updates).toEqual([]);
+        advanceFrame(0.05);
+        advanceFrame(30);
+        Game.step(1);
+        expect(updates).toEqual([0.05, 0.1, 1]);
+    });
+
+    test("advancing requires a stopped game and a finite nonnegative duration", async () => {
+        expect(() => advanceFrame(0)).toThrow(/Initialize/);
+        await startGame();
+        for (const dt of [-1, NaN, Infinity])
+            expect(() => advanceFrame(dt)).toThrow(RangeError);
+        Game.startGameLoop();
+        expect(() => advanceFrame(0)).toThrow(/stop/);
+    });
+
     test("internal helpers are absent from the engine's public exports", () => {
         for (const api of [Game, Game.Sound]) {
             expect(

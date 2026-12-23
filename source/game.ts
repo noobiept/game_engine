@@ -51,23 +51,27 @@ export interface GameLoopOptions {
 }
 
 /**
- * The events of the game loop (see `Game.addEventListener()`). Their listeners don't get any data.
+ * Game events and the data their listeners receive (see `Game.addEventListener()`).
  */
 export interface GameEvents {
     pause: void; // the loop stopped (the page was hidden, or `stopGameLoop()` was called)
     resume: void; // the loop is running again (the page is visible again, `startGameLoop()`, or `init()`)
+    /** Automatic WebGPU recovery failed. The original device's loss information is supplied. */
+    webgpuerror: GPUDeviceLostInfo;
 }
 
 const ALL_CANVAS: Canvas[] = [];
 const EVENTS = new EventDispatcher();
 let CANVAS_CONTAINER: HTMLDivElement;
 let INITIALIZED = false;
+let detachGPUListener: (() => void) | undefined;
 let INIT_ID = 0; // goes up with each `init()`, so only the last one sets up the game
 
 // game loop variables
 let FRAME_INTERVAL = 0; // least time between updates in milliseconds (0 is no limit, updates on every animation frame)
 let MAX_DELTA_TIME = 0.25; // the longest time step (in seconds) given to the game logic in one update
 let TIME_SCALE = 1; // how fast the game runs in the loop (1 is real time)
+let MANUAL_TIME = 0; // milliseconds on the testing clock while the loop is stopped
 let LAST_UPDATE_TIME = 0; // when the last update happened (milliseconds, same clock as `performance.now()`)
 let NEXT_UPDATE_TIME = 0; // when the next update is due
 let ANIMATION_ID: number | null = null; // the requested animation frame (`null` when the loop isn't running)
@@ -93,6 +97,8 @@ const TO_BE_DESTROYED: Element[] = [];
 let DESTROY_SCHEDULED = false;
 
 export interface InitArgs extends CanvasArgs {
+    /** Keep the loop stopped until startGameLoop(), even if the page becomes visible. */
+    startPaused?: boolean;
     container: HTMLElement; // the canvas is appended to this html element
     collision?: CollisionDetectionAlgorithm; // collision detection algorithm (default: the 'CheckAll' algorithm)
     renderer?: RendererOption; // what draws the game: `"2d"` (the default), `"webgpu"`, or `"auto"` (WebGPU when the browser has it, the 2d context otherwise)
@@ -115,7 +121,7 @@ export async function init(args: InitArgs) {
 
     // the 2d renderer is ready right away, but the game is still set up after it (like with WebGPU, which has to
     // wait), so a game that doesn't wait for `init()` finds out with any renderer
-    const renderer = await setUpRenderer(args.renderer ?? "2d");
+    let renderer = await setUpRenderer(args.renderer ?? "2d");
 
     if (id !== INIT_ID) {
         throw new Error(
@@ -131,7 +137,8 @@ export async function init(args: InitArgs) {
         if (args.renderer !== "auto" || renderer.type !== "webgpu") {
             throw error;
         }
-        canvas = prepareCanvas(args, { type: "2d" });
+        renderer = { type: "2d" };
+        canvas = prepareCanvas(args, renderer);
     }
 
     if (INITIALIZED) {
@@ -139,6 +146,14 @@ export async function init(args: InitArgs) {
     }
 
     INITIALIZED = true;
+    if (renderer.type === "webgpu") {
+        const { gpu } = renderer;
+        gpu.onRecoveryFailed = (info) =>
+            EVENTS.dispatchEvent("webgpuerror", info);
+        detachGPUListener = () => {
+            gpu.onRecoveryFailed = undefined;
+        };
+    }
 
     CANVAS_CONTAINER = document.createElement("div");
     CANVAS_CONTAINER.id = "Game-canvasContainer";
@@ -159,7 +174,11 @@ export async function init(args: InitArgs) {
     // adding the same function again doesn't add a second listener
     document.addEventListener("visibilitychange", onVisibilityChange);
 
-    startGameLoop();
+    if (args.startPaused) {
+        stopGameLoop();
+    } else {
+        startGameLoop();
+    }
 }
 
 // Leave the current game and its choice of renderer intact if the new context fails.
@@ -177,6 +196,8 @@ function prepareCanvas(options: CanvasArgs, backend: RendererBackend) {
  * Undo what `init()` did, so it can be initialized again.
  */
 function teardown() {
+    detachGPUListener?.();
+    detachGPUListener = undefined;
     pauseLoop();
     disableMouseMoveEvents();
     flushDestroyed();
@@ -200,8 +221,7 @@ function teardown() {
  */
 export function _reset() {
     // no `pause` event for this
-    EVENTS.removeEventListener("pause");
-    EVENTS.removeEventListener("resume");
+    EVENTS.removeAllEventListeners();
 
     if (INITIALIZED) {
         teardown();
@@ -221,6 +241,7 @@ export function _reset() {
     FRAME_INTERVAL = 0;
     MAX_DELTA_TIME = 0.25;
     TIME_SCALE = 1;
+    MANUAL_TIME = 0;
     LAST_UPDATE_TIME = 0;
     NEXT_UPDATE_TIME = 0;
     FIXED_TIMESTEP = null;
@@ -234,8 +255,7 @@ export function _reset() {
 }
 
 /**
- * Starts the game loop. This is called automatically when you initialize the engine (Game.init()).
- * Only useful when you manually stop the loop (with Game.stopGameLoop()) and need to restart it later.
+ * Starts the game loop. Game.init() starts it automatically unless startPaused is true.
  * Does nothing if the loop is already running, or before `init()` is called. While the page is hidden, the loop only starts once it becomes visible.
  */
 export function startGameLoop() {
@@ -264,17 +284,15 @@ export function isGameLoopRunning() {
 }
 
 /**
- * Listen to the game loop stopping and starting again, for what runs outside of it but should stop with the game:
- * music played through your own `AudioContext`, or the engine's sounds when the game is paused with `stopGameLoop()`
- * (they already pause while the page is hidden). For a timeout or a time measured in the game, `Game.Timeout` and
- * `Game.Stopwatch` already run on the loop.
+ * Listen for a game event. For example, pause music played through your own `AudioContext` when the loop stops.
+ * `Game.Timeout` and `Game.Stopwatch` already run on the loop.
  *
  * - `pause` -- the loop stopped: the page was hidden, or `stopGameLoop()` was called.
  * - `resume` -- the loop is running again: the page is visible again, or `startGameLoop()` was called (and when
  *   `init()` starts it).
+ * - `webgpuerror` -- replacing a lost device failed. The game can pause and offer a restart with Canvas 2D.
  *
- * The listeners are called right after the loop stopped/started (`isGameLoopRunning()` already tells the new state),
- * and they're kept when `init()` is called again.
+ * Pause and resume listeners run after the loop changes state. Listeners are kept when `init()` is called again.
  *
  *     Game.addEventListener( 'pause', () => music.pause() );
  *     Game.addEventListener( 'resume', () => music.resume() );
@@ -283,19 +301,23 @@ export function isGameLoopRunning() {
  */
 export function addEventListener<K extends keyof GameEvents>(
     type: K,
-    listener: () => any,
+    listener: GameEvents[K] extends void
+        ? () => any
+        : (data: GameEvents[K]) => any,
 ) {
     return EVENTS.addEventListener(type, listener);
 }
 
 /**
- * Remove a listener of a game loop event (see `addEventListener()`), or all its listeners (when `listener` isn't given).
+ * Remove a listener of a game event (see `addEventListener()`), or all its listeners (when `listener` isn't given).
  *
  * @return If it was successfully removed.
  */
 export function removeEventListener<K extends keyof GameEvents>(
     type: K,
-    listener?: () => any,
+    listener?: GameEvents[K] extends void
+        ? () => any
+        : (data: GameEvents[K]) => any,
 ) {
     return EVENTS.removeEventListener(type, listener);
 }
@@ -321,6 +343,9 @@ function pauseLoop() {
     if (ANIMATION_ID !== null) {
         window.cancelAnimationFrame(ANIMATION_ID);
         ANIMATION_ID = null;
+        // Start manual frames on their own clock, preserving any fractional logic step.
+        MANUAL_TIME = LAST_UPDATE_TIME = 0;
+        NEXT_UPDATE_TIME = FRAME_INTERVAL;
 
         Keyboard._onLoopPause();
         EVENTS.dispatchEvent("pause");
@@ -819,6 +844,25 @@ function mouseMoveEvents() {
  */
 function loop(now: number) {
     ANIMATION_ID = window.requestAnimationFrame(loop);
+    runFrame(now);
+}
+
+/** Feed the same clock and frame rate gate as an animation frame, without scheduling another one. @internal */
+export function _advanceFrame(seconds: number) {
+    if (!INITIALIZED || isGameLoopRunning()) {
+        throw new Error(
+            "Initialize the game and stop the loop before advancing a frame.",
+        );
+    }
+    const now = MANUAL_TIME + seconds * 1000;
+    if (seconds < 0 || !Number.isFinite(now)) {
+        throw new RangeError("Frame time must be finite and nonnegative.");
+    }
+    MANUAL_TIME = now;
+    runFrame(now);
+}
+
+function runFrame(now: number) {
     Keyboard._readGamepads();
 
     // not time for the next update yet

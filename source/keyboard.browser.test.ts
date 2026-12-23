@@ -4,6 +4,24 @@ import { userEvent } from "vitest/browser";
 import { Keyboard } from "./keyboard";
 import { resetGame } from "./testing";
 
+test("a key released over a control that stops propagation is let go", async () => {
+    const controls = new Keyboard({ right: "KeyD" });
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+    button.addEventListener("keyup", (event) => event.stopPropagation());
+    try {
+        await userEvent.keyboard("{d>}");
+        expect(controls.isHeld("right")).toBe(true);
+        button.focus();
+        await userEvent.keyboard("{/d}");
+        expect(controls.isHeld("right")).toBe(false);
+        expect(controls.wasReleased("right")).toBe(true);
+    } finally {
+        button.remove();
+        resetGame();
+    }
+});
+
 test.each(["click", "Tab"])(
     "a button reached by %s keeps its keyboard behavior after a chain of dialogs",
     async (method) => {

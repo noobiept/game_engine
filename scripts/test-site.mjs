@@ -756,6 +756,26 @@ async function checkInteractiveExamples(page, run) {
     await press("Reset");
     assert.match(await reading.innerText(), /Clear · 0° · Scale 1 × 1/);
 
+    await run("sweep");
+    await button("Pause").waitFor();
+    await press("Pause");
+    for (let i = 0; i < 5; i++) await press("Next step");
+    assert.match(
+        await reading.innerText(),
+        /Step 5 \/ 14 · Overlap 1 · Sweep 2/,
+    );
+    await press("Resume");
+    await page.clock.runFor(2500);
+    assert.match(
+        await reading.innerText(),
+        /Step 14 \/ 14 · Overlap 3 · Sweep 5/,
+    );
+    await press("Replay");
+    assert.match(
+        await reading.innerText(),
+        /Step 0 \/ 14 · Overlap 0 · Sweep 0/,
+    );
+
     await run("mouse_move");
     await canvas.hover({ position: { x: 90, y: 90 } });
     await page.clock.runFor(80);
@@ -801,7 +821,7 @@ async function checkInteractiveExamples(page, run) {
     await press("Blinker");
     assert.match(await reading.innerText(), /Generation 0 · 3 live cells/);
     console.log(
-        "Checked spatial and transformed collisions, hover events and Game of Life.",
+        "Checked spatial, transformed and swept collisions, hover events and Game of Life.",
     );
 }
 

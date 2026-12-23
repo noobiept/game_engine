@@ -26,6 +26,16 @@ export function groupsMeet(one: CollisionGroup, two: CollisionGroup) {
     );
 }
 
+/** Manual queries also work on detached elements. Automatic checks omit category zero. */
+export function canQuery(one: Element, two: Element, respectFilters = false) {
+    return (
+        !one._destroyed &&
+        !two._destroyed &&
+        (!respectFilters ||
+            (one.category !== 0 && two.category !== 0 && groupsMeet(one, two)))
+    );
+}
+
 /**
  * Check if two elements collide, and dispatch the `collision` event to the ones that collide with the other (both get
  * it, even if the first listener takes one of them out).

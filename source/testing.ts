@@ -5,14 +5,11 @@
  * Basic Usage (with Vitest):
  *
  *     import * as Game from '@drk4/game-engine';
- *     import { resetGame, stubAnimationFrames, stubCanvasContext } from '@drk4/game-engine/testing';
+ *     import { resetGame, stubCanvasContext } from '@drk4/game-engine/testing';
  *
  *     beforeEach( async function() {
  *         stubCanvasContext(); // jsdom doesn't draw on a canvas
- *         stubAnimationFrames(); // the game is updated by hand, with `Game.step()`
- *
- *         await Game.init({ container: document.body, width: 400, height: 400 });
- *         Game.stopGameLoop();
+ *         await Game.init({ container: document.body, width: 400, height: 400, startPaused: true });
  *     });
  *
  *     afterEach( function() {
@@ -38,6 +35,19 @@ import { Tween } from "./tween.js";
 
 let restoreCanvas: (() => void) | null = null;
 let restoreFrames: (() => void) | null = null;
+
+/**
+ * Simulate one display frame with the game loop stopped. The elapsed seconds pass through the frame rate limit,
+ * delta time clamp, time scale and fixed-step accumulator, including draw interpolation. No browser clock is changed.
+ * Use Game.step() when you want exactly one full update.
+ *
+ *     await Game.init({ container: document.body, width: 400, height: 400, startPaused: true });
+ *     Game.setFixedTimestep(1 / 20);
+ *     for (let i = 0; i < 144; i++) advanceFrame(1 / 144); // 20 updates
+ */
+export function advanceFrame(seconds: number) {
+    Game._advanceFrame(seconds);
+}
 
 function stubContext(canvas: HTMLCanvasElement) {
     const opacity: number[] = [];

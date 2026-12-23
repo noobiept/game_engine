@@ -4,6 +4,7 @@ import * as Game from "./game";
 import { Container } from "./container";
 import { Rectangle } from "./rectangle";
 import { Tween } from "./tween";
+import { advanceFrame } from "./testing";
 import {
     createFrameDriver,
     flushMicrotasks,
@@ -95,6 +96,24 @@ describe("local movement per logic step", () => {
         expect([child.x, child.deltaX, child.deltaY]).toEqual([3, 2, -1]);
         driver.frame(10);
         expect([child.x, child.deltaX, child.deltaY]).toEqual([3, 2, -1]);
+    });
+
+    test("a manual display frame draws between steps and a manual logic step draws the latest pose", () => {
+        Game.stopGameLoop();
+        Game.setFixedTimestep(0.05);
+        const { child } = makeChild();
+        const frames: number[] = [];
+        child.drawElement = () => frames.push(Game._getRenderAlpha());
+        Game.addToGameLoop(() => child.addToPosition(10, 0));
+        advanceFrame(0.125);
+        expect(child.x).toBe(20);
+        expect(frames[0]).toBeCloseTo(0.5);
+        advanceFrame(0.01);
+        expect(child.x).toBe(20);
+        expect(frames[1]).toBeCloseTo(0.7);
+        Game.step(0.05);
+        expect(child.x).toBe(30);
+        expect(frames[2]).toBe(1);
     });
 
     test("switching timing mid-step preserves that step and subsequent variable deltas", () => {
@@ -271,6 +290,31 @@ describe("Starting and stopping the game loop", function () {
 
         Game.startGameLoop();
         expect(Game.isGameLoopRunning()).toBe(true);
+    });
+
+    test("startPaused stays stopped across visibility changes and manual frames share the accumulator", async () => {
+        await Game.init({
+            container: document.body,
+            width: 80,
+            height: 80,
+            startPaused: true,
+        });
+        const updates = recordUpdates();
+        Game.setFixedTimestep(0.05);
+        expect(driver.pending).toBe(0);
+        setDocumentHidden(true);
+        driver.frame(30000);
+        setDocumentHidden(false);
+        expect(driver.pending).toBe(0);
+        advanceFrame(0.025);
+        expect(updates).toEqual([]);
+        Game.startGameLoop();
+        driver.frame(50);
+        expect(updates).toEqual([0.05]);
+        Game.stopGameLoop();
+        advanceFrame(0.025);
+        expect(updates).toEqual([0.05, 0.05]);
+        expect(driver.pending).toBe(0);
     });
 
     test("elements destroyed while the loop is stopped are still taken out", async function () {

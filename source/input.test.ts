@@ -10,6 +10,50 @@ import {
 
 afterEach(_reset);
 
+test("a fresh press after a missing release only reaches the input that was cleared", () => {
+    const left = { left: "KeyA" };
+    const player = new Input(left, { requireFreshPress: true });
+    const other = new Input(left, { requireFreshPress: true });
+    const shared = new Input(left);
+    const down = () =>
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA" }));
+    down();
+    _endUpdate();
+    player.clear();
+    down();
+    down();
+    expect(player.getPresses()).toEqual(["left"]);
+    expect(player.isHeld("left")).toBe(true);
+    expect(other.getPresses()).toEqual([]);
+    expect(shared.getPresses()).toEqual([]);
+});
+
+test("clearing fresh keyboard holds preserves other inputs and overlapping bindings", () => {
+    const bindings = { left: ["KeyA", "ArrowLeft"] };
+    const input = new Input(bindings, { requireFreshPress: true });
+    const other = new Input(bindings, { requireFreshPress: true });
+    const shared = new Input(bindings);
+    const key = (type: string, code: string, repeat = false) =>
+        window.dispatchEvent(new KeyboardEvent(type, { code, repeat }));
+    key("keydown", "KeyA");
+    input.clear();
+    shared.clear();
+    key("keydown", "KeyA", true);
+    expect(input.isHeld("left")).toBe(false);
+    expect(input.consumePress("left")).toBe(false);
+    expect(other.isHeld("left")).toBe(true);
+    expect(shared.isHeld("left")).toBe(true);
+    key("keydown", "ArrowLeft");
+    key("keyup", "KeyA");
+    expect(input.isHeld("left")).toBe(true);
+    expect(input.wasReleased("left")).toBe(false);
+    key("keyup", "ArrowLeft");
+    expect(input.wasReleased("left")).toBe(true);
+    expect(input.isHeld("left")).toBe(false);
+    _endUpdate();
+    expect(input.wasReleased("left")).toBe(false);
+});
+
 test("a press is consumed once, expires in game time and is discarded on pause", () => {
     const input = new Input({ jump: "Space" });
     const button = document.createElement("button");

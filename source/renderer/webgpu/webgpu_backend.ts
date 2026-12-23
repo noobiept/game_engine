@@ -111,6 +111,7 @@ async function requestDevice() {
  */
 export class WebGPUBackend {
     device: GPUDevice | null; // `null` while a lost device is being replaced
+    onRecoveryFailed?: (info: GPUDeviceLostInfo) => void;
     maxTextureDimension2D!: number; // keep checking canvas resizes during device replacement
     generation = 0; // goes up each time the device is replaced
     readonly format: GPUTextureFormat; // the canvases' format
@@ -450,6 +451,9 @@ export class WebGPUBackend {
         }
 
         this.device = null;
+        // A replacement can arrive already lost. Let the pending request report that failure once.
+        if (this._replacement) return;
+
         console.warn(
             `The GPU device was lost (${info.message || info.reason}), asking for a new one.`,
         );
@@ -458,6 +462,7 @@ export class WebGPUBackend {
             console.error(
                 "Couldn't replace the lost GPU device. The next Game.init() can try again.",
             );
+            this.onRecoveryFailed?.(info);
         }
     }
 
@@ -477,8 +482,9 @@ export class WebGPUBackend {
                 console.warn("WebGPU setup failed.", error);
                 return null;
             })
-            .finally(() => {
+            .then((backend) => {
                 this._replacement = null;
+                return this.device === null ? null : backend;
             }));
     }
 

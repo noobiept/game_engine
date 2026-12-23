@@ -6,6 +6,7 @@ import type { BlendMode, Renderer } from "./renderer/renderer.js";
 import { EventDispatcher } from "./event_dispatcher.js";
 import { EventDispatcherArgs } from "./event_dispatcher.js";
 import * as CollisionDetection from "./collision-detection/collision_detection.js";
+import { canQuery } from "./collision-detection/collision_pair.js";
 import * as Transform from "./transform.js";
 import * as Game from "./game.js";
 import { Tween } from "./tween.js";
@@ -477,15 +478,15 @@ export abstract class Element extends EventDispatcher {
      * Tells if this element overlaps another one right now, for a game that checks it in its own logic (the player
      * against the cars, after moving them). It uses the current position, scale and rotation of both elements and of
      * the containers they're in, and the same shapes as the collision detection (a circle is a 16-sided polygon, a
-     * container is the shapes of its children). It doesn't consider `category`/`collidesWith`, and it doesn't dispatch
-     * the `collision` event. A destroyed element doesn't overlap anything.
+     * container is the shapes of its children). Pass `{ respectFilters: true }` to check the categories and masks too.
+     * No events are dispatched. A destroyed element doesn't overlap anything.
      *
      *     if ( player.overlaps( car ) ) {
      *         loseLife();
      *     }
      */
-    overlaps(other: Element) {
-        if (this._destroyed || other._destroyed) {
+    overlaps(other: Element, options?: CollisionDetection.QueryOptions) {
+        if (!canQuery(this, other, options?.respectFilters)) {
             return false;
         }
 

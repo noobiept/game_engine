@@ -1,6 +1,6 @@
 // Resolve both public entries through the package's exports, after building dist/.
 import * as Game from "@drk4/game-engine";
-import { RecordingRenderer } from "@drk4/game-engine/testing";
+import { advanceFrame, RecordingRenderer } from "@drk4/game-engine/testing";
 
 const renderer: Game.Renderer = new RecordingRenderer("webgpu");
 new Game.Light({ radius: 24 }).draw(renderer);
@@ -40,6 +40,39 @@ class Controls extends Game.Keyboard<"jump"> {
         return this._some("jump", keys);
     }
 }
+
+const controls = new Game.Input({ left: "KeyA" }, { requireFreshPress: true });
+controls.clear();
+const initArgs: Game.InitArgs = {
+    container: document.body,
+    width: 320,
+    height: 200,
+    startPaused: true,
+};
+// Existing loop listeners can take optional arguments when called by the game.
+const pause = (mute = false) => mute;
+Game.addEventListener("pause", pause);
+Game.removeEventListener("pause", pause);
+Game.addEventListener("webgpuerror", (info) => console.warn(info.reason));
+// @ts-expect-error Only webgpuerror receives device loss information.
+Game.addEventListener("resume", (info: GPUDeviceLostInfo) =>
+    console.warn(info.reason),
+);
+advanceFrame(1 / 60);
+// @ts-expect-error The manual display clock is only on the testing entry.
+Game.advanceFrame(1 / 60);
+const shot = new Game.Rectangle({ width: 10, height: 2, color: "blue" });
+const target = new Game.Circle({ radius: 7, color: "red" });
+const options: Game.CollisionDetection.QueryOptions = { respectFilters: true };
+const contact: number | null = Game.CollisionDetection.sweep(
+    shot,
+    { x: 20, y: 0 },
+    target,
+    { x: 1, y: 0 },
+    options,
+);
+const overlap: boolean = shot.overlaps(target, options);
+new Game.Movement({ element: target, movementSpeed: 30, faceDirection: false });
 
 const canvas = Game.getCanvas();
 const info: Game.RendererInfo = canvas.getRenderer();

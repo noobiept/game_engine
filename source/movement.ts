@@ -5,6 +5,8 @@ import * as Game from "./game.js";
 export interface MovementArgs {
     element: Element;
     movementSpeed: number;
+    /** Turn the element when calling moveAngle() or following a target. Defaults to true. */
+    faceDirection?: boolean;
 }
 
 export enum MovementState {
@@ -49,6 +51,8 @@ export enum MovementState {
  */
 export class Movement {
     movementSpeed: number;
+    /** Set to false to aim or spin independently of movement. */
+    faceDirection: boolean;
 
     protected _element: Element | null;
     protected _movement_state: MovementState;
@@ -64,6 +68,7 @@ export class Movement {
 
     constructor(args: MovementArgs) {
         this.movementSpeed = args.movementSpeed;
+        this.faceDirection = args.faceDirection ?? true;
         this._element = args.element;
         this._movement_state = MovementState.stop;
         this._is_moving = false;
@@ -210,7 +215,7 @@ export class Movement {
         this._move_x = Math.cos(angle) * this.movementSpeed;
         this._move_y = Math.sin(angle) * this.movementSpeed;
 
-        if (this._element !== null) {
+        if (this.faceDirection && this._element !== null) {
             this._element.rotation = angle;
         }
         this._move_callback = callback ?? null;
@@ -258,7 +263,10 @@ export class Movement {
         }
 
         // face the target (keeps the current rotation once it's on top of it)
-        if (element.x !== target.x || element.y !== target.y) {
+        if (
+            this.faceDirection &&
+            (element.x !== target.x || element.y !== target.y)
+        ) {
             element.rotation = Math.atan2(
                 target.y - element.y,
                 target.x - element.x,
@@ -289,10 +297,11 @@ export class Movement {
 
             element.addToPosition(this._move_x * delta, this._move_y * delta);
 
-            if (!Game.getCanvas().isInCanvas(element.x, element.y)) {
-                if (this._move_callback) {
-                    this._move_callback();
-                }
+            if (
+                this._move_callback &&
+                !Game.getCanvas().isInCanvas(element.x, element.y)
+            ) {
+                this._move_callback();
             }
         }
     }

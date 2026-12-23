@@ -26,13 +26,45 @@ interface Change {
 export interface KeyboardOptions {
     gamepad?: number | null; // only listen to this gamepad (its `Gamepad.index`, from 0), or to none of them (`null`), for a game with several players (default: all of them)
     preventDefault?: boolean; // the bound keys don't do their default browser action, like scrolling the page with the arrows or space (default `true`)
+    /** Only hold a keyboard key after a new press since blur, loop resume or Input.clear(). Defaults to false. */
+    requireFreshPress?: boolean;
 }
 
-// the state of the keys (by `KeyboardEvent.code`), shared by all the `Keyboard` objects
-const HELD = new Set<string>();
-const PRESSED = new Set<string>();
-const RELEASED = new Set<string>();
-const PRESSES: Change[] = []; // every press since the last update, in order (a key pressed twice is there twice)
+// By default keyboards share holds. An input that requires fresh presses can reset independently.
+class KeyState {
+    readonly held = new Set<string>();
+    readonly pressed = new Set<string>();
+    readonly released = new Set<string>();
+    readonly presses: Change[] = []; // keep the order of keyboard and gamepad presses
+
+    press(change: Change) {
+        if (change.pad === undefined) {
+            if (this.held.has(change.code)) return false;
+            this.held.add(change.code);
+            this.pressed.add(change.code);
+        }
+        this.presses.push(change);
+        return true;
+    }
+
+    release(code: string) {
+        if (this.held.delete(code)) this.released.add(code);
+    }
+
+    clearChanges() {
+        this.pressed.clear();
+        this.released.clear();
+        this.presses.length = 0;
+    }
+
+    clear() {
+        this.held.clear();
+        this.clearChanges();
+    }
+}
+
+const SHARED = new KeyState();
+const REPORTED_KEYS = new Map<string, string>(); // code to key, for releases missing their physical code
 
 // the gamepads (by their number) when they were last read
 const GAMEPADS = new Map<number, GamepadReading>();
@@ -106,6 +138,8 @@ const CLICKED_BY_SPACE = "button, summary, [role='button']";
 export class Keyboard<Action extends string> {
     protected _bindings: Map<Action, string[]>;
     protected _prevent_default: boolean;
+    /** @internal */
+    readonly _freshKeys?: KeyState;
 
     /**
      * The only gamepad it listens to (its `Gamepad.index`), `null` for none of them, or `undefined` for all of them.
@@ -117,6 +151,7 @@ export class Keyboard<Action extends string> {
      * @param actions The keys of each action (`KeyboardEvent.code` values, or a gamepad's buttons).
      * @param options `preventDefault` (default `true`): the bound keys don't do their default browser action.
      * `gamepad`: the number of the only gamepad to listen to, or `null` for none of them.
+     * `requireFreshPress`: ignore keyboard holds and auto-repeats carried over from before a reset.
      */
     constructor(
         actions: Record<Action, KeyboardKeys>,
@@ -125,6 +160,7 @@ export class Keyboard<Action extends string> {
         this._bindings = new Map();
         this._prevent_default = options?.preventDefault ?? true;
         this.gamepad = options?.gamepad;
+        if (options?.requireFreshPress) this._freshKeys = new KeyState();
 
         for (const action of Object.keys(actions) as Action[]) {
             this.setKeys(action, actions[action]);
@@ -138,7 +174,7 @@ export class Keyboard<Action extends string> {
      * If any of the keys of the action is held down.
      */
     isHeld(action: Action) {
-        if (this._some(action, HELD)) return true;
+        if (this._some(action, (this._freshKeys ?? SHARED).held)) return true;
         const bound = this._bindings.get(action);
         return this._readings().some(({ held }) =>
             bound?.some((code) => held.has(code)),
@@ -149,9 +185,10 @@ export class Keyboard<Action extends string> {
      * If any of the keys of the action was pressed since the last update (it can be released already).
      */
     wasPressed(action: Action) {
+        const keys = this._freshKeys ?? SHARED;
         return (
-            this._some(action, PRESSED) ||
-            PRESSES.some(
+            this._some(action, keys.pressed) ||
+            keys.presses.some(
                 (press) =>
                     press.pad !== undefined && this._triggers(action, press),
             )
@@ -163,7 +200,7 @@ export class Keyboard<Action extends string> {
      */
     wasReleased(action: Action) {
         return (
-            this._some(action, RELEASED) ||
+            this._some(action, (this._freshKeys ?? SHARED).released) ||
             GAMEPAD_RELEASES.some((release) => this._triggers(action, release))
         );
     }
@@ -178,7 +215,9 @@ export class Keyboard<Action extends string> {
      *     }
      */
     getPresses(): Action[] {
-        return PRESSES.flatMap((press) => this._actionsOf(press));
+        return (this._freshKeys ?? SHARED).presses.flatMap((press) =>
+            this._actionsOf(press),
+        );
     }
 
     /**
@@ -217,6 +256,7 @@ export class Keyboard<Action extends string> {
      * Stop using this object: its keys aren't kept from their default browser action anymore.
      */
     destroy() {
+        this._freshKeys?.clear();
         ALL_KEYBOARDS.delete(this);
     }
 
@@ -394,8 +434,9 @@ export class Input<Action extends string> extends Keyboard<Action> {
         return [...this.presses];
     }
 
-    /** Drop pending presses and button holds on a menu transition. Physical keys remain held until released. */
+    /** Drop pending presses and button holds. With requireFreshPress, also forget this input's keyboard holds. */
     clear() {
+        this._freshKeys?.clear();
         this.pointers.clear();
         this.buffer.clear();
         this._endStep();
@@ -439,6 +480,8 @@ function listen() {
     LISTENING = true;
 
     window.addEventListener("keydown", onKeyDown);
+    // Track releases before a control can stop propagation. Leave default actions to the bubbling phase.
+    window.addEventListener("keyup", captureRelease, true);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onWindowBlur);
 
@@ -526,48 +569,58 @@ function onWindowFocus() {
 
 function onKeyDown(event: KeyboardEvent) {
     // some virtual keyboards don't give a `code`
-    if (!event.code || !isForTheGame(event)) {
+    if (!event.code || event.code === "Unidentified" || !isForTheGame(event)) {
         return;
     }
 
     preventDefault(event);
 
-    if (HELD.has(event.code)) {
-        return;
-    }
-
-    HELD.add(event.code);
-
-    // an auto-repeat only brings back a key that was let go while held (see `onKeyUp()`), it isn't a new press
-    if (!event.repeat) {
-        PRESSED.add(event.code);
-        press({ code: event.code });
-    }
+    if (event.repeat && SHARED.held.has(event.code)) return;
+    REPORTED_KEYS.set(event.code, event.key.toLowerCase());
+    // A late repeat restores only the shared hold. Each controller decides whether a real press is new.
+    if (event.repeat) SHARED.held.add(event.code);
+    else press({ code: event.code });
 }
 
 function press(change: Change) {
-    PRESSES.push(change);
+    const sharedPress = SHARED.press(change);
     for (const keyboard of ALL_KEYBOARDS) {
-        if (keyboard instanceof Input) keyboard._pressKey(change);
+        const pressed = keyboard._freshKeys?.press(change) ?? sharedPress;
+        if (pressed && keyboard instanceof Input) keyboard._pressKey(change);
+    }
+}
+
+function release(code: string) {
+    if (!REPORTED_KEYS.delete(code)) return;
+    SHARED.release(code);
+    for (const keyboard of ALL_KEYBOARDS) {
+        keyboard._freshKeys?.release(code);
+    }
+}
+
+function captureRelease(event: KeyboardEvent) {
+    // A held key is still let go when focus moves to a form field or dialog.
+    if (event.code && event.code !== "Unidentified") {
+        release(event.code);
+    } else if (event.key && event.key !== "Unidentified") {
+        // Use the label from keydown so this also works on non-US layouts.
+        const key = event.key.toLowerCase();
+        for (const [code, label] of REPORTED_KEYS) {
+            if (label === key) release(code);
+        }
+    }
+
+    // macOS can swallow other releases while Cmd is held.
+    if (
+        event.code === "MetaLeft" ||
+        event.code === "MetaRight" ||
+        event.key === "Meta"
+    ) {
+        for (const code of SHARED.held) release(code);
     }
 }
 
 function onKeyUp(event: KeyboardEvent) {
-    // a key held before the focus went to a form field (or a dialog opened) is still let go
-    if (HELD.delete(event.code)) {
-        RELEASED.add(event.code);
-    }
-
-    // on macOS, the browsers don't send the `keyup` of the other keys while `cmd` is held, so let go of all of them
-    // (one that is still held comes back with its auto-repeat)
-    if (event.code === "MetaLeft" || event.code === "MetaRight") {
-        for (const code of HELD) {
-            RELEASED.add(code);
-        }
-
-        HELD.clear();
-    }
-
     if (isForTheGame(event)) {
         preventDefault(event);
     }
@@ -690,23 +743,21 @@ function ignoreGamepads() {
     GAMEPADS_IGNORED = true;
 }
 
-function clearChanges() {
-    PRESSED.clear();
-    RELEASED.clear();
-    PRESSES.length = 0;
+// Discard pending input while preserving the shared physical holds on resume.
+function resetControls() {
+    for (const keyboard of ALL_KEYBOARDS) {
+        if (keyboard instanceof Input) keyboard.clear();
+        else keyboard._freshKeys?.clear();
+    }
+    SHARED.clearChanges();
     GAMEPAD_RELEASES.length = 0;
 }
 
-/**
- * Let go of all the keys.
- */
 function clearKeys() {
-    for (const keyboard of ALL_KEYBOARDS) {
-        if (keyboard instanceof Input) keyboard.clear();
-    }
-    HELD.clear();
+    resetControls();
+    SHARED.held.clear();
+    REPORTED_KEYS.clear();
     ignoreGamepads();
-    clearChanges();
 }
 
 /**
@@ -731,9 +782,11 @@ export function _reset() {
  */
 export function _endUpdate(deltaTime = 0) {
     for (const keyboard of ALL_KEYBOARDS) {
+        keyboard._freshKeys?.clearChanges();
         if (keyboard instanceof Input) keyboard._endStep(deltaTime);
     }
-    clearChanges();
+    SHARED.clearChanges();
+    GAMEPAD_RELEASES.length = 0;
 }
 
 /**
@@ -749,8 +802,5 @@ export function _onLoopPause() {
  * @internal
  */
 export function _onLoopResume() {
-    for (const keyboard of ALL_KEYBOARDS) {
-        if (keyboard instanceof Input) keyboard.clear();
-    }
-    clearChanges();
+    resetControls();
 }

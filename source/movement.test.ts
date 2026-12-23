@@ -157,6 +157,30 @@ describe("Movement.moveLoop()", function () {
     });
 });
 
+test("a detached shape can spin independently while travelling and following", () => {
+    const { element } = makeUnit();
+    const movement = new Movement({
+        element,
+        movementSpeed: SPEED,
+        faceDirection: false,
+    });
+    element.rotation = 0.3;
+    movement.moveAngle(90, true);
+    expect(element.rotation).toBe(0.3);
+    element.rotation = 0.6;
+    movement.logic(0.2);
+    expect(element.y).toBeCloseTo(20);
+    expect(element.rotation).toBe(0.6);
+
+    movement.follow(makeUnit(50, 20).element);
+    movement.logic(0.1);
+    expect(element.x).toBeCloseTo(10);
+    expect(element.rotation).toBe(0.6);
+    movement.faceDirection = true;
+    movement.logic(0.1);
+    expect(element.rotation).toBeCloseTo(0);
+});
+
 describe("Movement.follow()", function () {
     test("moves towards the target, and stays on it once it's reached", function () {
         const { element, movement } = makeUnit(0, 0);
