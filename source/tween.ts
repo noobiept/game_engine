@@ -173,7 +173,7 @@ export class Tween {
     }
 
     /**
-     * Call a given function.
+     * Call a given function. If it throws, stop this tween and propagate the error.
      *
      * @param callback The function to be called.
      * @return The tween object for chaining.
@@ -283,7 +283,13 @@ export class Tween {
         this._current_step = step;
 
         if (step.action === TweenAction.call) {
-            step.callback();
+            try {
+                step.callback();
+            } catch (error) {
+                // A call has no update function. Leaving it active would keep other code waiting forever.
+                this.remove();
+                throw error;
+            }
 
             // the callback may have removed the tween
             if (this._active) {

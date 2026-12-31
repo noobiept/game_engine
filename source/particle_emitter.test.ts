@@ -4,6 +4,25 @@ import { seededRandom } from "./random";
 import { RecordingRenderer } from "./testing";
 import { Container } from "./container";
 
+test("burst ignores the index when used as a forEach callback", () => {
+    const create = vi.fn(() => ({ color: "blue" }));
+    const emitter = new ParticleEmitter({ create });
+    [1, 2].forEach(emitter.burst, emitter);
+    expect(create).toHaveBeenCalledTimes(3);
+    expect(emitter.count).toBe(3);
+});
+
+test("a nested burst cannot exceed capacity or run more factories once full", () => {
+    const emitter = new ParticleEmitter({ capacity: 2 });
+    const create = vi.fn(() => {
+        emitter.burst(2);
+        return { color: "blue" };
+    });
+    emitter.burst(2, create);
+    expect(emitter.count).toBe(2);
+    expect(create).toHaveBeenCalledOnce();
+});
+
 test("each burst can set its own origin and color while sharing capacity and the random stream", () => {
     const random = vi.fn(() => 0.5);
     const emitter = new ParticleEmitter({

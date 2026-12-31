@@ -30,6 +30,8 @@
  */
 
 let CTX: AudioContext | null = null;
+// WebKit can leave state unchanged until close() resolves. Instances stop at abort.
+const CLOSED_CONTEXTS = new WeakSet<AudioContext>();
 let GLOBAL_GAIN: GainNode | null = null;
 const GROUPS = new Map<string, GainNode>();
 // A media element can only have one Web Audio source, including across game restarts.
@@ -41,14 +43,24 @@ const GESTURE_EVENTS = ["pointerdown", "keydown", "touchend", "click"];
 
 /**
  * Initialize the `Sound` module. Called by `Game.init()` unless `sound: false`.
- * An optional signal closes a newly created context and removes its listeners on abort.
- * An existing context keeps its original lifetime.
+ * You can also use `Sound.init` as the listener for the first user gesture.
  */
-export function init(signal?: AbortSignal) {
+export function init(): boolean;
+/** A signal closes a newly created context on abort. An existing context keeps its original lifetime. */
+export function init(source?: AbortSignal | Event): boolean;
+export function init(source?: AbortSignal | Event) {
     // already initialized
     if (CTX) {
         return true;
     }
+    // As a callback, init can receive an event or a timestamp. Signals can come from another window.
+    const signal =
+        source &&
+        typeof source === "object" &&
+        "aborted" in source &&
+        typeof source.addEventListener === "function"
+            ? source
+            : undefined;
     if (signal?.aborted) return false;
 
     try {
@@ -88,7 +100,12 @@ function closeContext() {
     GROUPS.clear();
     RESUME_WHEN_VISIBLE = false;
     PAUSE_WHEN_HIDDEN = true;
+    CLOSED_CONTEXTS.add(ctx);
     ignoreRejection(ctx.close());
+}
+
+function isClosed(ctx: AudioContext) {
+    return ctx.state === "closed" || CLOSED_CONTEXTS.has(ctx);
 }
 
 /**
@@ -520,10 +537,10 @@ export class SoundInstance {
     }
 
     /**
-     * Resume the playback from where it was paused.
+     * Resume the playback from where it was paused, unless its context was closed.
      */
     resume() {
-        if (this._playing) {
+        if (this._playing || isClosed(this._ctx)) {
             return;
         }
 
@@ -619,9 +636,9 @@ export class SoundInstance {
     }
 
     /**
-     * Whether the sound is currently playing (`false` while paused/stopped/finished).
+     * Whether the sound is playing. Closing its context stops it permanently.
      */
     get playing() {
-        return this._playing;
+        return this._playing && !isClosed(this._ctx);
     }
 }

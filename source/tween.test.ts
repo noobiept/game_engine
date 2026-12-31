@@ -34,6 +34,22 @@ describe("Tween", function () {
         expect(two.active).toBe(false);
     });
 
+    test("a throwing callback cannot leave a tween permanently active", () => {
+        const target = { x: 0 };
+        const tween = new Tween(target)
+            .to({ x: 1 }, 0.1)
+            .call(() => {
+                throw new Error("move failed");
+            })
+            .to({ x: 2 }, 0.1)
+            .start();
+        expect(() => Tween.update(0.1)).toThrow("move failed");
+        expect(tween.active).toBe(false);
+        expect(Tween.getTween(target)).toBeNull();
+        Tween.update(0.1);
+        expect(target.x).toBe(1);
+    });
+
     test("to() updates properties over time and removes itself when complete", function () {
         const element = { x: 0, y: 10 };
         const tween = new Tween(element);

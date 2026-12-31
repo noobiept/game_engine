@@ -1,3 +1,11 @@
+# Updating from 5.4 to 5.5
+
+Most games need no changes. If a page mounts and removes the game, you can now [tie its lifetime to an abort signal](README.md#mounting-and-removing-a-game). You can still pass `Game.Sound.init` directly to `addEventListener()`.
+
+TypeScript now checks literal pointer names in `scene.listen(Game.getCanvas(), name, listener)` and infers `Game.PointerData` for the listener. Loops over a `string[]` still compile. Use `Game.PointerAction[]` to check the names in the array too. Use a `Game.EventDispatcher` for custom events.
+
+If you subclass engine classes, check for members that share a name with `Scene.createInput()`, `Scene.elapsedMilliseconds`, `Keyboard.getReleases()`, `Tween.active` or `Rectangle.cornerRadius`. Rename any that serve a different purpose.
+
 # Updating from 5.3 to 5.4
 
 Most games need no changes. 5.4 adds [scenes](README.md#scenes), [tilemaps](README.md#tilemaps), and a `format` option for `Html.Range` and `Html.Value`.

@@ -45,8 +45,13 @@ for (const engine of [chromium, webkit]) {
                 width: 400,
                 height: 200,
                 startPaused: true,
+                sound: false,
                 pointerEvents: { preventScroll: true },
             });
+            document.addEventListener("pointerdown", Game.Sound.init, {
+                once: true,
+            });
+            window.hasSound = Game.Sound.isAvailable;
             const canvas = Game.getCanvas();
             const box = new Game.Rectangle({
                 x: 100,
@@ -134,7 +139,9 @@ for (const engine of [chromium, webkit]) {
         const x = field.x + 50;
         const y = field.y + 50;
         await page.mouse.move(x, y);
+        assert.equal(await page.evaluate(() => window.hasSound()), false);
         await page.mouse.down();
+        assert.equal(await page.evaluate(() => window.hasSound()), true);
         await page.mouse.move(x + 240, y);
         await page.mouse.up();
         const mouse = await page.evaluate(() => window.events.splice(0));
@@ -189,7 +196,7 @@ for (const engine of [chromium, webkit]) {
         console.log(
             "Checked packaged input in " +
                 engine.name() +
-                " with drag capture, modal and disabled canvas input, presses that open a message, touch, scaling, a stopped key release and live motion preferences.",
+                " with first-press audio, drag capture, modal and disabled canvas input, presses that open a message, touch, scaling, a stopped key release and live motion preferences.",
         );
     } finally {
         await browser.close();

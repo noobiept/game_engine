@@ -26,6 +26,11 @@ export interface SceneInputOptions extends KeyboardOptions {
 /** The options of `Scene.listen()`. The scene removes the listener itself, so there's no `signal`. */
 export type SceneListenOptions = Omit<AddEventListenerOptions, "signal">;
 
+// Check literal names but keep accepting names widened to string, for example in a loop.
+type CanvasAction<Name extends string> = string extends Name
+    ? string
+    : PointerAction;
+
 let current: Scene | null = null;
 let next: Scene | null | undefined;
 let changing = false;
@@ -195,9 +200,9 @@ export class Scene {
         listener: (event: HTMLElementEventMap[K]) => void,
         options?: SceneListenOptions,
     ): void;
-    listen<T extends EventTarget | EventDispatcher>(
+    listen<T extends EventTarget | EventDispatcher, Name extends string>(
         target: T,
-        type: T extends Canvas ? PointerAction : string,
+        type: Name & (T extends Canvas ? CanvasAction<Name> : string),
         listener: (event: T extends Canvas ? PointerData : any) => void,
         options?: SceneListenOptions,
     ): void;
@@ -304,7 +309,8 @@ export function setScene(scene: Scene | null) {
     // An absent level leaves the scene. Reserve undefined for "no change pending".
     next = scene ?? null;
 
-    if (closing || !deferred) {
+    // An abort listener may also request setScene(null) in the middle of a frame.
+    if (!deferred) {
         // what's destroyed on the way isn't drawn with the next scene
         queueMicrotask(Game._flushDestroyed);
         changeScene();

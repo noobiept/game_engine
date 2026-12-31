@@ -111,7 +111,9 @@ const move = new Game.Tween({ x: 0 }, { reducedMotion: "hold" }).to(
 const active: boolean = move.active;
 // @ts-expect-error A tween is controlled with start() and remove().
 move.active = false;
-new Game.ParticleEmitter().burst(5, (random) => ({
+const sparks = new Game.ParticleEmitter();
+[1, 2].forEach(sparks.burst, sparks);
+sparks.burst(5, (random) => ({
     x: random(),
     color: "red",
 }));
@@ -134,6 +136,9 @@ const nearby: Game.Circle[] = Game.CollisionDetection.queryArea(
     targets,
     options,
 );
+document.addEventListener("pointerdown", Game.Sound.init, { once: true });
+Game.addToGameLoop(Game.Sound.init, { interval: false });
+Game.Sound.init(new AbortController().signal);
 Game.Sound.setGroupGain("music", 0.5);
 Game.Sound.setGroupGain("effects", document.createElement("input").value);
 Game.Sound.setGlobalGain(document.createElement("input").checked);
@@ -284,6 +289,14 @@ class Level extends Game.Scene {
             // @ts-expect-error PointerData has canvasX.
             event.canavsX;
         });
+        // TypeScript widens names from a mutable array to string.
+        for (const name of ["pointerdown", "pointerup"]) {
+            this.listen(canvas, name, (event) => {
+                const x: number = event.canvasX;
+                // @ts-expect-error The callback still receives PointerData.
+                event.canavsX;
+            });
+        }
         // @ts-expect-error An engine canvas only dispatches pointer actions.
         this.listen(canvas, "pointerpu", () => {});
         const options: Game.SceneLoopOptions = { delay: 1, whilePaused: true };

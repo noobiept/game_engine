@@ -116,6 +116,7 @@ async function initSound(state: "running" | "suspended" = "running") {
 }
 
 beforeEach(function () {
+    FakeAudioContext.initialState = "running";
     FakeAudioContext.autoplayAllowed = true;
     FakeAudioContext.slowResume = false;
     FakeAudioContext.decodeFails = false;
@@ -127,6 +128,32 @@ afterEach(function () {
     setDocumentHidden(false);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+});
+
+test("Sound.init works as a first-gesture listener", async () => {
+    vi.resetModules();
+    const Sound = await import("./sound");
+    expect(Sound.isAvailable()).toBe(false);
+
+    // dispatchEvent reports listener exceptions on window even if the context was created.
+    const errors = vi.fn((event: ErrorEvent) => event.preventDefault());
+    window.addEventListener("error", errors);
+    try {
+        document.addEventListener("pointerdown", Sound.init, { once: true });
+        document.dispatchEvent(new PointerEvent("pointerdown"));
+        expect(Sound.isAvailable()).toBe(true);
+        expect(errors).not.toHaveBeenCalled();
+    } finally {
+        window.removeEventListener("error", errors);
+    }
+});
+
+test("Sound.init ignores the timestamp passed to a frame callback", async () => {
+    vi.resetModules();
+    const Sound = await import("./sound");
+    const onFrame: FrameRequestCallback = Sound.init;
+    onFrame(16);
+    expect(Sound.isAvailable()).toBe(true);
 });
 
 test("a silent game skips audio, and a replacement inherits the context until its own abort", async () => {
@@ -174,6 +201,7 @@ test("a host's own audio lifetime survives the unmount of a game", async () => {
     const host = new AbortController();
     const game = new AbortController();
     expect(Game.Sound.init(host.signal)).toBe(true);
+    expect(Game.Sound.init(game.signal)).toBe(true);
     await Game.init({
         container: document.body,
         width: 40,
@@ -183,6 +211,7 @@ test("a host's own audio lifetime survives the unmount of a game", async () => {
     });
     game.abort();
     expect(Game.Sound.isAvailable()).toBe(true);
+    expect(Game.Sound.init(game.signal)).toBe(true);
     host.abort();
     expect(Game.Sound.isAvailable()).toBe(false);
     expect(Game.Sound.init(host.signal)).toBe(false);
@@ -431,6 +460,29 @@ test("an HTML track can change groups without restarting or losing its own fade"
         throw new Error("already connected");
     });
     expect(Sound.connectMedia(document.createElement("audio"))).toBe(false);
+});
+
+test("aborting stops sound instances but the next visit can play the same buffer", async () => {
+    vi.resetModules();
+    const Sound = await import("./sound");
+    const first = new AbortController();
+    Sound.init(first.signal);
+    const loop = Sound.play(BUFFER, { loop: true });
+    const paused = Sound.play(BUFFER);
+    if (!loop || !paused) throw new Error("Could not play the test buffer");
+    paused.pause();
+    expect(loop.playing).toBe(true);
+    const create = vi.spyOn(FakeAudioContext.last, "createBufferSource");
+    first.abort();
+    expect(loop.playing).toBe(false);
+
+    const second = new AbortController();
+    Sound.init(second.signal);
+    paused.resume();
+    expect(paused.playing).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+    expect(Sound.play(BUFFER)?.playing).toBe(true);
+    second.abort();
 });
 
 test("a new audio context cannot reuse a media element from a closed visit", async () => {

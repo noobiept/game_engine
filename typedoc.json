@@ -9,6 +9,7 @@
     "excludeInternal": true,
     "excludeProtected": true,
     "intentionallyNotExported": [
+        "CanvasAction",
         "EventListener",
         "Position",
         "TweenProperties"

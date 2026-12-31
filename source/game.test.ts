@@ -677,6 +677,91 @@ describe("a host's lifetime", () => {
         expect(driver.pending).toBe(0);
     });
 
+    test("an abort listener closing the scene waits for the draw to finish", async () => {
+        const controller = new AbortController();
+        await Game.init({ ...settings, signal: controller.signal });
+        const scene = new Scene();
+        setScene(scene);
+        controller.signal.addEventListener("abort", () => setScene(null));
+        Game.getCanvas().draw(() => {
+            controller.abort();
+            expect(scene.active).toBe(true);
+        });
+        await flushMicrotasks();
+        expect(scene.active).toBe(false);
+        expect(Game.getCanvas()).toBeUndefined();
+    });
+
+    test("a pause handler cannot start the outgoing loop or override startPaused", async () => {
+        const resume = vi.fn();
+        Game.addEventListener("pause", Game.startGameLoop);
+        Game.addEventListener("resume", resume);
+        await Game.init({ ...settings, startPaused: true });
+        expect(resume).not.toHaveBeenCalled();
+        expect(driver.pending).toBe(0);
+        Game.startGameLoop();
+        expect(resume).toHaveBeenCalledOnce();
+        expect(driver.pending).toBe(1);
+    });
+
+    test.each(["abort", "replace"])(
+        "a mouseout listener cannot restart hover tracking on the old canvas during %s",
+        async (action) => {
+            const controller = new AbortController();
+            const options = { ...settings, width: 100, height: 100 };
+            await Game.init({ ...options, signal: controller.signal });
+            vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+            const { box, move } = makeTarget();
+            const restart = vi.fn(() => Game.activateMouseMoveEvents(20));
+            box.addEventListener("mouseout", restart);
+            Game.activateMouseMoveEvents(10);
+            const old = Game.getCanvasContainer();
+            move(old);
+            vi.advanceTimersByTime(10);
+
+            if (action === "abort") controller.abort();
+            await Game.init(options);
+            expect(restart).toHaveBeenCalledOnce();
+            expect(vi.getTimerCount()).toBe(0);
+            Game.activateMouseMoveEvents(10);
+            Game.getCanvasContainer().dispatchEvent(
+                new MouseEvent("mousemove", { clientX: 12 }),
+            );
+            move(old);
+            expect(Game.getMousePosition().x).toBe(12);
+        },
+    );
+
+    test("a control that fails to clean up cannot keep other controls bound", async () => {
+        const controller = new AbortController();
+        await Game.init({ ...settings, signal: controller.signal });
+        const report = vi
+            .spyOn(window, "reportError")
+            .mockImplementation(() => {});
+        const broken = new Input({ jump: "Space" });
+        broken.destroy = () => {
+            throw new Error("control failed");
+        };
+        const input = new Input({ jump: "Space" });
+        const button = document.createElement("button");
+        input.bindButton("jump", button);
+        controller.abort();
+        expect(report).toHaveBeenCalledExactlyOnceWith(
+            new Error("control failed"),
+        );
+        button.click();
+        expect(input.wasPressed("jump")).toBe(false);
+
+        // The next game's keyboard listener must not revive the old bindings.
+        new Input({ move: "KeyD" });
+        const key = new KeyboardEvent("keydown", {
+            code: "Space",
+            cancelable: true,
+        });
+        window.dispatchEvent(key);
+        expect(key.defaultPrevented).toBe(false);
+    });
+
     test("leaving the old game does not cancel a replacement that is still starting", async () => {
         const controller = new AbortController();
         await Game.init({ ...settings, signal: controller.signal });

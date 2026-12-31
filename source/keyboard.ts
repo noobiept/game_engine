@@ -1,4 +1,5 @@
 import { currentEvents } from "./browser_event.js";
+import { Cleanup } from "./cleanup.js";
 import {
     connectedGamepads,
     type GamepadCode,
@@ -897,10 +898,14 @@ export function _stopListening() {
  * @internal
  */
 export function _reset() {
+    const cleanup = new Cleanup();
+    for (const keyboard of ALL_KEYBOARDS) {
+        cleanup.attempt(() => keyboard.destroy());
+    }
+    ALL_KEYBOARDS.clear(); // a subclass may have thrown before calling super.destroy()
     layoutRequest++;
     layout = undefined;
     clearKeys();
-    for (const keyboard of ALL_KEYBOARDS) keyboard.destroy();
     GAMEPADS_IGNORED = false;
     WINDOW_BLURRED = false;
     KEYBOARD_INPUT = false;
@@ -908,6 +913,7 @@ export function _reset() {
     DIALOG_OPENER = null;
     REFOCUSING = false;
     SEEN = new WeakSet();
+    cleanup.finish();
 }
 
 /**

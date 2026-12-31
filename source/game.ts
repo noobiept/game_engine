@@ -97,7 +97,8 @@ let CANVAS_CONTAINER: HTMLDivElement | undefined;
 let pointers: ReturnType<typeof listenForPointers> | undefined;
 let owner: AbortSignal | undefined;
 let soundLifetime: AbortController | undefined;
-let resetting = false;
+// Neither operation may restart the outgoing loop or hover timer. Only a reset closes the scene.
+let teardownMode: "replace" | "reset" | undefined;
 let detachGPUListener: (() => void) | undefined;
 let INIT_ID = 0; // goes up with each `init()`, so only the last one sets up the game
 
@@ -198,8 +199,13 @@ export async function init(args: InitArgs) {
 
     if (CANVAS_CONTAINER) {
         const cleanup = new Cleanup();
-        teardown(cleanup);
-        cleanup.report();
+        teardownMode = "replace";
+        try {
+            teardown(cleanup);
+            cleanup.report();
+        } finally {
+            teardownMode = undefined;
+        }
     }
 
     resetManualClock();
@@ -346,11 +352,11 @@ export function _reset() {
 
 /** Don't open another scene from an exit or cancellation handler during shutdown. @internal */
 export function _isResetting() {
-    return resetting || owner?.aborted === true;
+    return teardownMode === "reset" || owner?.aborted === true;
 }
 
 function resetState(cleanup: Cleanup) {
-    resetting = true;
+    teardownMode = "reset";
     try {
         cleanup.attempt(() => setScene(null));
         if (CANVAS_CONTAINER) {
@@ -364,7 +370,7 @@ function resetState(cleanup: Cleanup) {
         cleanup.attempt(Tween.removeAll);
         cleanup.attempt(Keyboard._reset);
     } finally {
-        resetting = false;
+        teardownMode = undefined;
     }
 
     // A pointercancel or mouseout during teardown can have registered more listeners.
@@ -472,7 +478,7 @@ export function removeEventListener<K extends keyof GameEvents>(
 }
 
 function resumeLoop() {
-    if (ANIMATION_ID !== null || resetting) {
+    if (ANIMATION_ID !== null || teardownMode) {
         return;
     }
 
@@ -501,7 +507,7 @@ function pauseLoop() {
         resetManualClock();
 
         Keyboard._onLoopPause();
-        if (!resetting) EVENTS.dispatchEvent("pause");
+        if (teardownMode !== "reset") EVENTS.dispatchEvent("pause");
     }
 }
 
@@ -531,6 +537,8 @@ function onVisibilityChange() {
  * @param interval Interval (in milliseconds) between calls of the function that checks for these events.
  */
 export function activateMouseMoveEvents(interval: number) {
+    // A mouseout handler can try to start another interval during shutdown.
+    if (teardownMode) return;
     if (MOUSE_MOVE_ID !== null) {
         window.clearInterval(MOUSE_MOVE_ID);
     } else {

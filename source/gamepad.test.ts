@@ -96,6 +96,23 @@ describe("a gamepad's buttons", () => {
         }
     });
 
+    test("clearing one input leaves the other input's gamepad releases intact", () => {
+        const { pad, set } = makePad();
+        pads = [pad];
+        const play = new Input({ jump: "GamepadA" });
+        const menu = new Input({ select: "GamepadA" });
+        set("GamepadA", true);
+        update();
+        set("GamepadA", false);
+        during(() => {
+            expect(play.wasReleased("jump")).toBe(true);
+            play.clear();
+            expect(play.wasReleased("jump")).toBe(false);
+            expect(play.getReleases()).toEqual([]);
+            expect(menu.getReleases()).toEqual(["select"]);
+        });
+    });
+
     test("fill the buffer of recent presses", () => {
         const { pad, set } = makePad();
         pads = [pad];

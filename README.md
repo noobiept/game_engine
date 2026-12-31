@@ -201,6 +201,10 @@ The engine runs one game at a time. Calling `init()` again replaces the canvases
 
 Pass `sound: false` to skip audio setup in a silent game. A context created by `Game.init()` closes when the current visit is aborted. If the page already initialized `Game.Sound`, it keeps control of that context and can give `Game.Sound.init(signal)` its own lifetime.
 
+Closing a context stops its sounds. On the next visit, call `Game.Sound.play()` with the saved buffer to start a new instance. For streaming audio, use a new media element because the browser keeps each one bound to its first context.
+
+To wait for the first press before creating the audio context, use `sound: false` and register `document.addEventListener("pointerdown", Game.Sound.init, { once: true })`. The page owns the context it creates. Wait until then to load audio files with `Preload`, which uses the context to decode them.
+
 ## Loading assets
 
 Use `Preload` to load images, audio, JSON, and text files. With `saveGlobal: true`, the loaded files are stored globally and retrieved from `Game.Preload`.
@@ -807,7 +811,7 @@ this.addToGameLoop(
 );
 ```
 
-When listening to an engine canvas, `this.listen()` checks the pointer event name and infers `Game.PointerData`, including `event.canvasX` and `event.canvasY`. Custom `Game.EventDispatcher` objects can use their own event names.
+When listening to an engine canvas, `this.listen()` checks literal pointer event names and infers `Game.PointerData`, including `event.canvasX` and `event.canvasY`. Names from a `string[]` also work. Use `Game.PointerAction[]` to catch typos in the array. Custom `Game.EventDispatcher` objects can use their own event names.
 
 When you change the scene in a game loop callback, a tween, `logic()` or a collision, it happens at the end of that update. During drawing, all canvases finish the frame before the scene changes. This also applies when you call `canvas.draw()` yourself. In `enter()`, `exit()` and `onExit()` it waits for the change under way. Anywhere else it happens right away.
 

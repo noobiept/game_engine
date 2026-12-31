@@ -14,6 +14,7 @@ entries of 3.0.0 first.
 ### Added
 
 - Pass an `AbortSignal` to `Game.init()` to cancel startup or release the current game when its host leaves the page. A later successful initialization takes ownership. Pass `sound: false` to skip audio setup.
+- Call `Sound.init(signal)` before `Game.init()` to give the page's audio context its own lifetime.
 - Read `Keyboard.getReleases()` and `Input.getReleases()` for every release in order, including repeated actions in one update.
 - Use `Scene.createInput()` for controls that clear on pause and resume and are destroyed on exit. Read `Scene.elapsedMilliseconds` for game time spent in the scene while unpaused.
 - Check `Tween.active` to wait for a particular tween. Use `reducedMotion: "hold"` to keep its timing and omit intermediate motion when the player requests reduced motion.
@@ -22,12 +23,15 @@ entries of 3.0.0 first.
 
 ### Changed
 
-- `Scene.listen()` checks pointer event names on an engine canvas and infers `PointerData` for the callback. Custom event dispatchers still accept arbitrary event names.
+- `Scene.listen()` checks literal pointer event names on an engine canvas and infers `PointerData` for the callback, including when the name comes from a `string[]`. Custom event dispatchers still accept arbitrary event names.
 
 ### Fixed
 
 - Reading `prefersReducedMotion()` after a page change could prevent Chromium from delivering `reducedmotionchange` to the game.
 - `Input.clear()` now discards pending releases for that input even when several controls share keyboard or gamepad bindings.
+- When `Game.init()` replaces a game, a `pause` handler can no longer override `startPaused` and a `mouseout` handler can no longer leave hover tracking on the old canvas.
+- If a `Tween.call()` callback throws, the tween stops before the error reaches the caller. It used to stay active indefinitely.
+- A particle factory that triggers another burst on the same emitter can no longer exceed its capacity.
 
 ## [5.4.0] - 2026-12-30
 
