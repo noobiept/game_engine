@@ -38,6 +38,7 @@ class KeyState {
     readonly pressed = new Set<string>();
     readonly released = new Set<string>();
     readonly presses: Change[] = []; // keep the order of keyboard and gamepad presses
+    readonly releases: Change[] = [];
 
     press(change: Change, event?: KeyboardEvent) {
         if (change.pad === undefined) {
@@ -50,14 +51,20 @@ class KeyState {
         return true;
     }
 
-    release(code: string) {
-        if (this.held.delete(code)) this.released.add(code);
+    release(change: Change) {
+        if (change.pad === undefined) {
+            if (!this.held.delete(change.code)) return false;
+            this.released.add(change.code);
+        }
+        this.releases.push(change);
+        return true;
     }
 
     clearChanges() {
         this.pressed.clear();
         this.released.clear();
         this.presses.length = 0;
+        this.releases.length = 0;
     }
 
     clear() {
@@ -106,12 +113,11 @@ const keyNames = new Map(
 
 // the gamepads (by their number) when they were last read
 const GAMEPADS = new Map<number, GamepadReading>();
-const GAMEPAD_RELEASES: Change[] = [];
 let GAMEPADS_IGNORED = false; // since the last time they were read, so what's held isn't a new press
 let WINDOW_BLURRED = false; // the window lost the focus (a page in a frame can start without it, and still use gamepads)
 
 const ALL_KEYBOARDS = new Set<Keyboard<string>>();
-let LISTENING = false;
+let listeners: AbortController | undefined;
 
 // where the focus came from, so Enter and Space click a button that the player went to with the keyboard, but not one
 // that was clicked (`:focus-visible` can't tell them apart: a clicked button matches it once a key is pressed)
@@ -288,9 +294,14 @@ export class Keyboard<Action extends string> {
      * If any of the keys of the action was released since the last update.
      */
     wasReleased(action: Action) {
+        const keys = this._freshKeys ?? SHARED;
         return (
-            this._some(action, (this._freshKeys ?? SHARED).released) ||
-            GAMEPAD_RELEASES.some((release) => this._triggers(action, release))
+            this._some(action, keys.released) ||
+            keys.releases.some(
+                (release) =>
+                    release.pad !== undefined &&
+                    this._triggers(action, release),
+            )
         );
     }
 
@@ -306,6 +317,16 @@ export class Keyboard<Action extends string> {
     getPresses(): Action[] {
         return (this._freshKeys ?? SHARED).presses.flatMap((press) =>
             this._actionsOf(press),
+        );
+    }
+
+    /**
+     * The actions released since the last update, once per release in the order received.
+     * Releasing two keys for the same action returns it twice, even if both were held together.
+     */
+    getReleases(): Action[] {
+        return (this._freshKeys ?? SHARED).releases.flatMap((release) =>
+            this._actionsOf(release),
         );
     }
 
@@ -368,8 +389,11 @@ export class Keyboard<Action extends string> {
 
     /** @internal */
     protected _actionsOf(change: Change) {
+        // Apply a subclass's keyboard matching to this one press or release.
+        const keys =
+            change.pad === undefined ? new Set([change.code]) : undefined;
         return [...this._bindings.keys()].filter((action) =>
-            this._triggers(action, change),
+            keys ? this._some(action, keys) : this._triggers(action, change),
         );
     }
 
@@ -403,6 +427,7 @@ export class Input<Action extends string> extends Keyboard<Action> {
         { button: HTMLElement; action: Action }
     >();
     private readonly presses: Action[] = [];
+    private readonly releases: Action[] = [];
     private readonly buffer = new InputBuffer<Action>();
     private _last_gamepad: number | undefined;
 
@@ -458,7 +483,6 @@ export class Input<Action extends string> extends Keyboard<Action> {
     consumePress(action: Action, seconds?: number) {
         return this.buffer.consumePress(action, seconds);
     }
-    private readonly releases = new Set<Action>();
 
     /** Bind a button until the returned cleanup function or destroy() is called. */
     bindButton(action: Action, button: HTMLElement) {
@@ -473,13 +497,13 @@ export class Input<Action extends string> extends Keyboard<Action> {
         const up = (event: PointerEvent) => {
             if (this.pointers.get(event.pointerId)?.button !== button) return;
             this.pointers.delete(event.pointerId);
-            this.releases.add(action);
+            this.releases.push(action);
         };
         const click = (event: MouseEvent) => {
             // Keyboard and assistive technology clicks have no preceding pointerdown.
             if (event.detail !== 0 || SEEN.has(event)) return;
             this.press(action);
-            this.releases.add(action);
+            this.releases.push(action);
         };
         const endings = [
             "pointerup",
@@ -516,14 +540,19 @@ export class Input<Action extends string> extends Keyboard<Action> {
     }
 
     override wasReleased(action: Action) {
-        return this.releases.has(action) || super.wasReleased(action);
+        return this.releases.includes(action);
     }
 
     override getPresses() {
         return [...this.presses];
     }
 
-    /** Drop pending presses and button holds. With requireFreshPress, also forget this input's keyboard holds. */
+    /** An ordered copy, including releases of bound on-screen buttons. */
+    override getReleases() {
+        return [...this.releases];
+    }
+
+    /** Drop pending presses, releases and button holds. With requireFreshPress, also forget this input's keyboard holds. */
     clear() {
         this._freshKeys?.clear();
         this.pointers.clear();
@@ -545,6 +574,11 @@ export class Input<Action extends string> extends Keyboard<Action> {
         }
     }
 
+    /** @internal */
+    _releaseKey(change: Change) {
+        this.releases.push(...this._actionsOf(change));
+    }
+
     private press(action: Action) {
         this.presses.push(action);
         this.buffer.press(action);
@@ -560,7 +594,7 @@ export class Input<Action extends string> extends Keyboard<Action> {
     _endStep(deltaTime = 0) {
         this.buffer.advance(deltaTime);
         this.presses.length = 0;
-        this.releases.clear();
+        this.releases.length = 0;
     }
 }
 
@@ -568,23 +602,22 @@ export class Input<Action extends string> extends Keyboard<Action> {
  * Start listening to the keyboard (once, when the first `Keyboard` object is created).
  */
 function listen() {
-    if (LISTENING) {
-        return;
-    }
+    if (listeners) return;
+    listeners = new AbortController();
+    const { signal } = listeners;
+    const capture = { capture: true, signal };
 
-    LISTENING = true;
-
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, { signal });
     // Track releases before a control can stop propagation. Leave default actions to the bubbling phase.
-    window.addEventListener("keyup", captureRelease, true);
-    window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("keyup", captureRelease, capture);
+    window.addEventListener("keyup", onKeyUp, { signal });
+    window.addEventListener("blur", onWindowBlur, { signal });
 
     // in the capture phase, so it's known before the page's listeners can stop the event
-    window.addEventListener("keydown", onAnyKeyDown, true);
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("focusin", onFocusIn);
-    window.addEventListener("focus", onWindowFocus);
+    window.addEventListener("keydown", onAnyKeyDown, capture);
+    window.addEventListener("pointerdown", onPointerDown, capture);
+    window.addEventListener("focusin", onFocusIn, { signal });
+    window.addEventListener("focus", onWindowFocus, { signal });
 
     // The key that led to a scene is still down, and it can be past these new listeners already.
     for (const event of currentEvents()) {
@@ -697,11 +730,13 @@ function press(change: Change, event?: KeyboardEvent) {
     }
 }
 
-function release(code: string) {
-    if (!REPORTED_KEYS.delete(code)) return;
-    SHARED.release(code);
+function release(code: string, pad?: number) {
+    if (pad === undefined && !REPORTED_KEYS.delete(code)) return;
+    const change = { code, pad };
+    const sharedRelease = SHARED.release(change);
     for (const keyboard of ALL_KEYBOARDS) {
-        keyboard._freshKeys?.release(code);
+        const released = keyboard._freshKeys?.release(change) ?? sharedRelease;
+        if (released && keyboard instanceof Input) keyboard._releaseKey(change);
     }
 }
 
@@ -788,8 +823,7 @@ export function _readGamepads() {
     for (const [index, { held }] of GAMEPADS) {
         if (!pads.some((pad) => pad.index === index)) {
             GAMEPADS.delete(index);
-            for (const code of held)
-                GAMEPAD_RELEASES.push({ code, pad: index });
+            for (const code of held) release(code, index);
         }
     }
 
@@ -818,7 +852,7 @@ export function _readGamepads() {
 
         for (const code of before ?? []) {
             if (!reading.held.has(code)) {
-                GAMEPAD_RELEASES.push({ code, pad: pad.index });
+                release(code, pad.index);
             }
         }
     }
@@ -841,7 +875,6 @@ function resetControls() {
         else keyboard._freshKeys?.clear();
     }
     SHARED.clearChanges();
-    GAMEPAD_RELEASES.length = 0;
 }
 
 /** Drop controls when the window loses focus or a modal message takes over. @internal */
@@ -850,6 +883,12 @@ export function clearKeys() {
     SHARED.held.clear();
     REPORTED_KEYS.clear();
     ignoreGamepads();
+}
+
+/** Stop tracking input on the host page when the game is unmounted. @internal */
+export function _stopListening() {
+    listeners?.abort();
+    listeners = undefined;
 }
 
 /**
@@ -881,7 +920,6 @@ export function _endUpdate(deltaTime = 0) {
         if (keyboard instanceof Input) keyboard._endStep(deltaTime);
     }
     SHARED.clearChanges();
-    GAMEPAD_RELEASES.length = 0;
 }
 
 /**

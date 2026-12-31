@@ -42,6 +42,69 @@ class Test extends Scene {
 }
 
 describe("changing the scene", () => {
+    test("scene controls clear on both pause transitions and are destroyed on exit", () => {
+        const scene = new Scene();
+        expect(() => scene.createInput({ turn: "KeyD" })).toThrow(/active/);
+        setScene(scene);
+        const play = scene.createInput({
+            turn: ["ArrowUp", "KeyD"],
+            drop: "Space",
+        });
+        const menu = scene.createInput(
+            { resume: "Escape" },
+            { whilePaused: true },
+        );
+        const button = document.createElement("button");
+        play.bindButton("drop", button);
+        const key = (type: string, code: string, repeat = false) => {
+            const event = new KeyboardEvent(type, {
+                code,
+                repeat,
+                cancelable: true,
+            });
+            window.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        key("keydown", "ArrowUp");
+        scene.paused = true;
+        expect(play.isHeld("turn")).toBe(false);
+        expect(play.consumePress("turn")).toBe(false);
+        key("keydown", "Space");
+        key("keydown", "Escape");
+        button.click();
+        scene.paused = false;
+        expect(menu.isHeld("resume")).toBe(true);
+        expect(menu.getPresses()).toEqual(["resume"]);
+        expect(play.getPresses()).toEqual([]);
+        key("keydown", "ArrowUp", true);
+        key("keydown", "KeyD");
+        key("keyup", "KeyD");
+        key("keyup", "ArrowUp");
+        key("keyup", "Space");
+        scene.paused = false; // assigning the same value keeps pending input
+        expect(play.getReleases()).toEqual(["turn"]);
+
+        setScene(null);
+        button.click();
+        expect(key("keydown", "KeyD")).toBe(false);
+        expect(play.getPresses()).toEqual([]);
+        expect(menu.isHeld("resume")).toBe(false);
+    });
+
+    test("a paused scene keeps its tweens active until it exits", () => {
+        const scene = new Scene();
+        setScene(scene);
+        const element = box();
+        scene.addElement(element);
+        const move = new Game.Tween(element).to({ x: 50 }, 0.1).start();
+        scene.paused = true;
+        Game.step(1);
+        expect(move.active).toBe(true);
+        expect(element.x).toBe(0);
+        setScene(null);
+        expect(move.active).toBe(false);
+    });
+
     test("removes what was added to the scene before, and nothing else", () => {
         const stays = box();
         const everywhere = vi.fn();

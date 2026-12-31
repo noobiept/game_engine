@@ -1,11 +1,11 @@
 let query: MediaQueryList | undefined;
 
+// Keep the subscription separate. In Chromium a read of .matches after a DOM
+// change can consume the pending change event on that MediaQueryList.
 /** @internal */
 export function motionQuery() {
-    if (!query && typeof window !== "undefined") {
-        query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    }
-    return query;
+    if (typeof window !== "undefined")
+        return window.matchMedia?.("(prefers-reduced-motion: reduce)");
 }
 
 /**
@@ -14,7 +14,8 @@ export function motionQuery() {
  * Listen for the game's `reducedmotionchange` event to update an existing scene.
  */
 export function prefersReducedMotion() {
-    return motionQuery()?.matches ?? false;
+    query ??= motionQuery();
+    return query?.matches ?? false;
 }
 
 /** @internal */

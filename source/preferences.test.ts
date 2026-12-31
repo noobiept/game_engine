@@ -9,16 +9,22 @@ afterEach(() => {
 });
 
 function motion(matches: boolean) {
-    const media = Object.assign(new EventTarget(), { matches });
+    const queries: (EventTarget & { matches: boolean })[] = [];
     vi.stubGlobal(
         "matchMedia",
-        vi.fn(() => media),
+        vi.fn(() => {
+            const media = Object.assign(new EventTarget(), { matches });
+            queries.push(media);
+            return media;
+        }),
     );
     return (value: boolean) => {
-        media.matches = value;
-        media.dispatchEvent(
-            Object.assign(new Event("change"), { matches: value }),
-        );
+        matches = value;
+        for (const media of queries) media.matches = value;
+        for (const media of queries)
+            media.dispatchEvent(
+                Object.assign(new Event("change"), { matches: value }),
+            );
     };
 }
 
@@ -31,7 +37,9 @@ test("the current motion preference and its changes work before init, with one s
     Game.addEventListener("reducedmotionchange", second);
     set(true);
     expect(Game.prefersReducedMotion()).toBe(true);
-    expect(window.matchMedia).toHaveBeenCalledExactlyOnceWith(
+    // One query for all reads and a second one for all listeners.
+    expect(window.matchMedia).toHaveBeenCalledTimes(2);
+    expect(window.matchMedia).toHaveBeenCalledWith(
         "(prefers-reduced-motion: reduce)",
     );
     Game.removeEventListener("reducedmotionchange", first);
@@ -46,6 +54,57 @@ test("the current motion preference and its changes work before init, with one s
     set(true); // the previous page's query
     expect(first).toHaveBeenCalledOnce();
     expect(Game.prefersReducedMotion()).toBe(false);
+});
+
+test.each([false, true])(
+    "hold keeps the same schedule with reduced motion set to %s",
+    (reduced) => {
+        motion(reduced);
+        const target = { x: 0, size: 1 };
+        const moved = vi.fn();
+        const cleared = vi.fn();
+        const tween = new Game.Tween(target, { reducedMotion: "hold" })
+            .to({ x: 50 }, 0.1)
+            .call(moved)
+            .to({ size: 0 }, 0.3)
+            .call(cleared)
+            .start();
+        Game.Tween.update(0.05);
+        expect(target.x).toBe(reduced ? 0 : 25);
+        expect(moved).not.toHaveBeenCalled();
+        Game.Tween.update(0.05);
+        expect(target.x).toBe(50);
+        expect(moved).toHaveBeenCalledOnce();
+        Game.Tween.update(0.15);
+        expect(target.size).toBe(reduced ? 1 : 0.5);
+        expect(cleared).not.toHaveBeenCalled();
+        Game.Tween.update(0.15);
+        expect(target.size).toBe(0);
+        expect(cleared).toHaveBeenCalledOnce();
+        expect(tween.active).toBe(false);
+    },
+);
+
+test("a change to reduced motion holds the current position without losing time between steps", () => {
+    const set = motion(false);
+    const target = { x: 0 };
+    const tween = new Game.Tween(target, { reducedMotion: "hold" })
+        .to({ x: 10 }, 1)
+        .wait(0.5)
+        .to({ x: 20 }, 1)
+        .start();
+    Game.Tween.update(0.5);
+    set(true);
+    Game.Tween.update(0.25);
+    expect(target.x).toBe(5);
+    Game.Tween.update(1);
+    expect(target.x).toBe(10);
+    set(false);
+    Game.Tween.update(0.25);
+    expect(target.x).toBe(15);
+    Game.Tween.update(0.5);
+    expect(tween.active).toBe(false);
+    expect(target.x).toBe(20);
 });
 
 test("only opted-in properties skip. Waits, callbacks and ordinary tweens keep their timing", () => {

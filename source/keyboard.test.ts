@@ -93,9 +93,11 @@ describe("Keyboard", function () {
         key("keydown", "KeyW");
         expect(player.isHeld("jump")).toBe(true);
         expect(player.wasPressed("jump")).toBe(true);
+        expect(player.getPresses()).toEqual(["jump"]);
         key("keyup", "KeyW");
         expect(player.isHeld("jump")).toBe(false);
         expect(player.wasReleased("jump")).toBe(true);
+        expect(player.getReleases()).toEqual(["jump"]);
         Game.step(1 / 60);
         expect(player.wasPressed("jump")).toBe(false);
         expect(player.wasReleased("jump")).toBe(false);

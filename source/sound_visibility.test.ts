@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { setDocumentHidden } from "../tests/helpers";
+import { setDocumentHidden, stubCanvasContext } from "../tests/helpers";
 
 /**
  * A fake of the parts of `AudioContext` that the `Sound` module uses, which records the suspend/resume calls.
@@ -42,6 +42,11 @@ class FakeAudioContext {
     suspend() {
         this.calls.push("suspend");
         this.state = "suspended";
+        return Promise.resolve();
+    }
+
+    close() {
+        this.calls.push("close");
         return Promise.resolve();
     }
 
@@ -120,7 +125,67 @@ beforeEach(function () {
 
 afterEach(function () {
     setDocumentHidden(false);
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
+});
+
+test("a silent game skips audio, and a replacement inherits the context until its own abort", async () => {
+    vi.resetModules();
+    stubCanvasContext();
+    const Game = await import("./index");
+    const settings = {
+        container: document.body,
+        width: 40,
+        height: 40,
+        startPaused: true,
+    };
+    const first = new AbortController();
+    const second = new AbortController();
+    await Game.init({ ...settings, sound: false });
+    expect(Game.Sound.isAvailable()).toBe(false);
+    FakeAudioContext.initialState = "suspended";
+    await Game.init({ ...settings, signal: first.signal });
+    const ctx = FakeAudioContext.last;
+    Game.Sound.setGroupGain("music", 0.25);
+    await Game.init({ ...settings, signal: second.signal });
+    first.abort();
+    expect(Game.Sound.isAvailable()).toBe(true);
+    expect(Game.Sound.getGroupGain("music")).toBe(0.25);
+    second.abort();
+    expect(Game.Sound.isAvailable()).toBe(false);
+    expect(ctx.onstatechange).toBeNull();
+    window.dispatchEvent(new Event("click"));
+    setDocumentHidden(true);
+    setDocumentHidden(false);
+    expect(ctx.calls).toEqual(["close"]);
+
+    const next = new AbortController();
+    await Game.init({ ...settings, signal: next.signal });
+    expect(Game.Sound.getGroupGain("music")).toBe(1);
+    window.dispatchEvent(new Event("click"));
+    expect(FakeAudioContext.last.calls).toEqual(["resume"]);
+    next.abort();
+});
+
+test("a host's own audio lifetime survives the unmount of a game", async () => {
+    vi.resetModules();
+    stubCanvasContext();
+    const Game = await import("./index");
+    const host = new AbortController();
+    const game = new AbortController();
+    expect(Game.Sound.init(host.signal)).toBe(true);
+    await Game.init({
+        container: document.body,
+        width: 40,
+        height: 40,
+        startPaused: true,
+        signal: game.signal,
+    });
+    game.abort();
+    expect(Game.Sound.isAvailable()).toBe(true);
+    host.abort();
+    expect(Game.Sound.isAvailable()).toBe(false);
+    expect(Game.Sound.init(host.signal)).toBe(false);
 });
 
 describe("Sound while the page is hidden", function () {
@@ -341,7 +406,7 @@ test("both gain setters convert checkbox and slider values to numbers", async ()
 
 test("an HTML track can change groups without restarting or losing its own fade", async () => {
     const { Sound, ctx } = await initSound();
-    const source = { connect: vi.fn(), disconnect: vi.fn() };
+    const source = { context: ctx, connect: vi.fn(), disconnect: vi.fn() };
     const create = vi.fn(() => source);
     Object.assign(ctx, { createMediaElementSource: create });
     const track = document.createElement("audio");
@@ -366,6 +431,24 @@ test("an HTML track can change groups without restarting or losing its own fade"
         throw new Error("already connected");
     });
     expect(Sound.connectMedia(document.createElement("audio"))).toBe(false);
+});
+
+test("a new audio context cannot reuse a media element from a closed visit", async () => {
+    vi.resetModules();
+    const Sound = await import("./sound");
+    const first = new AbortController();
+    const second = new AbortController();
+    Sound.init(first.signal);
+    const ctx = FakeAudioContext.last;
+    const source = { context: ctx, connect: vi.fn(), disconnect: vi.fn() };
+    Object.assign(ctx, { createMediaElementSource: () => source });
+    const track = document.createElement("audio");
+    expect(Sound.connectMedia(track)).toBe(true);
+    first.abort();
+    Sound.init(second.signal);
+    expect(Sound.connectMedia(track)).toBe(false);
+    expect(source.connect).toHaveBeenCalledOnce();
+    second.abort();
 });
 
 test("groups are safe when audio is unavailable", async () => {

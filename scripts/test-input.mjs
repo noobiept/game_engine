@@ -102,6 +102,7 @@ for (const engine of [chromium, webkit]) {
                 });
             };
             window.motion = [];
+            window.readMotion = Game.prefersReducedMotion;
             Game.addEventListener("reducedmotionchange", (reduce) => {
                 window.motion.push([reduce, Game.prefersReducedMotion()]);
             });
@@ -162,13 +163,22 @@ for (const engine of [chromium, webkit]) {
             false,
         );
         for (const reducedMotion of ["reduce", "no-preference"]) {
+            // Reading .matches with a pending layout change can swallow that query's change event in Chromium.
+            await page.evaluate((text) => {
+                document.querySelector("button").textContent = text;
+            }, reducedMotion);
             await page.emulateMedia({ reducedMotion });
+            const expected = reducedMotion === "reduce";
+            await page.waitForFunction(
+                (value) => window.readMotion() === value,
+                expected,
+                { timeout: 5000 },
+            );
             await page.waitForFunction(
                 () => window.motion.length > 0,
                 undefined,
                 { timeout: 5000 },
             );
-            const expected = reducedMotion === "reduce";
             assert.deepEqual(
                 await page.evaluate(() => window.motion.splice(0)),
                 [[expected, expected]],

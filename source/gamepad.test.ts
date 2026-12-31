@@ -91,7 +91,8 @@ describe("a gamepad's buttons", () => {
             expect(during(() => input.getPresses())).toEqual([]);
             window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyA" }));
             set("GamepadA", false);
-            update();
+            expect(during(() => input.getReleases())).toEqual(["left", "jump"]);
+            expect(during(() => input.getReleases())).toEqual([]);
         }
     });
 
@@ -170,8 +171,12 @@ describe("a gamepad's buttons", () => {
         update();
         pads = [null];
         expect(
-            during(() => [input.isHeld("jump"), input.wasReleased("jump")]),
-        ).toEqual([false, true]);
+            during(() => [
+                input.isHeld("jump"),
+                input.wasReleased("jump"),
+                input.getReleases(),
+            ]),
+        ).toEqual([false, true, ["jump"]]);
     });
 
     test("aren't for the game while a modal dialog is open", () => {
@@ -302,9 +307,16 @@ describe("several gamepads", () => {
         two.set("GamepadA", false);
         expect(
             during(() =>
-                [anyone, first, second].map((i) => i.wasReleased("jump")),
+                [anyone, first, second].map((i) => [
+                    i.wasReleased("jump"),
+                    i.getReleases(),
+                ]),
             ),
-        ).toEqual([true, false, true]);
+        ).toEqual([
+            [true, ["jump"]],
+            [false, []],
+            [true, ["jump"]],
+        ]);
         // the keys aren't any gamepad's
         window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
         expect(during(() => second.isHeld("jump"))).toBe(true);

@@ -11,6 +11,24 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+### Added
+
+- Pass an `AbortSignal` to `Game.init()` to cancel startup or release the current game when its host leaves the page. A later successful initialization takes ownership. Pass `sound: false` to skip audio setup.
+- Read `Keyboard.getReleases()` and `Input.getReleases()` for every release in order, including repeated actions in one update.
+- Use `Scene.createInput()` for controls that clear on pause and resume and are destroyed on exit. Read `Scene.elapsedMilliseconds` for game time spent in the scene while unpaused.
+- Check `Tween.active` to wait for a particular tween. Use `reducedMotion: "hold"` to keep its timing and omit intermediate motion when the player requests reduced motion.
+- Give `ParticleEmitter.burst()` a factory to set the position, color and other properties of particles in a single burst.
+- Set `Rectangle.cornerRadius` to round a rectangle's corners.
+
+### Changed
+
+- `Scene.listen()` checks pointer event names on an engine canvas and infers `PointerData` for the callback. Custom event dispatchers still accept arbitrary event names.
+
+### Fixed
+
+- Reading `prefersReducedMotion()` after a page change could prevent Chromium from delivering `reducedmotionchange` to the game.
+- `Input.clear()` now discards pending releases for that input even when several controls share keyboard or gamepad bindings.
+
 ## [5.4.0] - 2026-12-30
 
 Make games out of screens with scenes, and levels out of tiles with maps from

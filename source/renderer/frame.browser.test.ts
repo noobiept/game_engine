@@ -47,6 +47,33 @@ function pixel(x = 4, y = 4) {
 
 const blue = [0, 0, 255, 255];
 
+test.each(["2d", "webgpu"] as const)(
+    "rounded rectangles keep transparent corners and update their style with %s",
+    async (renderer) => {
+        const canvas = await setup(renderer);
+        const rect = new Game.Rectangle({
+            x: 32,
+            y: 32,
+            width: 32,
+            height: 32,
+            color: "blue",
+            cornerRadius: 12,
+        });
+        canvas.addChild(rect);
+        canvas.draw();
+        expect(pixel(16, 16)[3]).toBe(0);
+        expect(pixel(32, 32)).toEqual(blue);
+        rect.color = "red";
+        rect.cornerRadius = 2;
+        canvas.draw();
+        expect(pixel(18, 18)).toEqual([255, 0, 0, 255]);
+        rect.fill = false;
+        canvas.draw();
+        expect(pixel(32, 32)[3]).toBe(0);
+        expect(pixel(32, 16)[3]).toBeGreaterThan(0);
+    },
+);
+
 test("a game can restart on Canvas 2D if a lost device cannot be replaced", async () => {
     await setup("webgpu");
     const gpu = await WebGPUBackend.get();

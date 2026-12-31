@@ -110,13 +110,13 @@ export class Play extends Game.Scene {
 
         const canvas = Game.getCanvas();
         let start: Game.PointerData | undefined;
-        this.listen(canvas, "pointerdown", (data: Game.PointerData) => {
+        this.listen(canvas, "pointerdown", (data) => {
             if (!start && data.event.button === 0) start = data;
         });
-        this.listen(canvas, "pointercancel", (data: Game.PointerData) => {
+        this.listen(canvas, "pointercancel", (data) => {
             if (start?.pointerId === data.pointerId) start = undefined;
         });
-        this.listen(canvas, "pointerup", (data: Game.PointerData) => {
+        this.listen(canvas, "pointerup", (data) => {
             if (start?.pointerId !== data.pointerId) return;
             const dx = data.canvasX - start.canvasX;
             const dy = data.canvasY - start.canvasY;

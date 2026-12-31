@@ -2,6 +2,7 @@
 import { afterEach, expect, test } from "vitest";
 import {
     Input,
+    Keyboard,
     _endUpdate,
     _onLoopPause,
     _onLoopResume,
@@ -9,6 +10,60 @@ import {
 } from "./keyboard";
 
 afterEach(_reset);
+
+for (const Controller of [Keyboard, Input]) {
+    test(`${Controller.name} reports each release in order, even for aliases and repeated taps`, () => {
+        const controls = new Controller({
+            turn: ["KeyD", "ArrowUp"],
+            back: "KeyA",
+            drop: "Space",
+        });
+        const key = (type: string, code: string) =>
+            window.dispatchEvent(new KeyboardEvent(type, { code }));
+        key("keydown", "KeyA");
+        key("keydown", "Space");
+        key("keyup", "Space");
+        key("keyup", "KeyA");
+        for (const code of ["KeyD", "ArrowUp", "KeyD"]) {
+            key("keydown", code);
+            key("keyup", code);
+        }
+        key("keyup", "KeyD"); // no matching press
+        const expected = ["drop", "back", "turn", "turn", "turn"];
+        expect(controls.getReleases()).toEqual(expected);
+        controls.getReleases().pop();
+        expect(controls.getReleases()).toEqual(expected);
+        _endUpdate();
+        expect(controls.getReleases()).toEqual([]);
+    });
+}
+
+test("an old release after a pause cannot repeat a new action on another key", () => {
+    const keys = { turn: ["KeyD", "ArrowUp"], drop: "Space" };
+    const input = new Input(keys, { requireFreshPress: true });
+    const other = new Input(keys);
+    const key = (type: string, code: string) =>
+        window.dispatchEvent(new KeyboardEvent(type, { code }));
+    key("keydown", "ArrowUp");
+    input.clear();
+    key("keydown", "Space");
+    input.clear();
+    key("keydown", "KeyD");
+    key("keyup", "KeyD");
+    key("keyup", "ArrowUp");
+    key("keyup", "Space");
+    expect(input.getReleases()).toEqual(["turn"]);
+    expect(other.getReleases()).toEqual(["turn", "turn", "drop"]);
+    other.clear();
+    expect(other.getReleases()).toEqual([]);
+    expect(other.wasReleased("turn")).toBe(false);
+    input.clear();
+    expect(input.wasReleased("turn")).toBe(false);
+    key("keydown", "Space");
+    window.dispatchEvent(new Event("blur"));
+    key("keyup", "Space");
+    expect(input.getReleases()).toEqual([]);
+});
 
 test("a fresh press after a missing release only reaches the input that was cleared", () => {
     const left = { left: "KeyA" };
@@ -85,12 +140,16 @@ test("mixed presses retain order, including quick taps and keyboard clicks", () 
     pointer(button, "pointerdown", 1);
     pointer(button, "pointerup", 1);
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA" }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyA" }));
     button.click();
     expect(input.getPresses()).toEqual(["punch", "left", "punch"]);
+    expect(input.getReleases()).toEqual(["punch", "left", "punch"]);
     expect(input.wasPressed("punch")).toBe(true);
     expect(input.wasReleased("punch")).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA" }));
     _endUpdate();
     expect(input.getPresses()).toEqual([]);
+    expect(input.getReleases()).toEqual([]);
     expect(input.isHeld("left")).toBe(true);
     expect(input.isHeld("punch")).toBe(false);
     expect(input.wasReleased("punch")).toBe(false);

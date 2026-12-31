@@ -27,11 +27,9 @@
  *     });
  */
 import * as Game from "./game.js";
-import * as Keyboard from "./keyboard.js";
 import { Preload } from "./preload.js";
 import type { Renderer, RendererType } from "./renderer/renderer.js";
 import * as Sound from "./sound.js";
-import { Tween } from "./tween.js";
 
 let restoreCanvas: (() => void) | null = null;
 let restoreFrames: (() => void) | null = null;
@@ -162,8 +160,6 @@ export function resetGame() {
         Game._reset();
     } finally {
         // also when the scene's `exit()` throws
-        Tween.removeAll();
-        Keyboard._reset();
         Sound.setPauseWhenHidden(true);
         Sound.setGlobalGain(1);
         Sound.resetGroupGains();

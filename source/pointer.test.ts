@@ -381,6 +381,31 @@ test("a child disabling its canvas interrupts the press before it bubbles", asyn
     expect(cancel).toHaveBeenCalledOnce();
 });
 
+test("a cancelled drag cannot reopen a scene or leave listeners behind on unmount", async () => {
+    const controller = new AbortController();
+    await Game.init({
+        ...dimensions,
+        container: document.body,
+        pointerEvents: true,
+        startPaused: true,
+        signal: controller.signal,
+    });
+    const next = new Game.Scene();
+    const enter = vi.spyOn(next, "enter");
+    const resume = vi.fn();
+    const cancelled = vi.fn(() => {
+        Game.setScene(next);
+        Game.addEventListener("resume", resume);
+    });
+    Game.getCanvas().addEventListener("pointercancel", cancelled);
+    fire("pointerdown", 1);
+    controller.abort();
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(enter).not.toHaveBeenCalled();
+    expect(Game.getScene()).toBeNull();
+    expect(Game.removeEventListener("resume", resume)).toBe(false);
+});
+
 test("disabling the last canvas releases browser capture and teardown restores the field", async () => {
     const canvas = await start({ elements: false });
     const surface = canvas.getHtmlCanvasElement();

@@ -82,6 +82,7 @@ export * from "./tween.js";
 export {
     getScene,
     Scene,
+    type SceneInputOptions,
     type SceneListenOptions,
     type SceneLoopOptions,
     setScene,

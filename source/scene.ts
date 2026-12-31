@@ -1,12 +1,25 @@
 import { currentEvents, trackEvent, watchInputs } from "./browser_event.js";
+import type { Canvas } from "./canvas.js";
 import { Cleanup } from "./cleanup.js";
 import type { Element } from "./element.js";
 import { EventDispatcher } from "./event_dispatcher.js";
 import * as Game from "./game.js";
-import { _dropPresses } from "./keyboard.js";
+import {
+    _dropPresses,
+    Input,
+    type KeyboardKeys,
+    type KeyboardOptions,
+} from "./keyboard.js";
+import type { PointerAction, PointerData } from "./pointer.js";
+import { TIME_TOLERANCE } from "./time.js";
 
 export interface SceneLoopOptions extends Game.GameLoopOptions {
     /** Go on calling it while the scene is paused, for example to resume with a gamepad. `false` by default. */
+    whilePaused?: boolean;
+}
+
+export interface SceneInputOptions extends KeyboardOptions {
+    /** Keep pending actions and holds across pause and resume, for example for menu controls. */
     whilePaused?: boolean;
 }
 
@@ -16,7 +29,6 @@ export type SceneListenOptions = Omit<AddEventListenerOptions, "signal">;
 let current: Scene | null = null;
 let next: Scene | null | undefined;
 let changing = false;
-let closing = false; // while the game is reset, no other scene starts
 let deferred = 0; // a frame can include several canvases, and a canvas can draw another one
 
 /**
@@ -52,12 +64,30 @@ export class Scene {
     paused = false;
 
     private _active = false;
+    private _elapsedMilliseconds = 0;
+    private _fractionalMilliseconds = 0;
+    private _gameplayInputs?: Set<Input<string>>;
     private _exits: (() => void)[] = [];
     private _causes?: WeakSet<Event>; // the browser events that led to this scene, which aren't for it
 
     /** Whether it's the current scene. Check it after an `await`, as the game can be in another scene by then. */
     get active() {
         return this._active;
+    }
+
+    /** Whole milliseconds of game time since enter(), excluding steps that started paused. */
+    get elapsedMilliseconds() {
+        return this._elapsedMilliseconds;
+    }
+
+    /** Advance once at the start of each logic step. @internal */
+    _advanceSceneTime(deltaTime: number) {
+        if (this.paused) return;
+        // Carry only the fraction so that sub-millisecond steps stay precise in long runs.
+        const ms = this._fractionalMilliseconds + deltaTime * 1000;
+        const whole = Math.max(0, Math.floor(ms + TIME_TOLERANCE * 1000));
+        this._elapsedMilliseconds += whole;
+        this._fractionalMilliseconds = ms - whole;
     }
 
     /** Set the screen up. To override. */
@@ -101,6 +131,47 @@ export class Scene {
     }
 
     /**
+     * Create controls that are destroyed on exit. They require a fresh keyboard press by default and clear on
+     * both pause and resume. Use `whilePaused` for controls that should keep their state across these changes.
+     */
+    createInput<Action extends string>(
+        actions: Record<Action, KeyboardKeys>,
+        options?: SceneInputOptions,
+    ) {
+        this._checkActive();
+        const input = new Input(actions, {
+            ...options,
+            requireFreshPress: options?.requireFreshPress ?? true,
+        });
+        if (!options?.whilePaused) this._trackGameplayInput(input);
+        this.onExit(() => {
+            this._gameplayInputs?.delete(input);
+            input.destroy();
+        });
+        return input;
+    }
+
+    private _trackGameplayInput(input: Input<string>) {
+        if (!this._gameplayInputs) {
+            // Observe both transitions even between frames. Keep paused a public field for existing subclasses.
+            const inputs = new Set<Input<string>>();
+            this._gameplayInputs = inputs;
+            let paused = this.paused;
+            Object.defineProperty(this, "paused", {
+                configurable: true,
+                enumerable: true,
+                get: () => paused,
+                set(value: boolean) {
+                    if (paused === value) return;
+                    paused = value;
+                    for (const controls of inputs) controls.clear();
+                },
+            });
+        }
+        this._gameplayInputs.add(input);
+    }
+
+    /**
      * Listen to an event of the page or of an object of the engine, for as long as the scene lasts. It also works
      * while the scene is paused. The click or key press that led to the scene isn't for it, so it's skipped.
      *
@@ -124,10 +195,10 @@ export class Scene {
         listener: (event: HTMLElementEventMap[K]) => void,
         options?: SceneListenOptions,
     ): void;
-    listen(
-        target: EventTarget | EventDispatcher,
-        type: string,
-        listener: (event: any) => void,
+    listen<T extends EventTarget | EventDispatcher>(
+        target: T,
+        type: T extends Canvas ? PointerAction : string,
+        listener: (event: T extends Canvas ? PointerData : any) => void,
         options?: SceneListenOptions,
     ): void;
     listen(
@@ -190,6 +261,8 @@ export class Scene {
     private _startScene(causes: WeakSet<Event>) {
         this._causes = causes;
         this.paused = false;
+        this._elapsedMilliseconds = 0;
+        this._fractionalMilliseconds = 0;
         this._active = true;
         this.enter();
     }
@@ -225,9 +298,11 @@ export class Scene {
  * next one.
  */
 export function setScene(scene: Scene | null) {
-    if (!current && scene && !closing) watchInputs();
+    const closing = Game._isResetting();
+    if (closing && scene) return;
+    if (!current && scene) watchInputs();
     // An absent level leaves the scene. Reserve undefined for "no change pending".
-    next = closing ? null : (scene ?? null);
+    next = scene ?? null;
 
     if (closing || !deferred) {
         // what's destroyed on the way isn't drawn with the next scene
@@ -241,18 +316,9 @@ export function getScene() {
     return current;
 }
 
-/**
- * Leave the scene, and don't go to another one that its `exit()` asks for.
- * @internal
- */
-export function _closeScene() {
-    closing = true;
-
-    try {
-        setScene(null);
-    } finally {
-        closing = false;
-    }
+/** Whether a scene or frame is still in the middle of an operation. @internal */
+export function _sceneBusy() {
+    return changing || deferred > 0;
 }
 
 /**
@@ -275,7 +341,8 @@ export function _deferSceneChanges(run: () => void) {
 }
 
 function applyDeferred() {
-    if (deferred || changing || next === undefined) return;
+    if (deferred || changing || next === undefined || Game._isResetting())
+        return;
 
     const cleanup = new Cleanup();
     cleanup.attempt(changeScene);
@@ -296,13 +363,14 @@ function changeScene() {
             next = undefined;
 
             cleanup.attempt(() => current?.["_endScene"](cleanup));
-            current = scene;
+            // The previous scene's exit can have aborted the game.
+            current = Game._isResetting() ? null : scene;
 
             // Only now, as another event can have come in since setScene() was called.
             // The events can refer to a menu the game just removed. Don't keep it alive for the whole level.
             const causes = new WeakSet(currentEvents());
             _dropPresses(causes);
-            cleanup.attempt(() => scene?.["_startScene"](causes));
+            cleanup.attempt(() => current?.["_startScene"](causes));
         }
     } finally {
         changing = false;

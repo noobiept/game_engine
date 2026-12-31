@@ -10,6 +10,30 @@ describe("Tween", function () {
         Tween.removeAll();
     });
 
+    test("active belongs to one tween even when another animates the same target", () => {
+        const gem = { x: 0, opacity: 1 };
+        const move = new Tween(gem).to({ x: 50 }, 0.1);
+        expect(move.active).toBe(false);
+        move.start();
+        const fade = new Tween(gem).to({ opacity: 0.3 }, 0.8).start();
+        expect(move.active).toBe(true);
+        Tween.update(0.1);
+        expect(Tween.getTween(gem)).toBe(fade);
+        expect(move.active).toBe(false);
+        expect(fade.active).toBe(true);
+        Tween.removeTweens(gem);
+        expect(fade.active).toBe(false);
+    });
+
+    test("removing half a swap leaves the other half active until it finishes", () => {
+        const one = new Tween({ x: 0 }).to({ x: 50 }, 0.1).start();
+        const two = new Tween({ x: 50 }).to({ x: 0 }, 0.1).start();
+        one.remove();
+        expect([one.active, two.active]).toEqual([false, true]);
+        Tween.update(0.1);
+        expect(two.active).toBe(false);
+    });
+
     test("to() updates properties over time and removes itself when complete", function () {
         const element = { x: 0, y: 10 };
         const tween = new Tween(element);

@@ -4,6 +4,28 @@ import { seededRandom } from "./random";
 import { RecordingRenderer } from "./testing";
 import { Container } from "./container";
 
+test("each burst can set its own origin and color while sharing capacity and the random stream", () => {
+    const random = vi.fn(() => 0.5);
+    const emitter = new ParticleEmitter({
+        capacity: 3,
+        rate: 2,
+        random,
+        create: (next) => ({ x: 5, y: next(), color: "blue" }),
+    });
+    emitter.burst(1, (next) => ({ x: 25, y: next(), color: "red" }));
+    emitter.burst(1, (next) => ({ x: 75, y: next(), color: "gold" }));
+    emitter.logic(0.5);
+    emitter.burst(1, (next) => ({ x: next() }));
+    expect(random).toHaveBeenCalledTimes(3);
+    const renderer = new RecordingRenderer();
+    emitter.drawElement(renderer);
+    expect(renderer.callsTo("fillCircle")).toEqual([
+        [25, 0.5, 2, "red"],
+        [75, 0.5, 2, "gold"],
+        [5, 0.5, 2, "blue"],
+    ]);
+});
+
 test("continuous births retain fractional steps and integrate velocity and gravity", () => {
     function run(steps: number) {
         const particles: Particle[] = [];

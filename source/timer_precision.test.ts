@@ -9,6 +9,8 @@ import { Rectangle } from "./rectangle";
 import { ScrollingBitmap, ScrollingBitmapArgs } from "./scrolling_bitmap";
 import { Sprite } from "./sprite";
 import { Tween } from "./tween";
+import { Scene, setScene } from "./scene";
+import { advanceFrame } from "./testing";
 import { Weapon } from "./weapon";
 import {
     createFrameDriver,
@@ -48,12 +50,69 @@ beforeEach(async function () {
 });
 
 afterEach(function () {
+    setScene(null);
     Game.stopGameLoop();
     Game.setFixedTimestep(null);
+    Game.setTimeScale(1);
     Game.removeAllCallbacks();
     Tween.removeAll();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+});
+
+describe("active scene time", () => {
+    test.each([30, 60, 120, 144])(
+        "counts a full second at %i Hz before the last callback",
+        (hz) => {
+            const scene = new Scene();
+            setScene(scene);
+            let seen = 0;
+            scene.addToGameLoop(() => {
+                seen = scene.elapsedMilliseconds;
+            });
+            for (let frame = 0; frame < hz; frame++) Game.step(1 / hz);
+            expect(seen).toBe(1000);
+            Game.step(0);
+            expect(scene.elapsedMilliseconds).toBe(1000);
+        },
+    );
+
+    test("counts scaled logic steps and leaves partial frames to the game loop", () => {
+        const scene = new Scene();
+        setScene(scene);
+        Game.setFixedTimestep(0.01);
+        Game.setTimeScale(0.5);
+        advanceFrame(0.104);
+        expect(scene.elapsedMilliseconds).toBe(50);
+        advanceFrame(0.016);
+        expect(scene.elapsedMilliseconds).toBe(60);
+        scene.paused = true;
+        advanceFrame(0.1);
+        scene.paused = false;
+        advanceFrame(0.04);
+        expect(scene.elapsedMilliseconds).toBe(80);
+    });
+
+    test("keeps fractions over pauses and resets on each entry", () => {
+        const scene = new Scene();
+        setScene(scene);
+        Game.step(0.999);
+        scene.paused = true;
+        Game.step(3);
+        expect(scene.elapsedMilliseconds).toBe(999);
+        scene.paused = false;
+        Game.step(0.0004);
+        expect(scene.elapsedMilliseconds).toBe(999);
+        Game.step(0.0006);
+        expect(scene.elapsedMilliseconds).toBe(1000);
+        const next = new Scene();
+        setScene(next);
+        expect(next.elapsedMilliseconds).toBe(0);
+        Game.step(0.25);
+        expect(scene.elapsedMilliseconds).toBe(1000);
+        setScene(scene);
+        expect(scene.elapsedMilliseconds).toBe(0);
+    });
 });
 
 // adding up steps of 1/60 gives a rounding error (30 of them are 0.49999999999999994), which can't cost a step

@@ -78,6 +78,51 @@ describe("how the elements draw themselves", function () {
         ]);
     });
 
+    test("rounded corners keep the hit box and cache the drawing until the style changes", () => {
+        const rect = new Rectangle({
+            width: 20,
+            height: 10,
+            cornerRadius: 2,
+            color: "red",
+        });
+        const copy = rect.clone();
+        expect(copy.cornerRadius).toBe(2);
+        expect(copy.getVertices()).toEqual(
+            new Rectangle({
+                width: 20,
+                height: 10,
+                color: "red",
+            }).getVertices(),
+        );
+        copy.draw(renderer);
+        copy.x = 50;
+        copy.draw(renderer);
+        copy.color = "blue";
+        copy.draw(renderer);
+        copy.cornerRadius = 100;
+        copy.fill = false;
+        copy.draw(renderer);
+        const [first, moved, recolored, outlined] = renderer.callsTo("draw2D");
+        expect(first.slice(0, 4)).toEqual([-10, -5, 20, 10]);
+        expect(first[4]).toBe(moved[4]);
+        expect(recolored[4]).not.toBe(first[4]);
+        expect(outlined.slice(0, 4)).toEqual([-10.5, -5.5, 21, 11]);
+        const ctx = { beginPath: vi.fn(), roundRect: vi.fn(), stroke: vi.fn() };
+        const drawing = outlined[4];
+        if (typeof drawing === "function")
+            throw new Error("Expected a cached drawing");
+        drawing.draw(ctx as unknown as CanvasRenderingContext2D);
+        expect(ctx.roundRect).toHaveBeenCalledExactlyOnceWith(
+            -10,
+            -5,
+            20,
+            10,
+            5,
+        );
+        expect(ctx.stroke).toHaveBeenCalledOnce();
+        expect(ctx).toMatchObject({ strokeStyle: "blue", lineWidth: 1 });
+    });
+
     test("a circle is filled around its position", function () {
         new Circle({ x: 5, y: 6, radius: 4, color: "blue" }).draw(renderer);
 

@@ -17,10 +17,11 @@ export interface TweenArgs {
     // the rest, and their `.call()` steps still run).
     override?: boolean | "properties";
     /**
-     * Finish .to() steps immediately when the player requests reduced motion. Keep waits and callbacks (a .call()
-     * after a skipped step runs in the next update).
+     * When the player requests reduced motion, "skip" finishes .to() steps immediately and "hold" keeps the
+     * current values until the scheduled end. Both keep waits and callbacks. A .call() after a skipped step
+     * runs in the next update.
      */
-    reducedMotion?: "skip";
+    reducedMotion?: "skip" | "hold";
 }
 
 export type TweenStep =
@@ -78,7 +79,7 @@ export class Tween {
     protected _update: ((delta: number) => any) | null;
     protected _active: boolean; // if it's in the list of tweens being updated
     protected _override_properties: boolean; // take this tween's properties out of the element's other tweens when it starts
-    private readonly skipMotion: boolean;
+    private readonly reducedMotion: TweenArgs["reducedMotion"];
     private skipped = false; // if a `.to()` step was skipped since the last update
 
     constructor(element: object, options?: TweenArgs) {
@@ -88,7 +89,7 @@ export class Tween {
         }
 
         this._override_properties = options?.override === "properties";
-        this.skipMotion = options?.reducedMotion === "skip";
+        this.reducedMotion = options?.reducedMotion;
 
         this._element = element as Record<string, any>;
         this._steps = [];
@@ -97,6 +98,11 @@ export class Tween {
         this._count = 0;
         this._update = null;
         this._active = false;
+    }
+
+    /** True from start() until this tween finishes or is removed, including while its scene is paused. */
+    get active() {
+        return this._active;
     }
 
     /**
@@ -219,7 +225,7 @@ export class Tween {
             }
 
             if (
-                !this.skipMotion &&
+                this.reducedMotion !== "skip" &&
                 Object.keys(step.end_properties).length === 0
             ) {
                 this._steps[a] = {
@@ -307,7 +313,10 @@ export class Tween {
             this._count = 0;
             this._update = this.propertiesUpdate;
 
-            if (leftover > 0 || (this.skipMotion && prefersReducedMotion())) {
+            if (
+                leftover > 0 ||
+                (this.reducedMotion === "skip" && prefersReducedMotion())
+            ) {
                 this.propertiesUpdate(leftover);
             }
         }
@@ -351,7 +360,7 @@ export class Tween {
 
         this._count += deltaTime;
 
-        const skip = this.skipMotion && prefersReducedMotion();
+        const skip = this.reducedMotion === "skip" && prefersReducedMotion();
         if (skip || hasReached(this._count, step.duration)) {
             // make sure it ends exactly on the end value
             for (const property in step.end_properties) {
@@ -368,6 +377,9 @@ export class Tween {
             );
             return;
         }
+
+        // Keep counting time even when we stop drawing intermediate values mid-step.
+        if (this.reducedMotion === "hold" && prefersReducedMotion()) return;
 
         // how far into the complete movement we're in
         const percentage = this._count / step.duration;

@@ -40,13 +40,16 @@ let WAITING_FOR_GESTURE = false; // the audio context is suspended until the use
 const GESTURE_EVENTS = ["pointerdown", "keydown", "touchend", "click"];
 
 /**
- * Initialize the `Sound` module. Its called in `Game.init()`.
+ * Initialize the `Sound` module. Called by `Game.init()` unless `sound: false`.
+ * An optional signal closes a newly created context and removes its listeners on abort.
+ * An existing context keeps its original lifetime.
  */
-export function init() {
+export function init(signal?: AbortSignal) {
     // already initialized
     if (CTX) {
         return true;
     }
+    if (signal?.aborted) return false;
 
     try {
         CTX = new AudioContext();
@@ -70,7 +73,22 @@ export function init() {
         waitForGesture();
     }
 
+    signal?.addEventListener("abort", closeContext, { once: true });
     return true;
+}
+
+function closeContext() {
+    const ctx = CTX;
+    if (!ctx) return;
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    stopWaitingForGesture();
+    ctx.onstatechange = null;
+    CTX = null;
+    GLOBAL_GAIN = null;
+    GROUPS.clear();
+    RESUME_WHEN_VISIBLE = false;
+    PAUSE_WHEN_HIDDEN = true;
+    ignoreRejection(ctx.close());
 }
 
 /**
@@ -125,7 +143,7 @@ function onGesture() {
     // some keys don't count as an interaction (escape), so it waits until the context actually runs
     ctx.resume().then(
         () => {
-            if (ctx.state === "running") {
+            if (ctx === CTX && ctx.state === "running") {
                 stopWaitingForGesture();
             }
         },
@@ -268,6 +286,8 @@ export function connectMedia(element: HTMLMediaElement, group?: string) {
     if (!CTX || !GLOBAL_GAIN) return false;
     let source = MEDIA.get(element);
     if (source) {
+        // A media element stays bound to its first context even after that context closes.
+        if (source.context !== CTX) return false;
         source.disconnect();
     } else {
         try {

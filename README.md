@@ -174,6 +174,33 @@ function clamp(value: number, min: number, max: number) {
 }
 ```
 
+### Mounting and removing a game
+
+If a page can close while the renderer is starting, give each visit its own `AbortController`. Register the cleanup right away. Removing the host element alone leaves the game running.
+
+```ts
+function mount(host: HTMLElement, level: Game.Scene) {
+    const controller = new AbortController();
+    const { signal } = controller;
+    Game.init({ container: host, width: 400, height: 400, signal })
+        .then(() => {
+            if (!signal.aborted) Game.setScene(level);
+        })
+        .catch((error) => {
+            if (!signal.aborted || error !== signal.reason)
+                console.error(error);
+        });
+
+    return () => controller.abort();
+}
+```
+
+Aborting while the renderer is pending rejects `init()` with `signal.reason` and leaves the current game alone. After startup, aborting stops the loop, exits the scene, removes the canvas wrapper and clears the game's callbacks, listeners, controls and tweens. Files saved with `Preload` stay available.
+
+The engine runs one game at a time. Calling `init()` again replaces the canvases and keeps the scene, callbacks and tweens. Once that succeeds, aborting the previous visit has no effect. For a fresh game, abort the old visit before starting the next one.
+
+Pass `sound: false` to skip audio setup in a silent game. A context created by `Game.init()` closes when the current visit is aborted. If the page already initialized `Game.Sound`, it keeps control of that context and can give `Game.Sound.init(signal)` its own lifetime.
+
 ## Loading assets
 
 Use `Preload` to load images, audio, JSON, and text files. With `saveGlobal: true`, the loaded files are stored globally and retrieved from `Game.Preload`.
@@ -245,7 +272,7 @@ const track = new Audio("/music/theme.ogg");
 Game.Sound.connectMedia(track, "music");
 ```
 
-Start the track with `track.play()` during a user gesture. Use same-origin or CORS-enabled media. Once connected, the browser routes the element through Web Audio for its lifetime. Call `connectMedia(track)` to send it directly to the master volume. The function returns `false` when it cannot connect.
+Start the track with `track.play()` during a user gesture. Use same-origin or CORS-enabled media. Once connected, the browser routes the element through Web Audio for its lifetime. Call `connectMedia(track)` to send it directly to the master volume. The function returns `false` when it cannot connect. If a visit closes its audio context, create a new media element for the next visit.
 
 Group gains range from 0 to 1 and start at 1. Read them with `getGroupGain(name)` or restore them with `resetGroupGains()`. When audio is unavailable, the getter returns `-1` and the setter returns `false`.
 
@@ -366,6 +393,8 @@ Game.addToGameLoop(function (deltaTime) {
 
 The keys are `KeyboardEvent.code` values, which name a key by its position on the keyboard (`KeyW` is where W is on a US keyboard, and where Z is on a French one), so the controls stay in place with any layout. The action names are checked by TypeScript. The keys are let go when the window loses the focus or the game loop pauses, keys typed in form fields are ignored (and so are the keys that go to a dialog, and all of them while a modal one is open, so Enter, Space and Escape work in it), Enter and Space click a button that the player went to with Tab (but not one that was clicked), and the bound keys don't scroll the page (with Ctrl, Cmd or Alt held they do their default action, so the browser's shortcuts keep working). Change the keys with `controls.setKeys()` (for an options screen). For a game where every press is an action (a move in a turn-based game), `controls.getPresses()` gives the actions pressed since the last update, in order and once per press.
 
+For actions that happen on release, read `controls.getReleases()` in the game loop. Both `Keyboard` and `Input` return a copy in release order. If two keys bound to `"turn"` are released in one update, the result is `["turn", "turn"]`. Reading it again in that update gives the same actions. `wasReleased("turn")` stays true for the whole update, so it can't distinguish individual `keyup` events.
+
 By default a key pressed while paused can still count as held on resume. An auto-repeat after losing focus can also restore a hold. For movement that should wait for a new press, set `requireFreshPress` on `Keyboard` or `Input`.
 
 ```ts
@@ -450,6 +479,8 @@ Adding an element that is already in a container/canvas moves it to the new one.
 
 The elements are positioned by their center (`x`/`y`). To position them by an edge, set `left`, `top`, `right` or `bottom`.
 
+Set `cornerRadius` on a `Game.Rectangle` to round its corners in local pixels. The radius is limited to half the shorter side. Both filled and outlined rectangles keep their rectangular hit box.
+
 ## Tweens
 
 A `Tween` animates an element's properties over time. Durations are in seconds. Pass `{ override: true }` to cancel any tween already running on the target, or `{ override: "properties" }` to only take the properties this tween animates out of the target's other tweens (a move that takes over from the previous move, while a fade-in keeps going).
@@ -468,7 +499,11 @@ tween
 tween.start();
 ```
 
+Read `tween.active` to wait for a specific animation, even when several tweens share a target. It stays true while the scene is paused and becomes false on completion or removal. For example, `moves.some((move) => move.active)` tells you whether any move is still in progress. Removing a tween skips its pending callbacks.
+
 For an optional transition, pass `{ reducedMotion: "skip" }`. With reduced motion on, each `.to()` sets its final values immediately. Explicit waits retain their duration and callbacks run in order. A callback after a skipped `.to()` runs on the next update, so a repeating effect can safely restart. Switching the setting on during a transition finishes that step on the next update. Ordinary tweens keep their timing.
+
+When timing affects gameplay, pass `{ reducedMotion: "hold" }`. With reduced motion on, a `.to()` keeps the current values until its scheduled end, then applies the destination. Waits and callbacks stay on schedule. Turning the preference on mid-move holds the last position. Turning it off resumes interpolation at the current point in the move.
 
 The ease function (the third argument of `to()`) changes the speed along the way. `Game.Tween.Ease` has the usual ones, the `Easing` of `@drk4/utilities` (see [easings.net](https://easings.net/) for how each one moves): `quadIn` starts slow, `quadOut` ends slow, `quadInOut` does both, and the same with `sine`, `cubic`, `quart`, `quint`, `expo` and `circ`. `backOut` and `elasticOut` go past the end value on the way (and `backIn` and `elasticIn` back from the start), and `bounceOut` bounces on it. The tween still ends on the end value (an `opacity` past `0` or `1` is drawn as `0` or `1`).
 
@@ -750,9 +785,29 @@ What you add with `Game.addElement()` or `Game.addToGameLoop()` stays when the s
 - The bullets of a `Game.Weapon` go into its `bulletContainer`. Use a container that you added to the scene, not the canvas.
 - A `Game.ElementGrid` adds its `background`. Remove it with `this.onExit(() => grid.clear())`.
 - A `Game.Timeout` and a `Game.Stopwatch` use the game loop. Call `timeout.clear()` or `stopwatch.stop()` in `onExit()`.
-- The canvas keeps its `camera`, and a `Game.Keyboard` or a `Game.Input` keeps its keys. Make them once for the whole game, or set `canvas.camera = null` and call `keys.destroy()` in `onExit()`.
+- The canvas keeps its `camera`, and a `Game.Keyboard` or a `Game.Input` constructed directly keeps its keys. Make them once for the whole game, or set `canvas.camera = null` and call `keys.destroy()` in `onExit()`.
 
 Set `scene.paused = true` to stop its callbacks, and the logic, tweens and `collision` events of its elements. They go on from the same point. The scene is still drawn and still listens, so a key can resume it. To resume with a gamepad, add a callback with `whilePaused: true`. Sounds, the camera and everything outside of the scene go on, and so does the `timeout` of a `Game.Text`.
+
+`scene.elapsedMilliseconds` counts whole milliseconds of game time since the scene entered. It advances before callbacks on each step that starts unpaused, carries fractional milliseconds forward and resets on the next entry.
+
+Use `this.createInput()` inside `enter()` for controls that the scene destroys on exit. By default, it calls `clear()` on pause and resume and requires a fresh keyboard press. Held gamepad buttons still count as held. Use `whilePaused: true` on menu controls to preserve their state across those transitions.
+
+```ts
+const play = this.createInput({ turn: ["ArrowUp", "KeyD"] });
+const menu = this.createInput({ pause: "KeyP" }, { whilePaused: true });
+this.addToGameLoop(() => {
+    for (const action of play.getReleases()) handleMove(action);
+});
+this.addToGameLoop(
+    () => {
+        if (menu.wasPressed("pause")) this.paused = !this.paused;
+    },
+    { whilePaused: true },
+);
+```
+
+When listening to an engine canvas, `this.listen()` checks the pointer event name and infers `Game.PointerData`, including `event.canvasX` and `event.canvasY`. Custom `Game.EventDispatcher` objects can use their own event names.
 
 When you change the scene in a game loop callback, a tween, `logic()` or a collision, it happens at the end of that update. During drawing, all canvases finish the frame before the scene changes. This also applies when you call `canvas.draw()` yourself. In `enter()`, `exit()` and `onExit()` it waits for the change under way. Anywhere else it happens right away.
 
@@ -1253,6 +1308,13 @@ embers.burst(20);
 
 Each emitter draws all its particles in local coordinates. Set `rate = 0` to stop new births while live particles finish, or call `clear()` to remove them immediately. The default drawing is a fading circle. Supply `drawParticle(renderer, particle)` for other shapes. Iron Clash uses the last tenth of a raindrop's lifetime to draw a splash. A parent container's pause and time scale apply to the entire effect.
 
+To burst at several points without moving live particles, keep the emitter in place and pass a factory for each burst. It replaces `create` for that call only. All bursts share the emitter's capacity and random stream.
+
+```ts
+embers.burst(8, (random) => ({ x: -25, vy: -60 * random(), color: "red" }));
+embers.burst(8, (random) => ({ x: 25, vy: -60 * random(), color: "gold" }));
+```
+
 ## Custom elements
 
 Pass `logicEnabled: true` to the constructor of a custom element that overrides `logic(deltaTime)`. Use `element.logicEnabled` to toggle updates later. Static shapes default to off. Containers and effects default to on. Sprite playback and automatic scrolling control this flag when they start and stop.
@@ -1511,6 +1573,8 @@ test.each([30, 60, 144])("a car spawns after two seconds at %i Hz", (hz) => {
     expect(countCars()).toBe(1);
 });
 ```
+
+With the loop stopped, `Game.step(seconds)` runs game and scene callbacks, then tweens, element logic and collisions. It finishes pending removals, clears the update's input and applies pending scene changes before drawing. If `Game.step(0.1)` finishes a 100 ms tween, a scene callback can observe that completion on `Game.step(0)`. The second call still runs a full update and draw without advancing the clock.
 
 ### Reproducible randomness
 

@@ -17,8 +17,10 @@ import * as Sound from "./sound.js";
 import { Canvas, type CanvasArgs } from "./canvas.js";
 import type { Container } from "./container.js";
 import {
-    _closeScene,
     _deferSceneChanges,
+    _sceneBusy,
+    getScene,
+    setScene,
     type Scene,
     type SceneLoopOptions,
 } from "./scene.js";
@@ -91,9 +93,11 @@ function stopWatchingMotion() {
     motionListener?.removeEventListener("change", onMotionChange);
     motionListener = undefined;
 }
-let CANVAS_CONTAINER: HTMLDivElement;
+let CANVAS_CONTAINER: HTMLDivElement | undefined;
 let pointers: ReturnType<typeof listenForPointers> | undefined;
-let INITIALIZED = false;
+let owner: AbortSignal | undefined;
+let soundLifetime: AbortController | undefined;
+let resetting = false;
 let detachGPUListener: (() => void) | undefined;
 let INIT_ID = 0; // goes up with each `init()`, so only the last one sets up the game
 
@@ -133,6 +137,10 @@ export interface InitArgs extends CanvasArgs {
     pointerEvents?: boolean | PointerOptions;
     /** Keep the loop stopped until startGameLoop(), even if the page becomes visible. */
     startPaused?: boolean;
+    /** Abort startup or release the game until the next successful init(). */
+    signal?: AbortSignal;
+    /** Set to false to skip Sound.init(). An existing audio context is left alone. */
+    sound?: boolean;
     container: HTMLElement; // the canvas is appended to this html element
     collision?: CollisionDetectionAlgorithm; // collision detection algorithm (default: the 'CheckAll' algorithm)
     renderer?: RendererOption; // what draws the game: `"2d"` (the default), `"webgpu"`, or `"auto"` (WebGPU when the browser has it, the 2d context otherwise)
@@ -148,18 +156,28 @@ export interface InitArgs extends CanvasArgs {
  * detached elements are destroyed when it ends, unless the game has added them somewhere else. An error while the
  * previous game is taken down is reported (with `reportError()`), and doesn't keep the new one from starting.
  *
+ * Pass a separate `signal` for each mount. Aborting while waiting for the renderer rejects with the signal's
+ * reason and leaves the previous game alone. After startup it closes this game, including its scene, controls,
+ * loop, tweens and listeners. A successful new `init()` takes ownership, even without a signal.
+ *
  * @param args Initialization options.
  * @return Resolves once the game is ready. Rejects (keeping the previous game, if any) with an unknown `renderer`,
  *         with `"webgpu"` if setup fails, or when `init()` is called again before this one is ready
  *         (the last one sets up the game).
  */
 export async function init(args: InitArgs) {
+    const { signal } = args;
+    signal?.throwIfAborted();
     const id = ++INIT_ID;
 
     // the 2d renderer is ready right away, but the game is still set up after it (like with WebGPU, which has to
     // wait), so a game that doesn't wait for `init()` finds out with any renderer
-    let renderer = await setUpRenderer(args.renderer ?? "2d");
+    const ready = setUpRenderer(args.renderer ?? "2d");
+    let renderer = await (signal ? waitForRenderer(ready, signal) : ready);
+    signal?.throwIfAborted();
 
+    // A frame can start a replacement just before its own abort is safe to handle.
+    if (owner?.aborted) abortGame();
     if (id !== INIT_ID) {
         throw new Error(
             "Game.init() was called again before this one was ready, so the game is set up by the last one.",
@@ -178,7 +196,7 @@ export async function init(args: InitArgs) {
         canvas = prepareCanvas(args, renderer);
     }
 
-    if (INITIALIZED) {
+    if (CANVAS_CONTAINER) {
         const cleanup = new Cleanup();
         teardown(cleanup);
         cleanup.report();
@@ -187,7 +205,6 @@ export async function init(args: InitArgs) {
     resetManualClock();
     ACCUMULATOR = 0;
     CAN_INTERPOLATE = false;
-    INITIALIZED = true;
     if (renderer.type === "webgpu") {
         const { gpu } = renderer;
         gpu.onRecoveryFailed = (info) =>
@@ -199,8 +216,6 @@ export async function init(args: InitArgs) {
 
     CANVAS_CONTAINER = document.createElement("div");
     CANVAS_CONTAINER.id = "Game-canvasContainer";
-
-    args.container.appendChild(CANVAS_CONTAINER);
 
     // set up the collision detection first, so it's ready when elements are added
     CollisionDetection.init(args.collision);
@@ -214,8 +229,6 @@ export async function init(args: InitArgs) {
     }
     addCanvas(canvas);
 
-    Sound.init();
-
     CANVAS_CONTAINER.addEventListener("click", clickEvents);
     CANVAS_CONTAINER.addEventListener("mousedown", clickEvents);
     CANVAS_CONTAINER.addEventListener("mouseup", clickEvents);
@@ -224,11 +237,51 @@ export async function init(args: InitArgs) {
     // adding the same function again doesn't add a second listener
     document.addEventListener("visibilitychange", onVisibilityChange);
 
+    owner = signal;
+    owner?.addEventListener("abort", abortGame, { once: true });
+    // A previous game's pause handler can abort the incoming game during teardown.
+    if (signal?.aborted) {
+        abortGame();
+        signal.throwIfAborted();
+    }
+
+    args.container.appendChild(CANVAS_CONTAINER);
+    if (args.sound !== false && !Sound.isAvailable()) {
+        soundLifetime = new AbortController();
+        Sound.init(soundLifetime.signal);
+    }
+
     if (args.startPaused) {
         stopGameLoop();
     } else {
         startGameLoop();
     }
+    signal?.throwIfAborted();
+}
+
+// WebGPU setup is shared and can still be waiting for the device when a host goes away.
+function waitForRenderer(ready: Promise<RendererBackend>, signal: AbortSignal) {
+    let abort: () => void;
+    const cancelled = new Promise<never>((_, reject) => {
+        abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+    });
+    return Promise.race([ready, cancelled]).finally(() =>
+        signal.removeEventListener("abort", abort),
+    );
+}
+
+function abortGame() {
+    if (!owner?.aborted) return;
+    // Finish a scene transition, logic step or draw before removing its collision data and canvases.
+    if (_sceneBusy()) {
+        queueMicrotask(abortGame);
+        return;
+    }
+    const cleanup = new Cleanup();
+    resetState(cleanup);
+    Keyboard._stopListening();
+    cleanup.report();
 }
 
 // Leave the current game and its choice of renderer intact if the new context fails.
@@ -246,18 +299,22 @@ function prepareCanvas(options: CanvasArgs, backend: RendererBackend) {
  * Undo what `init()` did, so it can be initialized again. The game's own listeners and collision algorithm can fail.
  */
 function teardown(cleanup: Cleanup) {
+    owner?.removeEventListener("abort", abortGame);
+    owner = undefined;
     cleanup.attempt(() => pointers?.destroy());
     pointers = undefined;
     detachGPUListener?.();
     detachGPUListener = undefined;
     cleanup.attempt(pauseLoop);
-    disableMouseMoveEvents();
+    cleanup.attempt(disableMouseMoveEvents);
     cleanup.attempt(_flushDestroyed);
 
-    CANVAS_CONTAINER.removeEventListener("click", clickEvents);
-    CANVAS_CONTAINER.removeEventListener("mousedown", clickEvents);
-    CANVAS_CONTAINER.removeEventListener("mouseup", clickEvents);
-    CANVAS_CONTAINER.remove();
+    const container = getCanvasContainer();
+    container.removeEventListener("click", clickEvents);
+    container.removeEventListener("mousedown", clickEvents);
+    container.removeEventListener("mouseup", clickEvents);
+    container.remove();
+    CANVAS_CONTAINER = undefined;
 
     for (const canvas of ALL_CANVAS) {
         for (const element of canvas.getAllChildren().slice()) {
@@ -282,27 +339,39 @@ function teardown(cleanup: Cleanup) {
  */
 export function _reset() {
     const cleanup = new Cleanup();
-    cleanup.attempt(_closeScene);
     resetState(cleanup);
+    INIT_ID++; // A test reset also invalidates pending startup. Aborting a previous owner must not.
     cleanup.finish();
 }
 
+/** Don't open another scene from an exit or cancellation handler during shutdown. @internal */
+export function _isResetting() {
+    return resetting || owner?.aborted === true;
+}
+
 function resetState(cleanup: Cleanup) {
-    // no `pause` event for this
+    resetting = true;
+    try {
+        cleanup.attempt(() => setScene(null));
+        if (CANVAS_CONTAINER) {
+            teardown(cleanup);
+            cleanup.attempt(CollisionDetection.clear);
+        } else {
+            pauseLoop();
+        }
+        cleanup.attempt(() => soundLifetime?.abort());
+        soundLifetime = undefined;
+        cleanup.attempt(Tween.removeAll);
+        cleanup.attempt(Keyboard._reset);
+    } finally {
+        resetting = false;
+    }
+
+    // A pointercancel or mouseout during teardown can have registered more listeners.
     EVENTS.removeAllEventListeners();
     stopWatchingInputs();
     stopWatchingMotion();
     resetMotionQuery();
-
-    if (INITIALIZED) {
-        teardown(cleanup);
-        cleanup.attempt(CollisionDetection.clear);
-        INITIALIZED = false;
-    } else {
-        pauseLoop();
-    }
-
-    INIT_ID++; // an `init()` that's still waiting doesn't set up its game
     resetRenderer();
 
     document.removeEventListener("visibilitychange", onVisibilityChange);
@@ -331,7 +400,7 @@ function resetState(cleanup: Cleanup) {
 export function startGameLoop() {
     STOPPED_BY_USER = false;
 
-    if (INITIALIZED && !document.hidden) {
+    if (CANVAS_CONTAINER && !document.hidden) {
         resumeLoop();
     }
 }
@@ -403,8 +472,7 @@ export function removeEventListener<K extends keyof GameEvents>(
 }
 
 function resumeLoop() {
-    // already running
-    if (ANIMATION_ID !== null) {
+    if (ANIMATION_ID !== null || resetting) {
         return;
     }
 
@@ -433,7 +501,7 @@ function pauseLoop() {
         resetManualClock();
 
         Keyboard._onLoopPause();
-        EVENTS.dispatchEvent("pause");
+        if (!resetting) EVENTS.dispatchEvent("pause");
     }
 }
 
@@ -451,7 +519,7 @@ export function _onModalOpen() {
 function onVisibilityChange() {
     if (document.hidden) {
         pauseLoop();
-    } else if (INITIALIZED && !STOPPED_BY_USER) {
+    } else if (CANVAS_CONTAINER && !STOPPED_BY_USER) {
         resumeLoop();
     }
 }
@@ -467,7 +535,7 @@ export function activateMouseMoveEvents(interval: number) {
         window.clearInterval(MOUSE_MOVE_ID);
     } else {
         ELEMENTS_UNDER_MOUSE.length = 0;
-        CANVAS_CONTAINER.addEventListener("mousemove", updateMousePosition);
+        getCanvasContainer().addEventListener("mousemove", updateMousePosition);
     }
 
     MOUSE_MOVE_ID = window.setInterval(mouseMoveEvents, interval);
@@ -485,7 +553,7 @@ export function disableMouseMoveEvents() {
     window.clearInterval(MOUSE_MOVE_ID);
     MOUSE_MOVE_ID = null;
     MOUSE_MOVED = false;
-    CANVAS_CONTAINER.removeEventListener("mousemove", updateMousePosition);
+    getCanvasContainer().removeEventListener("mousemove", updateMousePosition);
 
     const elements = ELEMENTS_UNDER_MOUSE.splice(0);
 
@@ -625,7 +693,7 @@ export function setMaxDeltaTime(seconds: number) {
 }
 
 function updateMousePosition(event: MouseEvent) {
-    if (isForMessageDialog(event, CANVAS_CONTAINER)) {
+    if (isForMessageDialog(event, getCanvasContainer())) {
         return;
     }
 
@@ -672,9 +740,9 @@ export function addCanvas(canvas: Canvas, position?: number) {
     pointers?.attach(canvas);
 
     if (previous) {
-        CANVAS_CONTAINER.insertBefore(canvas._canvas, previous._canvas);
+        getCanvasContainer().insertBefore(canvas._canvas, previous._canvas);
     } else {
-        CANVAS_CONTAINER.appendChild(canvas._canvas);
+        getCanvasContainer().appendChild(canvas._canvas);
     }
 
     return position;
@@ -930,7 +998,7 @@ export function removeAllCallbacks() {
  * @param event The mouse event fired.
  */
 const clickEvents = trackEvent((event: MouseEvent) => {
-    if (isForMessageDialog(event, CANVAS_CONTAINER)) {
+    if (isForMessageDialog(event, getCanvasContainer())) {
         return;
     }
 
@@ -1009,7 +1077,7 @@ function loop(now: number) {
 
 /** Feed the same clock and frame rate gate as an animation frame, without scheduling another one. @internal */
 export function _advanceFrame(seconds: number) {
-    if (!INITIALIZED || isGameLoopRunning()) {
+    if (!CANVAS_CONTAINER || isGameLoopRunning()) {
         throw new Error(
             "Initialize the game and stop the loop before advancing a frame.",
         );
@@ -1061,6 +1129,7 @@ function runFrame(now: number) {
         ACCUMULATOR = Math.max(remaining, 0);
         CAN_INTERPOLATE = true;
         updateLogic(timestep);
+        if (owner?.aborted) return;
 
         // A callback can freeze the game in the middle of a batch. Present this step and drop the backlog.
         if (TIME_SCALE === 0) {
@@ -1119,7 +1188,7 @@ function update(deltaTime: number) {
     // A manual step is already presented in full if the fixed loop resumes.
     CAN_INTERPOLATE = false;
     updateLogic(deltaTime);
-    draw(1);
+    if (!owner?.aborted) draw(1);
 }
 
 /**
@@ -1156,6 +1225,8 @@ function updateLogic(deltaTime: number) {
 }
 
 function runLogic(deltaTime: number) {
+    getScene()?._advanceSceneTime(deltaTime);
+
     // One snapshot per logic step, before any callbacks or tweens can move the elements.
     for (const canvas of canvasToUpdate()) {
         canvas._savePrevious();
@@ -1256,10 +1327,10 @@ function removeCall(call: Callback) {
 }
 
 /**
- * @return The canvas container (an html element).
+ * @return The canvas container, available like getCanvas() after init() and until the game is released.
  */
 export function getCanvasContainer() {
-    return CANVAS_CONTAINER;
+    return CANVAS_CONTAINER as HTMLDivElement;
 }
 
 /**

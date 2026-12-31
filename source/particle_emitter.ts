@@ -88,16 +88,16 @@ export class ParticleEmitter extends Element {
         this.remainder = 0;
     }
 
-    /** Immediately add a group of particles up to the capacity. */
-    burst(count: number) {
+    /** Add particles up to the capacity. An optional factory replaces `create` for this burst only. */
+    burst(count: number, create?: ParticleEmitterArgs["create"]) {
         if (!Number.isSafeInteger(count) || count < 0)
             throw new RangeError("Expected a non-negative integer burst size");
         const n = Math.min(count, this.capacity - this.count);
-        for (let i = 0; i < n; i++) this.spawn(0);
+        for (let i = 0; i < n; i++) this.spawn(0, create);
     }
 
-    private spawn(age: number) {
-        const init = this.create?.(this.random);
+    private spawn(age: number, create = this.create) {
+        const init = create?.call(this, this.random);
         const lifetime = init?.lifetime ?? 1;
         if (!(Number.isFinite(lifetime) && lifetime > 0))
             throw new RangeError(

@@ -47,6 +47,7 @@ class Overlay extends Game.Canvas {
 }
 
 const controls = new Game.Input({ left: "KeyA" }, { requireFreshPress: true });
+const releases: "left"[] = controls.getReleases();
 const reduced: boolean = Game.prefersReducedMotion();
 Game.addEventListener("reducedmotionchange", (reduce: boolean) => {});
 new Game.Tween({ x: 0 }, { reducedMotion: "skip" }).to({ x: 1 }, 2);
@@ -65,6 +66,8 @@ const initArgs: Game.InitArgs = {
     width: 320,
     height: 200,
     startPaused: true,
+    signal: new AbortController().signal,
+    sound: false,
     pointerEvents: { preventScroll: true, elements: false },
 };
 // Existing loop listeners can take optional arguments when called by the game.
@@ -101,6 +104,17 @@ new Game.Message({
 });
 
 const canvas = Game.getCanvas();
+const move = new Game.Tween({ x: 0 }, { reducedMotion: "hold" }).to(
+    { x: 5 },
+    1,
+);
+const active: boolean = move.active;
+// @ts-expect-error A tween is controlled with start() and remove().
+move.active = false;
+new Game.ParticleEmitter().burst(5, (random) => ({
+    x: random(),
+    color: "red",
+}));
 canvas.addEventListener("pointermove", (data) => {
     const p: Game.PointerData = data;
     const input: PointerEvent = p.event;
@@ -253,10 +267,25 @@ new Game.TileLayer({ map, layer: "ground" });
 
 // A scene and the types of its listeners.
 class Level extends Game.Scene {
+    override paused = false;
     override enter() {
+        const elapsed: number = this.elapsedMilliseconds;
+        const play = this.createInput({ turn: ["KeyA", "ArrowUp"] });
+        const turns: "turn"[] = play.getReleases();
+        const menuOptions: Game.SceneInputOptions = { whilePaused: true };
+        this.createInput({ resume: "Escape" }, menuOptions);
+        // @ts-expect-error Unknown action name.
+        play.wasReleased("trun");
         this.listen(window, "keydown", ({ code }) => code.length);
         this.listen(document.body, "click", ({ clientX }) => clientX);
         this.listen(new Game.EventDispatcher(), "hit", (data) => data);
+        this.listen(canvas, "pointerup", (event) => {
+            const x: number = event.canvasX;
+            // @ts-expect-error PointerData has canvasX.
+            event.canavsX;
+        });
+        // @ts-expect-error An engine canvas only dispatches pointer actions.
+        this.listen(canvas, "pointerpu", () => {});
         const options: Game.SceneLoopOptions = { delay: 1, whilePaused: true };
         this.addToGameLoop((deltaTime) => deltaTime * 2, options);
         this._start();

@@ -6,6 +6,9 @@ import { Container } from "./container";
 import { Rectangle } from "./rectangle";
 import { Tween } from "./tween";
 import { advanceFrame } from "./testing";
+import { Input } from "./keyboard";
+import { getScene, Scene, setScene } from "./scene";
+import { stubNavigatorGPU } from "../tests/fake_gpu";
 import {
     createFrameDriver,
     flushMicrotasks,
@@ -544,6 +547,233 @@ describe("Starting and stopping the game loop", function () {
 
         expect(element.getAttribute("role")).toBe("img");
         expect(element.getAttribute("aria-label")).toBe("Snake");
+    });
+});
+
+describe("a host's lifetime", () => {
+    const settings = { container: document.body, width: 30, height: 40 };
+
+    afterEach(() => Game._reset());
+
+    test("aborting a detached host during startup never appends and keeps the previous game", async () => {
+        const previous = Game.getCanvas();
+        const host = document.createElement("div");
+        document.body.append(host);
+        const append = vi.spyOn(host, "appendChild");
+        const controller = new AbortController();
+        const options = {
+            ...settings,
+            container: host,
+            signal: controller.signal,
+        };
+        const ready = Game.init(options);
+        host.remove();
+        controller.abort();
+        await expect(ready).rejects.toMatchObject({ name: "AbortError" });
+        await expect(Game.init(options)).rejects.toBe(controller.signal.reason);
+        expect(append).not.toHaveBeenCalled();
+        expect(Game.getCanvas()).toBe(previous);
+        expect(driver.pending).toBe(1);
+    });
+
+    test("abort rejects promptly even when the GPU request has not settled", async () => {
+        let finish!: () => void;
+        const device = new Promise<null>((resolve) => {
+            finish = () => resolve(null);
+        });
+        const restore = stubNavigatorGPU([device]);
+        const previous = Game.getCanvas();
+        const controller = new AbortController();
+        try {
+            const pending = Game.init({
+                ...settings,
+                signal: controller.signal,
+                renderer: "auto",
+            });
+            controller.abort(new Error("left the route"));
+            await expect(pending).rejects.toThrow("left the route");
+            finish();
+            await Game.init({ ...settings, renderer: "auto", width: 50 });
+            expect(Game.getCanvas()).not.toBe(previous);
+            expect(Game.getCanvas().width).toBe(50);
+            expect(driver.pending).toBe(1);
+        } finally {
+            finish();
+            restore();
+        }
+    });
+
+    test("abort closes a running game once, without removing the host's other content", async () => {
+        const controller = new AbortController();
+        const host = document.createElement("div");
+        host.textContent = "Keep me";
+        await Game.init({
+            ...settings,
+            container: host,
+            pointerEvents: true,
+            signal: controller.signal,
+        });
+        const scene = new Scene();
+        setScene(scene);
+        const exit = vi.fn();
+        const heard = vi.fn();
+        scene.onExit(exit);
+        scene.listen(window, "keydown", heard);
+        const input = new Input({ move: "KeyD" });
+        const target = new Rectangle({ width: 2, height: 2, color: "red" });
+        scene.addElement(target);
+        const tween = new Tween({ x: 0 }).to({ x: 10 }, 1).start();
+        const callback = vi.fn();
+        Game.addToGameLoop(callback);
+        Game.addEventListener("resume", heard);
+        controller.abort();
+        controller.abort();
+        expect(exit).toHaveBeenCalledOnce();
+        expect(getScene()).toBeNull();
+        expect(target.isDestroyed()).toBe(true);
+        expect(tween.active).toBe(false);
+        expect(host.innerHTML).toBe("Keep me");
+        expect(Game.getCanvas()).toBeUndefined();
+        expect(Game.getCanvasContainer()).toBeUndefined();
+        setDocumentHidden(true);
+        setDocumentHidden(false);
+        Game.startGameLoop();
+        expect(driver.pending).toBe(0);
+        const key = new KeyboardEvent("keydown", {
+            code: "KeyD",
+            cancelable: true,
+        });
+        window.dispatchEvent(key);
+        expect(key.defaultPrevented).toBe(false);
+        expect(input.isHeld("move")).toBe(false);
+        await Game.init(settings);
+        driver.frame(20);
+        expect(callback).not.toHaveBeenCalled();
+        expect(heard).not.toHaveBeenCalled();
+        expect(driver.pending).toBe(1);
+    });
+
+    test("a newer successful init takes ownership of the scene, controls and loop", async () => {
+        const first = new AbortController();
+        const second = new AbortController();
+        await Game.init({ ...settings, signal: first.signal });
+        const scene = new Scene();
+        setScene(scene);
+        const input = new Input({ go: "Space" });
+        const update = vi.fn();
+        scene.addToGameLoop(update);
+        await Game.init({ ...settings, signal: second.signal });
+        const canvas = Game.getCanvas();
+        first.abort();
+        expect(Game.getCanvas()).toBe(canvas);
+        expect(getScene()).toBe(scene);
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
+        expect(input.getPresses()).toEqual(["go"]);
+        driver.frame(10);
+        expect(update).toHaveBeenCalledOnce();
+        expect(driver.pending).toBe(1);
+        second.abort();
+        expect(scene.active).toBe(false);
+        expect(driver.pending).toBe(0);
+    });
+
+    test("leaving the old game does not cancel a replacement that is still starting", async () => {
+        const controller = new AbortController();
+        await Game.init({ ...settings, signal: controller.signal });
+        const pending = Game.init({ ...settings, width: 50 });
+        controller.abort();
+        expect(driver.pending).toBe(0);
+        await pending;
+        expect(Game.getCanvas().width).toBe(50);
+        expect(driver.pending).toBe(1);
+    });
+
+    test("a pause handler can cancel the incoming visit before its wrapper is attached", async () => {
+        const controller = new AbortController();
+        const host = document.createElement("div");
+        const append = vi.spyOn(host, "appendChild");
+        Game.addEventListener("pause", () => controller.abort());
+        await expect(
+            Game.init({
+                ...settings,
+                container: host,
+                signal: controller.signal,
+            }),
+        ).rejects.toMatchObject({ name: "AbortError" });
+        expect(append).not.toHaveBeenCalled();
+        expect(driver.pending).toBe(0);
+        expect(Game.getCanvas()).toBeUndefined();
+    });
+
+    test("aborting in a fixed step discards the backlog and leaves a pending replacement a fresh scene", async () => {
+        const controller = new AbortController();
+        await Game.init({ ...settings, signal: controller.signal });
+        const scene = new Scene();
+        setScene(scene);
+        Game.setFixedTimestep(0.01);
+        const queued = new Scene();
+        const enter = vi.spyOn(queued, "enter");
+        let next: Promise<void> | undefined;
+        const update = vi.fn(() => {
+            setScene(queued);
+            next ??= Game.init(settings);
+            controller.abort();
+        });
+        scene.addToGameLoop(update);
+        driver.frame(100);
+        await next;
+        expect(update).toHaveBeenCalledOnce();
+        expect(enter).not.toHaveBeenCalled();
+        expect(scene.active).toBe(false);
+        expect(getScene()).toBeNull();
+        expect(Game.getCanvas().width).toBe(30);
+        expect(driver.pending).toBe(1);
+    });
+
+    test("a failed or cancelled replacement does not take ownership", async () => {
+        const first = new AbortController();
+        const second = new AbortController();
+        await Game.init({
+            ...settings,
+            signal: first.signal,
+            startPaused: true,
+        });
+        const canvas = Game.getCanvas();
+        await expect(
+            Game.init({
+                ...settings,
+                renderer: "webgpu",
+                signal: second.signal,
+            }),
+        ).rejects.toThrow(/WebGPU/);
+        const pending = Game.init({ ...settings, signal: second.signal });
+        second.abort();
+        await expect(pending).rejects.toBe(second.signal.reason);
+        expect(Game.getCanvas()).toBe(canvas);
+        first.abort();
+        expect(Game.getCanvas()).toBeUndefined();
+    });
+
+    test("abort in logic finishes the step and reports an exit error without leaving the game running", async () => {
+        const controller = new AbortController();
+        await Game.init({ ...settings, signal: controller.signal });
+        const report = vi
+            .spyOn(window, "reportError")
+            .mockImplementation(() => {});
+        const scene = new Scene();
+        setScene(scene);
+        scene.addToGameLoop(() => controller.abort());
+        scene.exit = () => {
+            throw new Error("exit failed");
+        };
+        driver.frame(10);
+        await flushMicrotasks();
+        expect(report).toHaveBeenCalledExactlyOnceWith(
+            new Error("exit failed"),
+        );
+        expect(driver.pending).toBe(0);
+        expect(getScene()).toBeNull();
+        expect(Game.getCanvas()).toBeUndefined();
     });
 });
 
