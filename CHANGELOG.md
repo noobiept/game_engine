@@ -40,6 +40,7 @@ entries of 3.0.0 first.
 - With fixed updates, a tween that skips motion now draws the destination immediately, even between steps.
 - Ending a drag after hitting a wall in Snake leaves the game-over screen open until the next press.
 - A particle factory that triggers another burst on the same emitter can no longer exceed its capacity.
+- With Canvas 2D, a circle outline that's wider than the circle could have a hole in the middle, depending on the browser. It's now filled, as with WebGPU.
 
 ## [5.4.0] - 2026-12-30
 

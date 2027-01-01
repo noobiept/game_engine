@@ -489,6 +489,12 @@ export class Canvas2DRenderer implements FrameRenderer {
             return;
         }
 
+        // The line covers the middle as well, but most browsers leave a hole there.
+        if (lineWidth > 2 * radius) {
+            this.fillCircle(x, y, radius + lineWidth / 2, color);
+            return;
+        }
+
         const ctx = this._ctx;
         ctx.save();
         try {
