@@ -34,6 +34,7 @@ entries of 3.0.0 first.
 
 - Reading `prefersReducedMotion()` after a page change could prevent Chromium from delivering `reducedmotionchange` to the game.
 - `Input.clear()` now discards pending releases for that input even when several controls share keyboard or gamepad bindings.
+- Letting go of a gamepad button in a scene without controls no longer counts as a release in the next scene that has them. A button that's still held from there doesn't count as a new press either.
 - When `Game.init()` replaces a game, a `pause` handler can no longer override `startPaused` and a `mouseout` handler can no longer leave hover tracking on the old canvas.
 - If a `Tween.call()` callback throws, the tween stops before the error reaches the caller. It used to stay active indefinitely.
 - Removing a tween from a property setter stops the remaining writes and callbacks.

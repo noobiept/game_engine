@@ -827,6 +827,7 @@ function isForTheGame(event: KeyboardEvent) {
  */
 export function _readGamepads() {
     if (ALL_KEYBOARDS.size === 0) {
+        ignoreGamepads(); // by the time there are controls again, what was held here may have been let go
         return;
     }
 

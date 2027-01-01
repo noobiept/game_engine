@@ -4,6 +4,7 @@ import { BUTTONS, type GamepadCode } from "./gamepad";
 import * as Game from "./game";
 import { Input, Keyboard } from "./keyboard";
 import { Message } from "./message";
+import { Scene, setScene } from "./scene";
 import { resetGame, stubAnimationFrames, stubCanvasContext } from "./testing";
 
 /** A gamepad whose buttons and sticks the test moves. */
@@ -25,6 +26,7 @@ function makePad(index = 0) {
 }
 
 let pads: (ReturnType<typeof makePad>["pad"] | null)[] = [];
+let reader: { destroy(): void };
 const update = () => Game.step(1 / 60);
 
 /** What the game sees in an update. */
@@ -49,7 +51,7 @@ beforeEach(async () => {
     await Game.init({ container: document.body, width: 100, height: 100 });
     Game.stopGameLoop();
     // the gamepads are read from here on, so what the tests press isn't held from before the game was stopped
-    new Keyboard({});
+    reader = new Keyboard({});
     update();
 });
 
@@ -218,6 +220,46 @@ describe("a gamepad's buttons", () => {
                 expect(input.wasReleased("right")).toBe(true);
                 expect(input.getReleases()).toEqual(["right"]);
             }
+        });
+    });
+
+    describe("in a scene without controls", () => {
+        const { pad, set } = makePad();
+
+        /** Go to a scene with its own controls, which end with it. */
+        function level() {
+            const scene = new Scene();
+            setScene(scene);
+            return scene.createInput({ right: "GamepadRight" });
+        }
+
+        beforeEach(() => {
+            reader.destroy();
+            set("GamepadRight", false);
+            pads = [pad];
+        });
+
+        test("let go there isn't a release in the next scene", () => {
+            level();
+            set("GamepadRight", true);
+            update();
+            setScene(new Scene());
+            update();
+            set("GamepadRight", false);
+            update();
+            const input = level();
+            expect(during(() => input.getReleases())).toEqual([]);
+        });
+
+        test("pressed there is held in the next scene, but not pressed again", () => {
+            setScene(new Scene());
+            update();
+            set("GamepadRight", true);
+            update();
+            const input = level();
+            expect(
+                during(() => [input.isHeld("right"), input.getPresses()]),
+            ).toEqual([true, []]);
         });
     });
 
