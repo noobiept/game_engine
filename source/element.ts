@@ -11,6 +11,7 @@ import { canQuery } from "./collision-detection/collision_pair.js";
 import * as Transform from "./transform.js";
 import * as Game from "./game.js";
 import type { Scene } from "./scene.js";
+import { SNAP_TWEEN_PROPERTY } from "./motion.js";
 import { Tween } from "./tween.js";
 
 export interface ElementArgs extends EventDispatcherArgs {
@@ -147,6 +148,9 @@ export abstract class Element extends EventDispatcher {
     protected _previous_scale_x: number;
     protected _previous_scale_y: number;
     protected _previous_opacity: number;
+    // A snapped position changes the start of draw interpolation, but not the step's deltaX and deltaY.
+    #snapX?: number;
+    #snapY?: number;
 
     constructor(args?: ElementArgs) {
         super(args);
@@ -304,8 +308,8 @@ export abstract class Element extends EventDispatcher {
             turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
 
         return {
-            x: Utilities.lerp(this._previous_x, this._x, alpha),
-            y: Utilities.lerp(this._previous_y, this._y, alpha),
+            x: Utilities.lerp(this.#snapX ?? this._previous_x, this._x, alpha),
+            y: Utilities.lerp(this.#snapY ?? this._previous_y, this._y, alpha),
             rotation: this._previous_rotation + shortestTurn * alpha,
             scaleX: lerpScale(this._previous_scale_x, this.scaleX, alpha),
             scaleY: lerpScale(this._previous_scale_y, this.scaleY, alpha),
@@ -326,12 +330,42 @@ export abstract class Element extends EventDispatcher {
      */
     _savePrevious() {
         this._has_previous = true;
+        this.#snapX = this.#snapY = undefined;
         this._previous_x = this._x;
         this._previous_y = this._y;
         this._previous_rotation = this._rotation;
         this._previous_scale_x = this.scaleX;
         this._previous_scale_y = this.scaleY;
         this._previous_opacity = this.opacity;
+    }
+
+    /** Draw just this property from its new value, leaving other animations alone. @internal */
+    [SNAP_TWEEN_PROPERTY](property: string) {
+        if (!this._has_previous) return;
+        switch (property) {
+            case "x":
+            case "left":
+            case "right":
+                this.#snapX = this._x;
+                break;
+            case "y":
+            case "top":
+            case "bottom":
+                this.#snapY = this._y;
+                break;
+            case "rotation":
+                this._previous_rotation = this._rotation;
+                break;
+            case "scaleX":
+                this._previous_scale_x = this.scaleX;
+                break;
+            case "scaleY":
+                this._previous_scale_y = this.scaleY;
+                break;
+            case "opacity":
+                this._previous_opacity = this.opacity;
+                break;
+        }
     }
 
     /**

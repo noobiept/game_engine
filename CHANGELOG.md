@@ -15,7 +15,7 @@ entries of 3.0.0 first.
 
 - Pass an `AbortSignal` to `Game.init()` to cancel startup or release the current game when its host leaves the page. A later successful initialization takes ownership. Pass `sound: false` to skip audio setup.
 - Call `Sound.init(signal)` before `Game.init()` to give the page's audio context its own lifetime.
-- Read `Keyboard.getReleases()` and `Input.getReleases()` for every release in order, including repeated actions in one update.
+- Read `Keyboard.getReleases()` and `Input.getReleases()` for every release in order, including repeated actions in one update. Pass `releaseOnDisconnect: false` to ignore releases caused by disconnecting a gamepad.
 - Use `Scene.createInput()` for controls that clear on pause and resume and are destroyed on exit. Read `Scene.elapsedMilliseconds` for game time spent in the scene while unpaused.
 - Check `Tween.active` to wait for a particular tween. Use `reducedMotion: "hold"` to keep its timing and omit intermediate motion when the player requests reduced motion.
 - Give `ParticleEmitter.burst()` a factory to set the position, color and other properties of particles in a single burst.
@@ -34,6 +34,9 @@ entries of 3.0.0 first.
 - `Input.clear()` now discards pending releases for that input even when several controls share keyboard or gamepad bindings.
 - When `Game.init()` replaces a game, a `pause` handler can no longer override `startPaused` and a `mouseout` handler can no longer leave hover tracking on the old canvas.
 - If a `Tween.call()` callback throws, the tween stops before the error reaches the caller. It used to stay active indefinitely.
+- Removing a tween from a property setter stops the remaining writes and callbacks.
+- With fixed updates, a tween that skips motion now draws the destination immediately, even between steps.
+- Ending a drag after hitting a wall in Snake leaves the game-over screen open until the next press.
 - A particle factory that triggers another burst on the same emitter can no longer exceed its capacity.
 
 ## [5.4.0] - 2026-12-30

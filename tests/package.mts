@@ -270,6 +270,34 @@ picture.then((image) =>
 // @ts-expect-error A layer is drawn with the images of its tilesets.
 new Game.TileLayer({ map, layer: "ground" });
 
+// Existing subclasses can have their own reduced-motion state.
+class LegacyTween extends Game.Tween {
+    private reducedMotion = false;
+}
+
+// Generic helpers for custom events still accept names outside the DOM and pointer maps.
+function watchHit<T extends Game.Element>(scene: Game.Scene, target: T) {
+    scene.listen(target, "hit", (event: { damage: number }) => event.damage);
+}
+function watchLevel<T extends HTMLElement>(scene: Game.Scene, host: T) {
+    scene.listen(host, "levelend", (event) => event.detail);
+}
+function watchCustom<T extends Game.EventDispatcher, Name extends string>(
+    scene: Game.Scene,
+    target: T,
+    name: Name,
+) {
+    scene.listen(target, name, () => {});
+}
+function watchCanvas<T extends Game.Canvas>(scene: Game.Scene, target: T) {
+    scene.listen(target, "pointerup", (event) => {
+        // @ts-expect-error Generic canvas listeners still receive PointerData.
+        event.canavsX;
+    });
+    // @ts-expect-error Even a generic canvas requires a valid pointer action.
+    scene.listen(target, "pointerpu", () => {});
+}
+
 // A scene and the types of its listeners.
 class Level extends Game.Scene {
     override paused = false;

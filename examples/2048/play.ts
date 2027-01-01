@@ -93,12 +93,15 @@ export class Play extends Game.Scene {
     }
 
     private controls(move: (direction: Direction) => boolean) {
-        const pad = this.createInput({
-            left: "GamepadLeft",
-            right: "GamepadRight",
-            up: "GamepadUp",
-            down: "GamepadDown",
-        });
+        const pad = this.createInput(
+            {
+                left: "GamepadLeft",
+                right: "GamepadRight",
+                up: "GamepadUp",
+                down: "GamepadDown",
+            },
+            { releaseOnDisconnect: false },
+        );
         this.addToGameLoop(() => {
             // The scene changes at the end of the update. Stop at the winning or losing move.
             for (const direction of pad.getReleases()) {

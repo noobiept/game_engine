@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { preview } from "vite";
 
 // Exercise the built assets under the same project path as GitHub Pages.
@@ -90,6 +90,7 @@ try {
     await checkCulling(page);
     await run("snake", "main");
     await checkSnake(page);
+    await checkSnakeTouch(page.url());
     await checkLog(page);
     await run("2048", "main");
     await check2048(page);
@@ -356,8 +357,19 @@ async function checkSnake(page) {
     await page.clock.runFor(5000);
     assert.equal(await time.textContent(), "0:01");
     await page.getByRole("button", { name: "Resume" }).click();
+    // The existing player gesture ends after the wall collision.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2);
     await page.clock.runFor(1000);
     assert.equal(await title.textContent(), "Game over");
+    await page.mouse.up();
+    await page.clock.runFor(64);
+    assert.equal(
+        await title.count(),
+        1,
+        "Releasing a drag from the previous round must not start another",
+    );
     assert.match(await page.locator(".menu [role=status]").innerText(), /0:01/);
 
     // On the next run, swipe up and then steer left with the D-pad.
@@ -410,6 +422,36 @@ async function checkSnake(page) {
     console.log("Checked Snake's clock, pause, swipe, gamepad and restart.");
 }
 
+// WebKit can assign different pointer IDs to the touch and its resulting click.
+async function checkSnakeTouch(url) {
+    const phone = await webkit.launch();
+    try {
+        const page = await phone.newPage({
+            viewport: { width: 375, height: 667 },
+            hasTouch: true,
+            isMobile: true,
+        });
+        await page.addInitScript(() => {
+            navigator.getGamepads = () => [];
+        });
+        await page.clock.install({ time: new Date(0) });
+        await page.clock.pauseAt(new Date(1000));
+        await page.goto(url);
+        await page.locator("canvas").tap();
+        await page.clock.runFor(100);
+        assert.equal(await page.locator(".length").count(), 1);
+        await page.clock.runFor(2000);
+        await page.getByRole("button", { name: "Play again" }).tap();
+        await page.clock.runFor(100);
+        assert.equal(await page.locator(".length").textContent(), "4");
+        console.log(
+            "Checked tapping the Snake board and Play again in WebKit.",
+        );
+    } finally {
+        await phone.close();
+    }
+}
+
 async function check2048(page) {
     const board = page.locator("canvas");
     await board.waitFor();
@@ -458,10 +500,18 @@ async function check2048(page) {
     const direction = keyboard.some(([c]) => c === 3) ? "Left" : "Right";
     await set(direction, true);
     assert.deepEqual(await tiles(), keyboard);
+    await page.evaluate(() => (globalThis.pad.connected = false));
+    assert.deepEqual(
+        await tiles(),
+        keyboard,
+        "A disconnect leaves the board alone",
+    );
+    await page.evaluate(() => (globalThis.pad.connected = true));
+    await page.clock.runFor(48); // read the held direction again
     await set(direction, false);
     assert.notDeepEqual(await tiles(), keyboard);
     console.log(
-        "Checked taps, swipes, arrow keys and D-pad releases on the scaled 2048 board.",
+        "Checked taps, swipes, arrow keys, D-pad releases and controller disconnects in 2048.",
     );
 }
 

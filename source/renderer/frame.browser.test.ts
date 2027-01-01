@@ -1,7 +1,7 @@
 import { seededRandom } from "@drk4/utilities";
 import { afterEach, expect, test, vi } from "vitest";
 import * as Game from "../index";
-import { resetGame } from "../testing";
+import { advanceFrame, resetGame } from "../testing";
 import { WebGPUBackend } from "./webgpu/webgpu_backend";
 import { createFrameDriver } from "../../tests/helpers";
 
@@ -71,6 +71,37 @@ test.each(["2d", "webgpu"] as const)(
         canvas.draw();
         expect(pixel(32, 32)[3]).toBe(0);
         expect(pixel(32, 16)[3]).toBeGreaterThan(0);
+    },
+);
+
+test.each(["2d", "webgpu"] as const)(
+    "reduced motion snaps the held axis at the fixed step boundary with %s",
+    async (renderer) => {
+        const canvas = await setup(renderer);
+        vi.stubGlobal("matchMedia", () => ({ matches: true }));
+        Game.setFixedTimestep(0.1);
+        const rect = new Game.Rectangle({
+            x: 12,
+            y: 12,
+            width: 6,
+            height: 6,
+            color: "blue",
+        });
+        canvas.addChild(rect);
+        const move = new Game.Tween(rect, { reducedMotion: "hold" })
+            .to({ x: 52 }, 0.2)
+            .start();
+        // The unrelated vertical motion still interpolates.
+        new Game.Tween(rect).to({ y: 52 }, 0.4).start();
+        advanceFrame(0.1);
+        expect(pixel(12, 12)).toEqual(blue);
+        advanceFrame(0.1);
+        expect(move.active).toBe(false);
+        expect(rect.x).toBe(52);
+        expect(rect.deltaX).toBe(40);
+        const atEnd = pixel(52, 22);
+        advanceFrame(0.05);
+        expect([atEnd, pixel(52, 27)]).toEqual([blue, blue]);
     },
 );
 

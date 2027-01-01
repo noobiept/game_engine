@@ -815,6 +815,31 @@ describe("a host's lifetime", () => {
         expect(driver.pending).toBe(1);
     });
 
+    test.each([
+        ["Game.step", Game.step],
+        ["advanceFrame", advanceFrame],
+    ] as const)(
+        "aborting in a manual update stops further synchronous calls to %s",
+        async (_name, advance) => {
+            const controller = new AbortController();
+            await Game.init({
+                ...settings,
+                signal: controller.signal,
+                startPaused: true,
+            });
+            const scene = new Scene();
+            setScene(scene);
+            const tick = vi.fn(() => controller.abort());
+            scene.addToGameLoop(tick);
+            // Replay drivers can advance many frames in the same task.
+            for (let i = 0; i < 4 && scene.active; i++) advance(0.1);
+            await flushMicrotasks();
+            expect(tick).toHaveBeenCalledOnce();
+            expect(scene.elapsedMilliseconds).toBe(100);
+            expect(scene.active).toBe(false);
+        },
+    );
+
     test("a failed or cancelled replacement does not take ownership", async () => {
         const first = new AbortController();
         const second = new AbortController();

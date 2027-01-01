@@ -9,9 +9,9 @@
     "excludeInternal": true,
     "excludeProtected": true,
     "intentionallyNotExported": [
-        "CanvasAction",
         "EventListener",
         "Position",
+        "SceneEvent",
         "TweenProperties"
     ],
     "navigationLinks": {

@@ -26,10 +26,12 @@ export interface SceneInputOptions extends KeyboardOptions {
 /** The options of `Scene.listen()`. The scene removes the listener itself, so there's no `signal`. */
 export type SceneListenOptions = Omit<AddEventListenerOptions, "signal">;
 
-// Check literal names but keep accepting names widened to string, for example in a loop.
-type CanvasAction<Name extends string> = string extends Name
-    ? string
-    : PointerAction;
+// Look up the name and payload together. Indexing this type keeps generic helpers
+// (T extends Element or HTMLElement) free to listen for custom events. On a canvas
+// check literal names, but still accept a name widened to string in a loop.
+type SceneEvent<T, Name extends string> = T extends Canvas
+    ? { type: string extends Name ? string : PointerAction; data: PointerData }
+    : { type: string; data: any };
 
 let current: Scene | null = null;
 let next: Scene | null | undefined;
@@ -179,6 +181,7 @@ export class Scene {
     /**
      * Listen to an event of the page or of an object of the engine, for as long as the scene lasts. It also works
      * while the scene is paused. The click or key press that led to the scene isn't for it, so it's skipped.
+     * An engine canvas sends `PointerData` for pointer actions. Custom event dispatchers accept any event name.
      *
      * @param options Like in `addEventListener()`. Only `once` is for the objects of the engine too.
      */
@@ -202,8 +205,8 @@ export class Scene {
     ): void;
     listen<T extends EventTarget | EventDispatcher, Name extends string>(
         target: T,
-        type: Name & (T extends Canvas ? CanvasAction<Name> : string),
-        listener: (event: T extends Canvas ? PointerData : any) => void,
+        type: Name & SceneEvent<T, Name>["type"],
+        listener: (event: SceneEvent<T, Name>["data"]) => void,
         options?: SceneListenOptions,
     ): void;
     listen(

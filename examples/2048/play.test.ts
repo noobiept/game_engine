@@ -128,6 +128,20 @@ test("each D-pad release moves once, in order, even in the same update", () => {
     expect(blocks()).toHaveLength(3);
 });
 
+test("disconnecting while holding the D-pad does not play a move", () => {
+    const first = grid.get(0, 0);
+    holdPad(15); // right
+    // The engine can observe the missing pad before the browser sends a disconnect event.
+    vi.stubGlobal("navigator", { getGamepads: () => [] });
+    Game.step(0);
+    expect(blocks()).toHaveLength(1);
+    expect(grid.get(0, 0)).toBe(first);
+    const release = holdPad(15);
+    release();
+    expect(grid.get(3, 0)).toBe(first);
+    expect(blocks()).toHaveLength(2);
+});
+
 test("the remaining releases after a win cannot play another move", () => {
     place([1024, 1024, 0, 0]);
     const release = holdPad(14, 15); // left wins, right is ignored

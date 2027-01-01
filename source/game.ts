@@ -1094,6 +1094,8 @@ export function _advanceFrame(seconds: number) {
     if (seconds < 0 || !Number.isFinite(now)) {
         throw new RangeError("Frame time must be finite and nonnegative.");
     }
+    // An earlier frame in the same task can have queued abortGame() for the next microtask.
+    if (_isResetting()) return;
     MANUAL_TIME = now;
     runFrame(now);
 }
@@ -1183,6 +1185,8 @@ export function step(deltaTime: number) {
         );
     }
 
+    // As with advanceFrame(), don't start another update while abort cleanup is pending.
+    if (_isResetting()) return;
     Keyboard._readGamepads();
     update(deltaTime);
 }

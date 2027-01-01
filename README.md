@@ -195,7 +195,7 @@ function mount(host: HTMLElement, level: Game.Scene) {
 }
 ```
 
-Aborting while the renderer is pending rejects `init()` with `signal.reason` and leaves the current game alone. After startup, aborting stops the loop, exits the scene, removes the canvas wrapper and clears the game's callbacks, listeners, controls and tweens. Files saved with `Preload` stay available.
+Aborting while the renderer is pending rejects `init()` with `signal.reason` and leaves the current game alone. After startup, aborting stops the loop, exits the scene, removes the canvas wrapper and clears the game's callbacks, listeners, controls and tweens. If you abort during an update, that step finishes. Further calls to `Game.step()` or `advanceFrame()` do nothing while cleanup is pending. Files saved with `Preload` stay available.
 
 The engine runs one game at a time. Calling `init()` again replaces the canvases and keeps the scene, callbacks and tweens. Once that succeeds, aborting the previous visit has no effect. For a fresh game, abort the old visit before starting the next one.
 
@@ -399,7 +399,7 @@ The keys are `KeyboardEvent.code` values, which name a key by its position on th
 
 For actions that happen on release, read `controls.getReleases()` in the game loop. Both `Keyboard` and `Input` return a copy in release order. If two keys bound to `"turn"` are released in one update, the result is `["turn", "turn"]`. Reading it again in that update gives the same actions. `wasReleased("turn")` stays true for the whole update, so it can't distinguish individual `keyup` events.
 
-In [2048](examples/2048/play.ts), hold a direction on the D-pad and release it to slide the blocks. The game handles each release in order and stops at the move that ends the round.
+When a gamepad disconnects, its holds end and count as releases by default. Pass `{ releaseOnDisconnect: false }` to `Keyboard`, `Input` or `Scene.createInput()` to leave those releases out of `wasReleased()` and `getReleases()`. [2048](examples/2048/play.ts) uses this option so releasing a direction on the D-pad slides the blocks and unplugging the controller leaves the board alone.
 
 By default a key pressed while paused can still count as held on resume. An auto-repeat after losing focus can also restore a hold. For movement that should wait for a new press, set `requireFreshPress` on `Keyboard` or `Input`.
 
@@ -510,6 +510,8 @@ Read `tween.active` to wait for a specific animation, even when several tweens s
 For an optional transition, pass `{ reducedMotion: "skip" }`. With reduced motion on, each `.to()` sets its final values immediately. Explicit waits retain their duration and callbacks run in order. A callback after a skipped `.to()` runs on the next update, so a repeating effect can safely restart. Switching the setting on during a transition finishes that step on the next update. Ordinary tweens keep their timing.
 
 When timing affects gameplay, pass `{ reducedMotion: "hold" }`. With reduced motion on, a `.to()` keeps the current values until its scheduled end, then applies the destination. Waits and callbacks stay on schedule. Turning the preference on mid-move holds the last position. Turning it off resumes interpolation at the current point in the move.
+
+With fixed updates, both `"skip"` and `"hold"` draw the destination immediately when the step finishes under reduced motion. Other properties still interpolate, and `deltaX` and `deltaY` still include the move.
 
 The ease function (the third argument of `to()`) changes the speed along the way. `Game.Tween.Ease` has the usual ones, the `Easing` of `@drk4/utilities` (see [easings.net](https://easings.net/) for how each one moves): `quadIn` starts slow, `quadOut` ends slow, `quadInOut` does both, and the same with `sine`, `cubic`, `quart`, `quint`, `expo` and `circ`. `backOut` and `elasticOut` go past the end value on the way (and `backIn` and `elasticIn` back from the start), and `bounceOut` bounces on it. The tween still ends on the end value (an `opacity` past `0` or `1` is drawn as `0` or `1`).
 

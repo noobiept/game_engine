@@ -34,6 +34,70 @@ describe("Tween", function () {
         expect(two.active).toBe(false);
     });
 
+    test.each([0.05, 0.1])(
+        "a setter can cancel the rest of a tween at %s seconds",
+        (time) => {
+            const target = {
+                y: 0,
+                get x() {
+                    return 0;
+                },
+                set x(value: number) {
+                    if (value > 0) Tween.removeTweens(this);
+                },
+            };
+            let called = false;
+            const tween = new Tween(target)
+                .to({ x: 1, y: 2 }, 0.1)
+                .call(() => {
+                    called = true;
+                })
+                .start();
+            Tween.update(time);
+            Tween.update(0.1);
+            expect(tween.active).toBe(false);
+            expect([called, target.y]).toEqual([false, 0]);
+        },
+    );
+
+    test("a setter restarting the same tween leaves its new step intact", () => {
+        const target = {
+            y: 0,
+            get x() {
+                return 0;
+            },
+            set x(value: number) {
+                if (value === 1) {
+                    move.remove();
+                    move.start();
+                }
+            },
+        };
+        const move = new Tween(target)
+            .to({ x: 1, y: 100 }, 0.1)
+            .to({ y: 20 }, 1)
+            .start();
+        Tween.update(0.1);
+        expect(move.active).toBe(true);
+        expect(target.y).toBe(0);
+        Tween.update(0.5);
+        expect(target.y).toBe(10);
+    });
+
+    test("cancelling in a getter stops reading the starting values", () => {
+        const target = {
+            get x() {
+                Tween.removeTweens(this);
+                return 0;
+            },
+            get y(): number {
+                throw new Error("Read after cancellation");
+            },
+        };
+        const tween = new Tween(target).to({ x: 1, y: 2 }, 1).start();
+        expect(tween.active).toBe(false);
+    });
+
     test("a throwing callback cannot leave a tween permanently active", () => {
         const target = { x: 0 };
         const tween = new Tween(target)

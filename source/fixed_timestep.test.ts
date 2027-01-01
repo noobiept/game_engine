@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as Game from "./game";
 import { Container } from "./container";
 import { Keyboard } from "./keyboard";
+import * as Motion from "./motion";
 import { ParticleEmitter } from "./particle_emitter";
 import { Rectangle } from "./rectangle";
+import { Tween } from "./tween";
 import { createFrameDriver, setDocumentHidden } from "../tests/helpers";
 
 /**
@@ -168,6 +170,36 @@ describe("Game.setFixedTimestep()", function () {
             expect(draw.scaleX).toBe(1.3);
         }
     });
+
+    test.each<Record<string, number>>([
+        { x: 25, y: 55 },
+        { left: 20, bottom: 60 },
+        { right: 30, top: 50 },
+    ])(
+        "skipping a move to %o snaps the transform for one step and preserves both deltas",
+        (position) => {
+            vi.spyOn(Motion, "prefersReducedMotion").mockReturnValue(true);
+            const rect = new Rectangle({ width: 10, height: 10, color: "red" });
+            Game.addElement(rect);
+            Game.setFixedTimestep(0.1);
+            const style = { rotation: 1, scaleX: 2, scaleY: 3, opacity: 0.5 };
+            Game.addToGameLoop(
+                () =>
+                    new Tween(rect, { reducedMotion: "skip" })
+                        .to({ ...position, ...style }, 1)
+                        .start(),
+                { interval: false },
+            );
+            driver.frame(150);
+            expect(drawn.at(-1)).toEqual({ x: 25, y: 55, ...style });
+            expect([rect.deltaX, rect.deltaY]).toEqual([25, 55]);
+
+            Game.addToGameLoop(() => rect.addToPosition(10, -10));
+            driver.frame(100);
+            expect(drawn.at(-1)).toEqual({ x: 30, y: 50, ...style });
+            expect([rect.deltaX, rect.deltaY]).toEqual([10, -10]);
+        },
+    );
 
     test("an element moved with resetInterpolation(), or just added, is drawn where it is", function () {
         const rect = new Rectangle({ width: 10, height: 10, color: "red" });

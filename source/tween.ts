@@ -1,6 +1,6 @@
 import * as Utilities from "@drk4/utilities";
 import type { Element } from "./element.js";
-import { prefersReducedMotion } from "./motion.js";
+import { prefersReducedMotion, SNAP_TWEEN_PROPERTY } from "./motion.js";
 import { hasReached } from "./time.js";
 
 export enum TweenAction {
@@ -79,7 +79,7 @@ export class Tween {
     protected _update: ((delta: number) => any) | null;
     protected _active: boolean; // if it's in the list of tweens being updated
     protected _override_properties: boolean; // take this tween's properties out of the element's other tweens when it starts
-    private readonly reducedMotion: TweenArgs["reducedMotion"];
+    readonly #reducedMotion: TweenArgs["reducedMotion"];
     private skipped = false; // if a `.to()` step was skipped since the last update
 
     constructor(element: object, options?: TweenArgs) {
@@ -89,7 +89,7 @@ export class Tween {
         }
 
         this._override_properties = options?.override === "properties";
-        this.reducedMotion = options?.reducedMotion;
+        this.#reducedMotion = options?.reducedMotion;
 
         this._element = element as Record<string, any>;
         this._steps = [];
@@ -225,7 +225,7 @@ export class Tween {
             }
 
             if (
-                this.reducedMotion !== "skip" &&
+                this.#reducedMotion !== "skip" &&
                 Object.keys(step.end_properties).length === 0
             ) {
                 this._steps[a] = {
@@ -291,8 +291,8 @@ export class Tween {
                 throw error;
             }
 
-            // the callback may have removed the tween
-            if (this._active) {
+            // The callback may have removed or restarted the tween.
+            if (this._active && this._current_step === step) {
                 this.nextStep(leftover);
             }
         } else if (step.action === TweenAction.wait) {
@@ -313,6 +313,7 @@ export class Tween {
 
             for (const property in step.end_properties) {
                 startProperties[property] = this._element[property];
+                if (this._current_step !== step) return;
             }
 
             this._start_properties = startProperties;
@@ -321,7 +322,7 @@ export class Tween {
 
             if (
                 leftover > 0 ||
-                (this.reducedMotion === "skip" && prefersReducedMotion())
+                (this.#reducedMotion === "skip" && prefersReducedMotion())
             ) {
                 this.propertiesUpdate(leftover);
             }
@@ -366,11 +367,18 @@ export class Tween {
 
         this._count += deltaTime;
 
-        const skip = this.reducedMotion === "skip" && prefersReducedMotion();
+        const reduce = this.#reducedMotion && prefersReducedMotion();
+        const skip = reduce && this.#reducedMotion === "skip";
         if (skip || hasReached(this._count, step.duration)) {
             // make sure it ends exactly on the end value
             for (const property in step.end_properties) {
                 this._element[property] = step.end_properties[property];
+                if (reduce) {
+                    const element = this._element as Partial<Element>;
+                    element[SNAP_TWEEN_PROPERTY]?.(property);
+                }
+                // A setter can remove this tween, even starting another step on it.
+                if (this._current_step !== step) return;
             }
 
             if (skip) {
@@ -385,7 +393,7 @@ export class Tween {
         }
 
         // Keep counting time even when we stop drawing intermediate values mid-step.
-        if (this.reducedMotion === "hold" && prefersReducedMotion()) return;
+        if (reduce) return;
 
         // how far into the complete movement we're in
         const percentage = this._count / step.duration;
@@ -393,6 +401,8 @@ export class Tween {
         const value = step.ease(percentage);
 
         for (const property in step.end_properties) {
+            // The easing function or a previous setter can cancel this step.
+            if (this._current_step !== step) return;
             const start = startProperties[property];
             const end = step.end_properties[property];
 

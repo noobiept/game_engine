@@ -24,6 +24,7 @@ export type KeyboardKeys = KeyboardKey | readonly KeyboardKey[];
 interface Change {
     code: string;
     pad?: number;
+    disconnected?: boolean;
 }
 
 export interface KeyboardOptions {
@@ -31,6 +32,8 @@ export interface KeyboardOptions {
     preventDefault?: boolean; // the bound keys don't do their default browser action, like scrolling the page with the arrows or space (default `true`)
     /** Only hold a keyboard key after a new press since blur, loop resume or Input.clear(). Defaults to false. */
     requireFreshPress?: boolean;
+    /** Count held gamepad buttons as releases on disconnect. Defaults to true. Holds always end. */
+    releaseOnDisconnect?: boolean;
 }
 
 // By default keyboards share holds. An input that requires fresh presses can reset independently.
@@ -234,6 +237,7 @@ export class Keyboard<Action extends string> {
 
     protected _bindings: Map<Action, string[]>;
     protected _prevent_default: boolean;
+    readonly #releaseOnDisconnect: boolean;
     /** @internal */
     readonly _freshKeys?: KeyState;
 
@@ -248,6 +252,7 @@ export class Keyboard<Action extends string> {
      * @param options `preventDefault` (default `true`): the bound keys don't do their default browser action.
      * `gamepad`: the number of the only gamepad to listen to, or `null` for none of them.
      * `requireFreshPress`: ignore keyboard holds and auto-repeats carried over from before a reset.
+     * `releaseOnDisconnect`: set to false if a release plays a move that disconnecting shouldn't trigger.
      */
     constructor(
         actions: Record<Action, KeyboardKeys>,
@@ -256,6 +261,7 @@ export class Keyboard<Action extends string> {
         this._bindings = new Map();
         this._prevent_default = options?.preventDefault ?? true;
         this.gamepad = options?.gamepad;
+        this.#releaseOnDisconnect = options?.releaseOnDisconnect ?? true;
         if (options?.requireFreshPress) this._freshKeys = new KeyState();
 
         for (const action of Object.keys(actions) as Action[]) {
@@ -379,7 +385,8 @@ export class Keyboard<Action extends string> {
     }
 
     /** @internal */
-    protected _triggers(action: Action, { code, pad }: Change) {
+    protected _triggers(action: Action, { code, pad, disconnected }: Change) {
+        if (disconnected && !this.#releaseOnDisconnect) return false;
         const listening =
             pad === undefined ||
             this.gamepad === undefined ||
@@ -731,9 +738,8 @@ function press(change: Change, event?: KeyboardEvent) {
     }
 }
 
-function release(code: string, pad?: number) {
-    if (pad === undefined && !REPORTED_KEYS.delete(code)) return;
-    const change = { code, pad };
+function release(change: Change) {
+    if (change.pad === undefined && !REPORTED_KEYS.delete(change.code)) return;
     const sharedRelease = SHARED.release(change);
     for (const keyboard of ALL_KEYBOARDS) {
         const released = keyboard._freshKeys?.release(change) ?? sharedRelease;
@@ -744,12 +750,12 @@ function release(code: string, pad?: number) {
 function captureRelease(event: KeyboardEvent) {
     // A held key is still let go when focus moves to a form field or dialog.
     if (event.code && event.code !== "Unidentified") {
-        release(event.code);
+        release({ code: event.code });
     } else if (event.key && event.key !== "Unidentified") {
         // Use the label from keydown so this also works on non-US layouts.
         const key = event.key.toLowerCase();
         for (const [code, label] of REPORTED_KEYS) {
-            if (label === key) release(code);
+            if (label === key) release({ code });
         }
     }
 
@@ -759,7 +765,7 @@ function captureRelease(event: KeyboardEvent) {
         event.code === "MetaRight" ||
         event.key === "Meta"
     ) {
-        for (const code of SHARED.held) release(code);
+        for (const code of SHARED.held) release({ code });
     }
 }
 
@@ -824,7 +830,8 @@ export function _readGamepads() {
     for (const [index, { held }] of GAMEPADS) {
         if (!pads.some((pad) => pad.index === index)) {
             GAMEPADS.delete(index);
-            for (const code of held) release(code, index);
+            for (const code of held)
+                release({ code, pad: index, disconnected: true });
         }
     }
 
@@ -853,7 +860,7 @@ export function _readGamepads() {
 
         for (const code of before ?? []) {
             if (!reading.held.has(code)) {
-                release(code, pad.index);
+                release({ code, pad: pad.index });
             }
         }
     }

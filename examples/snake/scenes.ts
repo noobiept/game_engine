@@ -11,7 +11,22 @@ function startControls(scene: Game.Scene) {
         play: ["Space", "GamepadA", "GamepadStart"],
     });
     const play = () => Game.setScene(new Play());
-    scene.listen(Game.getCanvasContainer(), "click", play);
+    // A swipe can end on the same canvas after the game-over menu appears.
+    const host = Game.getCanvasContainer();
+    let pressed: number | undefined;
+    scene.listen(host, "pointerdown", (event) => {
+        if (event.button === 0 && event.isPrimary) pressed = event.pointerId;
+    });
+    scene.listen(host, "pointercancel", (event) => {
+        if (event.pointerId === pressed) pressed = undefined;
+    });
+    // WebKit can give the following click a different ID from the touch.
+    scene.listen(host, "pointerup", (event) => {
+        if (event.button === 0 && event.pointerId === pressed) play();
+    });
+    scene.listen(host, "click", ({ detail }) => {
+        if (detail === 0) play(); // keyboard or assistive technology
+    });
     scene.addToGameLoop(() => {
         if (controls.wasPressed("play")) play();
     });

@@ -72,6 +72,32 @@ describe("the screens", () => {
         expect(Game.getScene()).toBeInstanceOf(Play);
     });
 
+    test("a pointer click needs a matching press in the current menu", () => {
+        const host = Game.getCanvasContainer();
+        const send = (type: string, pointerId: number) =>
+            host.dispatchEvent(
+                new PointerEvent(type, {
+                    pointerId,
+                    isPrimary: true,
+                    detail: 1,
+                }),
+            );
+        Game.setScene(new GameOver(5, 1800));
+        send("pointerup", 1);
+        send("click", 1);
+        send("pointerdown", 2);
+        send("pointerup", 1);
+        send("click", 1);
+        send("pointercancel", 2);
+        send("pointerup", 2);
+        send("click", 2);
+        expect(Game.getScene()).toBeInstanceOf(GameOver);
+        send("pointerdown", 0);
+        send("pointerup", 0);
+        send("click", 1); // WebKit can send a click with a different pointer ID.
+        expect(Game.getScene()).toBeInstanceOf(Play);
+    });
+
     test("a wall ends the game, which waits for a new press", () => {
         Game.setScene(new Play());
         run(1.7);

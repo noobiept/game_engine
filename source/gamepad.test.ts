@@ -196,6 +196,31 @@ describe("a gamepad's buttons", () => {
         ).toEqual([false, true, ["jump"]]);
     });
 
+    test("ignoring a disconnect preserves other releases and other controls", () => {
+        const first = makePad(0);
+        const second = makePad(1);
+        pads = [first.pad, second.pad];
+        const bindings = { left: "GamepadLeft", right: "GamepadRight" };
+        const defaults = new Input(bindings);
+        const inputs = [Keyboard, Input].map(
+            (Type) => new Type(bindings, { releaseOnDisconnect: false }),
+        );
+        first.set("GamepadLeft", true);
+        second.set("GamepadRight", true);
+        update();
+        pads[0] = null;
+        second.set("GamepadRight", false);
+        during(() => {
+            expect(defaults.getReleases()).toEqual(["left", "right"]);
+            for (const input of inputs) {
+                expect(input.isHeld("left")).toBe(false);
+                expect(input.wasReleased("left")).toBe(false);
+                expect(input.wasReleased("right")).toBe(true);
+                expect(input.getReleases()).toEqual(["right"]);
+            }
+        });
+    });
+
     test("aren't for the game while a modal dialog is open", () => {
         const { pad, set } = makePad();
         pads = [pad];
