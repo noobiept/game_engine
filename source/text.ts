@@ -40,6 +40,9 @@ const CLOSING =
 const UNSPACED =
     /[\p{Script=Han}\u3000-\u33ff\uff00-\uffef\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 const STARTS_UNSPACED = new RegExp("^" + UNSPACED.source, "u");
+const DASH = /^\p{Dash_Punctuation}$/u;
+// Includes single-character units such as ㎏ and ㎞.
+const UNIT_SUFFIX = /[%％‰°℃℉′″\u3380-\u33df]$/u;
 
 interface LinePart {
     /** The space before the word. */
@@ -108,8 +111,17 @@ function belongTogether(ending: Ending, before: string, after: string) {
     if (ending === "symbols") return true;
 
     // a line can end on either side of these words, but an emoji, a slash or a connecting mark stays with the one before
-    if (ending === "unspaced" || STARTS_UNSPACED.test(after))
+    if (ending === "unspaced" || STARTS_UNSPACED.test(after)) {
+        // Keep a full-width range together ("２０％-３０％"), but allow a break before a signed value ("攻击-5").
+        if (
+            DASH.test(after) &&
+            (UNIT_SUFFIX.test(before) || /\p{Decimal_Number}$/u.test(before))
+        )
+            return true;
+        if (DASH.test(before) && /^\p{Decimal_Number}/u.test(after))
+            return true;
         return /^[\p{Other_Symbol}/—―〜～~·・‥]/u.test(after);
+    }
 
     // a line can end after a dash ("well-|known"), but not inside a number ("3-5")
     return !(
@@ -118,40 +130,75 @@ function belongTogether(ending: Ending, before: string, after: string) {
     );
 }
 
-// Right after one of these, a hyphen or a plus isn't the sign of a number: "20%-30%", "9am-5pm", "Level-10", "C++20".
-const NO_SIGN_AFTER =
-    /(?:\p{Letter}\p{Mark}*|[\p{Number}\p{Currency_Symbol}\p{Close_Punctuation}\p{Final_Punctuation}+%％‰°′″"'])$/u;
-
-/** If an amount goes on in the next part: "$|50", "50|€", "-|10", "-|$50". */
-function amountGoesOn(before: string, word: string, next: string) {
-    const sign =
-        /[-+−]$/u.test(word) && !NO_SIGN_AFTER.test(before + word.slice(0, -1));
-    if (/^\p{Decimal_Number}/u.test(next))
-        return sign || /\p{Currency_Symbol}$/u.test(word);
+// A hyphen or plus after a value is a separator in "20%-30%", "9am-5pm", "Level-10" and "C++20".
+function endsValue(word: string) {
     return (
-        /^\p{Currency_Symbol}/u.test(next) &&
-        (sign || /\p{Decimal_Number}$/u.test(word))
+        UNIT_SUFFIX.test(word) ||
+        /(?:\p{Letter}\p{Mark}*|[\p{Number}\p{Currency_Symbol}\p{Close_Punctuation}\p{Final_Punctuation}+"'])$/u.test(
+            word,
+        )
     );
 }
 
-/** Keep individual amounts intact even when a whole expression like "$50-$60" is too wide. */
+/** Keep "$|50", "50|€" and "20|℃" together before trying to include a sign or a range dash. */
+function amountPair(word: string, next: string) {
+    return (
+        (/\p{Currency_Symbol}$/u.test(word) &&
+            /^\p{Decimal_Number}/u.test(next)) ||
+        (/\p{Decimal_Number}$/u.test(word) &&
+            (/^\p{Currency_Symbol}/u.test(next) || UNIT_SUFFIX.test(next)))
+    );
+}
+
+/** If "-$50" is too wide, keep "$50" together on the next line. */
 function joinAmounts(parts: LinePart[], fits: (text: string) => boolean) {
     const result: LinePart[] = [];
-    let before = ""; // the part before the last one of the result
-    for (const { gap, word } of parts) {
+    for (let i = 0; i < parts.length; i++) {
+        const part = parts[i];
+        let word = part.word;
+        const next = parts[i + 1]?.word;
+        if (next && amountPair(word, next) && fits(word + next)) {
+            word += next;
+            i++;
+        }
+
         const last = result[result.length - 1];
-        if (
+        // An opening bracket may already be joined to a sign, as in "(-50".
+        const signed =
             last &&
-            amountGoesOn(before, last.word, word) &&
-            fits(last.word + word)
-        ) {
+            /[-+−]$/u.test(last.word) &&
+            /^\p{Currency_Symbol}?\p{Decimal_Number}/u.test(word) &&
+            !endsValue(
+                last.word.slice(0, -1) || result[result.length - 2]?.word || "",
+            );
+        const range = last && DASH.test(word) && endsValue(last.word);
+        if ((signed || range) && fits(last.word + word)) {
             last.word += word;
         } else {
-            before = last?.word ?? "";
-            result.push({ gap, word });
+            result.push({ gap: part.gap, word });
         }
     }
     return result;
+}
+
+/** Try each side of a range as a whole, including the dash with the first value. */
+function splitRange(parts: LinePart[], fits: (text: string) => boolean) {
+    const chunks: LinePart[][] = [];
+    let start = 0;
+    for (let i = 1; i < parts.length - 1; i++) {
+        if (DASH.test(parts[i].word) && endsValue(parts[i - 1].word)) {
+            chunks.push(parts.slice(start, i + 1));
+            start = i + 1;
+        }
+    }
+    if (start === 0) return joinAmounts(parts, fits);
+    chunks.push(parts.slice(start));
+    return chunks.flatMap((chunk) => {
+        const text = chunk.map((part) => part.word).join("");
+        return fits(text)
+            ? { gap: chunk[0].gap, word: text }
+            : joinAmounts(chunk, fits);
+    });
 }
 
 /** Join the parts that belong together when they fit on a line. */
@@ -177,7 +224,7 @@ function joinParts(
     return groups.flatMap(({ text, parts }) => {
         if (parts.length === 1) return parts;
         if (fits(text)) return { gap: parts[0].gap, word: text };
-        return joinAmounts(parts, fits);
+        return splitRange(parts, fits);
     });
 }
 

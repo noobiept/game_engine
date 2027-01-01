@@ -963,6 +963,11 @@ describe("a Text's box (its collisions and mouse events)", function () {
         ["Buy 10\u00a0kg", "Buy 10", "Buy\n10\u00a0kg"],
         ["Pay $50", "Pay $", "Pay\n$50"],
         ["Pay $50-$60", "Pay $", "Pay\n$50-\n$60"],
+        ["Pay -$19.99", "$19.99", "Pay -\n$19.99"],
+        ["HP 20%-30%", "HP 20%", "HP\n20%-\n30%"],
+        ["At 9am-5pm", "At 9am", "At\n9am-\n5pm"],
+        ["20％-30％", "20％-", "20％-\n30％"],
+        ["20℃-30℃", "20℃-", "20℃-\n30℃"],
     ])(
         "wrapping %s draws and measures the same as an explicit break",
         async (text, widthOf, expected) => {
