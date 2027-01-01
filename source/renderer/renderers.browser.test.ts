@@ -987,6 +987,10 @@ describe("a Text's box (its collisions and mouse events)", function () {
         },
     );
 
+    // Small enough for the texts to fit on the canvas on any side of their position, also in a wide font: in Firefox and
+    // WebKit on GitHub's Linux machines, `serif` is DejaVu Serif.
+    const fontSize = 16;
+
     const cases: [string, Partial<Game.TextArgs>][] = [
         ["the defaults (start, top)", {}],
         ["center, middle", { textAlign: "center", textBaseline: "middle" }],
@@ -1018,7 +1022,7 @@ describe("a Text's box (its collisions and mouse events)", function () {
                             y: 75,
                             text: "Good day!",
                             fontFamily: "serif",
-                            fontSize: 24,
+                            fontSize,
                             ...args,
                         }),
                 );
@@ -1047,7 +1051,7 @@ describe("a Text's box (its collisions and mouse events)", function () {
                     y: 30,
                     text: "Turned",
                     fontFamily: "serif",
-                    fontSize: 24,
+                    fontSize,
                 });
 
                 text.scaleX = 1.5;
