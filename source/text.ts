@@ -118,32 +118,38 @@ function belongTogether(ending: Ending, before: string, after: string) {
     );
 }
 
+// Right after one of these, a hyphen or a plus isn't the sign of a number: "20%-30%", "9am-5pm", "Level-10", "C++20".
+const NO_SIGN_AFTER =
+    /(?:\p{Letter}\p{Mark}*|[\p{Number}\p{Currency_Symbol}\p{Close_Punctuation}\p{Final_Punctuation}+%％‰°′″"'])$/u;
+
+/** If an amount goes on in the next part: "$|50", "50|€", "-|10", "-|$50". */
+function amountGoesOn(before: string, word: string, next: string) {
+    const sign =
+        /[-+−]$/u.test(word) && !NO_SIGN_AFTER.test(before + word.slice(0, -1));
+    if (/^\p{Decimal_Number}/u.test(next))
+        return sign || /\p{Currency_Symbol}$/u.test(word);
+    return (
+        /^\p{Currency_Symbol}/u.test(next) &&
+        (sign || /\p{Decimal_Number}$/u.test(word))
+    );
+}
+
 /** Keep individual amounts intact even when a whole expression like "$50-$60" is too wide. */
 function joinAmounts(parts: LinePart[], fits: (text: string) => boolean) {
     const result: LinePart[] = [];
-    for (let i = 0; i < parts.length; i++) {
-        const { gap, word } = parts[i];
-        const next = parts[i + 1]?.word;
-        if (next) {
-            // A hyphen after an amount separates a range ("$50-60").
-            const minus =
-                word === "-" &&
-                !/[\p{Decimal_Number}\p{Currency_Symbol}]$/u.test(
-                    parts[i - 1]?.word ?? "",
-                );
-            const prefix =
-                (minus || /[\p{Currency_Symbol}+−]$/u.test(word)) &&
-                /^\p{Decimal_Number}/u.test(next);
-            const suffix =
-                /\p{Decimal_Number}$/u.test(word) &&
-                /^\p{Currency_Symbol}/u.test(next);
-            if ((prefix || suffix) && fits(word + next)) {
-                result.push({ gap, word: word + next });
-                i++;
-                continue;
-            }
+    let before = ""; // the part before the last one of the result
+    for (const { gap, word } of parts) {
+        const last = result[result.length - 1];
+        if (
+            last &&
+            amountGoesOn(before, last.word, word) &&
+            fits(last.word + word)
+        ) {
+            last.word += word;
+        } else {
+            before = last?.word ?? "";
+            result.push({ gap, word });
         }
-        result.push(parts[i]);
     }
     return result;
 }

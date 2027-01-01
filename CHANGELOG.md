@@ -39,7 +39,7 @@ entries of 3.0.0 first.
 - If a `Tween.call()` callback throws, the tween stops before the error reaches the caller. It used to stay active indefinitely.
 - When a `Tween.call()` callback adds a step to its own tween and starts it again, the new step plays. It used to be skipped.
 - Removing a tween from a property setter stops the remaining writes and callbacks.
-- With fixed updates, reduced-motion tweens now show the final position and zoom of a camera or the final transform of an element as soon as the tween step finishes. Other properties still interpolate.
+- With fixed updates, reduced-motion tweens now show the final position and zoom of a camera, or the final transform and opacity of an element, as soon as the tween step finishes. Other properties still interpolate.
 - Ending a drag after hitting a wall in Snake leaves the game-over screen open until the next press.
 - A particle factory that triggers another burst on the same emitter can no longer exceed its capacity.
 - With Canvas 2D, a circle outline that's wider than the circle could have a hole in the middle, depending on the browser. It's now filled, as with WebGPU.
