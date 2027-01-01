@@ -1,6 +1,5 @@
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
-import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
@@ -28,10 +27,6 @@ export default defineConfig([
         languageOptions: {
             ecmaVersion: 2020,
             sourceType: "module",
-            globals: {
-                ...globals.browser,
-                ...globals.node,
-            },
         },
         rules: {
             "@typescript-eslint/no-explicit-any": "off",
