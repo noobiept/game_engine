@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import { chromium, webkit } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import { preview } from "vite";
+
+// The browser to check the site in: Chromium, or Firefox with `node scripts/test-site.mjs firefox`.
+const engine = process.argv[2] === "firefox" ? firefox : chromium;
 
 // Exercise the built assets under the same project path as GitHub Pages.
 const server = await preview({
@@ -12,7 +15,7 @@ const server = await preview({
 });
 let browser;
 try {
-    browser = await chromium.launch();
+    browser = await engine.launch();
     const page = await browser.newPage();
     // A real gamepad on this computer would play along, and vibrate.
     await page.addInitScript(() => {
@@ -46,7 +49,9 @@ try {
             .first()
             .waitFor({ timeout: 10000 });
     }
-    console.log(`Started all ${examples.length} examples on the static site.`);
+    console.log(
+        `Started all ${examples.length} examples on the static site in ${engine.name()}.`,
+    );
     await checkPlaygroundFocus(page);
 
     await page.setViewportSize({ width: 320, height: 568 });
@@ -90,7 +95,7 @@ try {
     await checkCulling(page);
     await run("snake", "main");
     await checkSnake(page);
-    await checkSnakeTouch(page.url());
+    if (engine === chromium) await checkSnakeTouch(page.url()); // in WebKit, so once is enough
     await checkLog(page);
     await run("2048", "main");
     await check2048(page);
@@ -98,7 +103,7 @@ try {
     await checkMinesweeper(page);
     await run("echo_woods");
     await checkEchoWoods(page);
-    await checkEchoWoodsTouch(browser, base);
+    if (engine === chromium) await checkEchoWoodsTouch(browser, base);
     await run("iron_clash");
     await checkIronClash(page);
     await page.goto(
@@ -641,7 +646,8 @@ async function checkEchoWoods(page) {
     console.log("Checked the rewind and the echo of Echo Woods.");
 }
 
-// On a phone, held upright and sideways, the game and its buttons fit on the screen.
+// On a phone, held upright and sideways, the game and its buttons fit on the screen. Only Chromium can move a finger
+// from a script.
 async function checkEchoWoodsTouch(browser, base) {
     const context = await browser.newContext({
         viewport: { width: 375, height: 667 },
@@ -1223,8 +1229,9 @@ async function checkIronClashVersus(page) {
 async function checkIronClashOnline(browser, base) {
     const open = async (address) => {
         const context = await browser.newContext({
-            // Otherwise the browser hides its local address, which not every network can handle.
-            permissions: ["camera", "microphone"],
+            // Otherwise Chromium hides its local address, which not every network can handle. Firefox has
+            // no such permission, so a VPN on this computer can stop its players from connecting.
+            permissions: engine === chromium ? ["camera", "microphone"] : [],
         });
         await context.addInitScript(() => {
             navigator.getGamepads = () => [];

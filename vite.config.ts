@@ -36,6 +36,20 @@ export default defineConfig({
                     },
                 },
             },
+            // in Firefox, the same as in Chromium, except for WebGPU, which a headless Firefox doesn't have
+            {
+                extends: true,
+                test: {
+                    name: "firefox",
+                    include: ["{source,examples}/**/*.browser.test.ts"],
+                    browser: {
+                        enabled: true,
+                        headless: true,
+                        provider: playwright(),
+                        instances: [{ browser: "firefox" }],
+                    },
+                },
+            },
             // in Chromium, to check what the renderers draw (`pnpm run test:browser`)
             {
                 extends: true,

@@ -1,7 +1,7 @@
 // Exercise the actual package entry with trusted mouse, touchscreen and keyboard events.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { chromium, webkit } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
 const files = new Map([
     [
@@ -18,7 +18,7 @@ for (const file of ["game_engine.js", "engine.js", "game_engine.css"]) {
 
 const contentTypes = { js: "text/javascript", css: "text/css" };
 
-for (const engine of [chromium, webkit]) {
+for (const engine of [chromium, firefox, webkit]) {
     const browser = await engine.launch();
     try {
         const page = await browser.newPage({

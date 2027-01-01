@@ -61,13 +61,13 @@ jobs:
             - name: Test
               run: pnpm test
 
-            - name: Install Chromium and WebKit
-              run: pnpm exec playwright install --with-deps --only-shell chromium webkit
+            - name: Install Chromium, Firefox and WebKit
+              run: pnpm exec playwright install --with-deps --only-shell chromium firefox webkit
 
-            - name: Test Canvas 2D and WebGPU in Chromium
+            - name: Test in Chromium (with WebGPU), Firefox and WebKit
               run: pnpm run test:browser
 
-            - name: Check the bundled controls in Chromium and WebKit
+            - name: Check the bundled controls in Chromium, Firefox and WebKit
               run: |
                   pnpm exec vite build
                   pnpm run build:css

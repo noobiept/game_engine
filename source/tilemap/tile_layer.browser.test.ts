@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "vitest";
+import { needRenderer, RENDERERS } from "../../tests/renderers";
 import { darkestSeam, drawnPixels, paintImage } from "../../tests/tile_seams";
 import * as Game from "../index";
 import { resetGame } from "../testing";
 
 afterEach(resetGame);
 
-const RENDERERS = ["2d", "webgpu"] as const;
 const COLORS: Record<string, string> = {
     red: "255,0,0",
     lime: "0,255,0",
@@ -92,6 +92,7 @@ test.each(RENDERERS)("%s mirrors and turns tiles like Tiled", async (type) => {
 });
 
 test("a layer takes the same number of draw calls at any size", async () => {
+    needRenderer("webgpu");
     await Game.init({
         container: document.body,
         width: 320,

@@ -25,6 +25,7 @@ async function connect() {
     const answer = await guest.peer.join(await host.peer.invite());
     await host.peer.accept(answer);
     await vi.waitFor(() => {
+        // In Firefox, a VPN on this computer can stop them from connecting.
         expect(host.peer.connected && guest.peer.connected).toBe(true);
     }, 5000);
     return { host, guest };

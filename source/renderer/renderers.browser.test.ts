@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { needRenderer, RENDERERS } from "../../tests/renderers";
 import * as Game from "../index";
 import { resetGame } from "../testing";
 import type { RendererType } from "./renderer";
 import { WebGPUBackend } from "./webgpu/webgpu_backend";
 
-// These tests run in Chromium (`pnpm run test:browser`): they draw the same scenes with the 2d context and with
-// WebGPU, and compare the pixels, so that the renderers don't drift apart.
+// These tests draw the same scenes with the 2d context and with WebGPU, and compare the pixels, so that the renderers
+// don't drift apart (`pnpm run test:browser`). Firefox only runs what doesn't need WebGPU.
 
 const WIDTH = 200;
 const HEIGHT = 150;
@@ -246,6 +247,7 @@ type Scene = () => void | (() => void) | Promise<void | (() => void)>;
  * @return Its pixels.
  */
 async function render(renderer: RendererType, scene: Scene) {
+    needRenderer(renderer);
     resetGame();
     await Game.init({
         container: document.body,
@@ -629,7 +631,7 @@ describe("the 2d context and WebGPU draw the same", function () {
         });
     });
 
-    test.each(["2d", "webgpu"] as const)(
+    test.each(RENDERERS)(
         "additive colors add up and stop at white, and restore() ends them (%s)",
         async (renderer) => {
             await Game.init({
@@ -937,7 +939,7 @@ describe("a Text's box (its collisions and mouse events)", function () {
                 fontFamily: "monospace",
             };
             const maxWidth = new Game.Text({ ...args, text: widthOf }).width;
-            for (const renderer of ["2d", "webgpu"] as const) {
+            for (const renderer of RENDERERS) {
                 const wrapped = await drawText(
                     renderer,
                     () => new Game.Text({ ...args, text, maxWidth }),
@@ -974,7 +976,7 @@ describe("a Text's box (its collisions and mouse events)", function () {
 
     for (const [name, args] of cases) {
         test(`covers what's drawn: ${name}`, async function () {
-            for (const renderer of ["2d", "webgpu"] as const) {
+            for (const renderer of RENDERERS) {
                 const { box, drawn, where } = await drawText(
                     renderer,
                     () =>
@@ -1005,7 +1007,7 @@ describe("a Text's box (its collisions and mouse events)", function () {
     }
 
     test("covers what's drawn: scaled and turned around its position", async function () {
-        for (const renderer of ["2d", "webgpu"] as const) {
+        for (const renderer of RENDERERS) {
             const { box, drawn, where } = await drawText(renderer, function () {
                 const text = new Game.Text({
                     x: 60,
@@ -1041,7 +1043,7 @@ describe("a Text's box (its collisions and mouse events)", function () {
         document.dir = "rtl";
 
         try {
-            for (const renderer of ["2d", "webgpu"] as const) {
+            for (const renderer of RENDERERS) {
                 const { box, drawn, where } = await drawText(
                     renderer,
                     () =>
@@ -1077,7 +1079,7 @@ describe("an element's shape (its collisions and mouse events) is where it's dra
      * @param make Adds the elements, and gives the one whose shape is checked.
      */
     async function expectShapeDrawn(make: () => Game.Element) {
-        for (const renderer of ["2d", "webgpu"] as const) {
+        for (const renderer of RENDERERS) {
             const made: { element?: Game.Element } = {};
             const image = await render(renderer, function () {
                 made.element = make();
@@ -1187,7 +1189,7 @@ describe("an element's shape (its collisions and mouse events) is where it's dra
             ctx.fillRect(20, 0, 20, 20);
         });
 
-        for (const renderer of ["2d", "webgpu"] as const) {
+        for (const renderer of RENDERERS) {
             const pixels = await render(renderer, function () {
                 const bitmap = new Game.Bitmap({ x: 100, y: 75, image });
 
@@ -1306,7 +1308,7 @@ describe("the shockwaves", function () {
         }, MOVED);
     });
 
-    test.each(["2d", "webgpu"] as const)(
+    test.each(RENDERERS)(
         "the picture is moved away from the center by the strength at the ring, and only there (%s)",
         async function (renderer) {
             const red = [255, 0, 0];
@@ -1393,7 +1395,7 @@ describe("the shockwaves", function () {
         }
     });
 
-    test.each(["2d", "webgpu"] as const)(
+    test.each(RENDERERS)(
         "what's see-through stays as see-through where it's moved (%s)",
         async function (renderer) {
             await Game.init({
@@ -1489,7 +1491,7 @@ describe("the lights", function () {
     });
 
     test("the ambient light multiplies the colors (what isn't drawn is black), and the lights add to it", async function () {
-        for (const renderer of ["2d", "webgpu"] as const) {
+        for (const renderer of RENDERERS) {
             const image = await render(renderer, function () {
                 Game.getCanvas().ambientLight = "rgb(128, 128, 128)";
                 Game.addElement([
@@ -1575,7 +1577,7 @@ describe("the lights", function () {
             );
         });
 
-        for (const renderer of ["2d", "webgpu"] as const) {
+        for (const renderer of RENDERERS) {
             expectSame(await render(renderer, scene(false)), plain, EXACT);
         }
 
@@ -1584,7 +1586,7 @@ describe("the lights", function () {
 });
 
 describe("WebGPU", function () {
-    test('"auto" is WebGPU in a browser that has it', async function () {
+    test('"auto" is WebGPU in a browser that has it, and the 2d context in another one', async function () {
         await Game.init({
             container: document.body,
             width: 10,
@@ -1592,7 +1594,7 @@ describe("WebGPU", function () {
             renderer: "auto",
         });
 
-        expect(Game.getCanvas().getRenderer().type).toBe("webgpu");
+        expect(Game.getCanvas().getRenderer().type).toBe(RENDERERS.at(-1));
     });
 
     test("draws again once its device is lost (and replaced)", async function () {

@@ -4,6 +4,7 @@ import * as Game from "../index";
 import { advanceFrame, resetGame } from "../testing";
 import { WebGPUBackend } from "./webgpu/webgpu_backend";
 import { createFrameDriver } from "../../tests/helpers";
+import { needRenderer } from "../../tests/renderers";
 
 afterEach(() => {
     resetGame();
@@ -12,6 +13,7 @@ afterEach(() => {
 });
 
 async function setup(renderer: Game.RendererType = "webgpu") {
+    needRenderer(renderer);
     await Game.init({
         container: document.body,
         width: 64,

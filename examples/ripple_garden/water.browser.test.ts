@@ -4,10 +4,11 @@ import { Ripple } from "./ripples";
 import { Water } from "./water";
 import * as Game from "../../source/index";
 import { resetGame } from "../../source/testing";
+import { RENDERERS } from "../../tests/renderers";
 
 afterEach(() => resetGame());
 
-test.each(["webgpu", "2d"] as const)(
+test.each(RENDERERS)(
     "Ripple Garden draws the crest on %s and refracts only on WebGPU",
     async (renderer) => {
         await Game.init({
