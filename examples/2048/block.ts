@@ -6,6 +6,7 @@ interface BlockArgs extends Game.ContainerArgs {
 
 export class Block extends Game.Container {
     static size = 70;
+    static radius = 9;
     static fontSize = 28;
     static colors: Record<number, string> = {
         2: "rgb(243,243,241)",
@@ -30,6 +31,7 @@ export class Block extends Game.Container {
         const background = new Game.Rectangle({
             width: Block.size - 4,
             height: Block.size - 4,
+            cornerRadius: Block.radius,
             color: "white",
         });
         const value = new Game.Text({

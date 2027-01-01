@@ -1,157 +1,153 @@
 import { Game } from "../shared";
-import { Food } from "./food";
-import { type Direction, Snake } from "./snake";
+import { scoreboard, showMenu } from "./display";
+import { appleBursts, Food } from "./food";
+import { Snake } from "./snake";
 
-// The screens of the game. Each one adds what it needs, and the engine removes it when the game goes to another one.
+const CELLS = 25;
+let best = 0; // longest snake this visit
 
-const SQUARE_SIZE = 10;
-const SQUARES = 25; // columns and lines
-const FONT_SIZE = 20;
-const KEYS: Partial<Record<string, Direction>> = {
-    KeyA: "left",
-    KeyD: "right",
-    KeyW: "up",
-    KeyS: "down",
-    ArrowLeft: "left",
-    ArrowRight: "right",
-    ArrowUp: "up",
-    ArrowDown: "down",
-};
+function startControls(scene: Game.Scene) {
+    const controls = scene.createInput({
+        play: ["Space", "GamepadA", "GamepadStart"],
+    });
+    const play = () => Game.setScene(new Play());
+    scene.listen(Game.getCanvasContainer(), "click", play);
+    scene.addToGameLoop(() => {
+        if (controls.wasPressed("play")) play();
+    });
+}
 
-let best = 0; // the longest snake so far
+export class Start extends Game.Scene {
+    override enter() {
+        showMenu(this);
+        startControls(this);
+    }
+}
 
-/** Some lines of text, until the player starts a game. */
-class TextScreen extends Game.Scene {
-    constructor(private readonly lines: string[]) {
+export class GameOver extends Game.Scene {
+    constructor(
+        private readonly length: number,
+        private readonly time: number,
+    ) {
         super();
     }
 
     override enter() {
-        const { width, height } = Game.getCanvas();
-        const top = height / 2 - (this.lines.length - 1) * FONT_SIZE;
-
-        this.lines.forEach((text, index) => {
-            this.addElement(
-                new Game.Text({
-                    x: width / 2,
-                    y: top + index * FONT_SIZE * 2,
-                    text,
-                    fontSize: FONT_SIZE,
-                    textAlign: "center",
-                    textBaseline: "middle",
-                }),
-            );
-        });
-
-        const play = () => Game.setScene(new Play());
-
-        this.listen(Game.getCanvasContainer(), "click", play);
-        this.listen(window, "keydown", (event) => {
-            if (event.code === "Space" && !event.repeat) {
-                event.preventDefault(); // it would scroll the page
-                play();
-            }
-        });
-    }
-}
-
-export class Start extends TextScreen {
-    constructor() {
-        super([
-            "Snake",
-            "WASD or the arrow keys steer",
-            "P pauses",
-            "Press Space or click to start",
-        ]);
-    }
-}
-
-export class GameOver extends TextScreen {
-    constructor(length: number) {
-        best = Math.max(best, length);
-
-        super([
-            "Game Over!",
-            `Tails: ${length}`,
-            `Best: ${best}`,
-            "Space or click to play again",
-        ]);
+        best = Math.max(best, this.length);
+        showMenu(this, { length: this.length, best, time: this.time });
+        startControls(this);
     }
 }
 
 export class Play extends Game.Scene {
     override enter() {
-        const { width, height } = Game.getCanvas();
-        const gridSize = SQUARE_SIZE * SQUARES;
         const grid = new Game.ElementGrid({
-            squareSize: SQUARE_SIZE,
-            columns: SQUARES,
-            lines: SQUARES,
-            refX: (width - gridSize + SQUARE_SIZE) / 2,
-            refY: (height - gridSize + SQUARE_SIZE) / 2,
-            background: { color: "gray", fill: false },
+            squareSize: Game.getCanvas().width / CELLS,
+            columns: CELLS,
+            lines: CELLS,
         });
-        this.onExit(() => grid.clear()); // the grid adds its background itself
+        const snake = new Snake(this, grid, { column: 7, line: 12, length: 4 });
+        const burst = appleBursts(this);
+        const { pause, paused, update } = scoreboard(this, best);
+        update(snake.length);
 
-        const snake = new Snake(this, grid, {
-            column: 13,
-            line: 13,
-            length: 4,
-        });
-        const size = new Game.Text({
-            x: 0,
-            y: height - FONT_SIZE,
-            text: `Tails: ${snake.length}`,
-            fontSize: FONT_SIZE,
-        });
-        const paused = new Game.Text({
-            x: width / 2,
-            y: height - FONT_SIZE,
-            text: "Paused",
-            fontSize: FONT_SIZE,
-            textAlign: "center",
-        });
-        paused.visible = false;
-        this.addElement([size, paused]);
-
-        this.addToGameLoop(
-            () => {
-                if (snake.move()) {
-                    size.text = `Tails: ${snake.length}`;
-                } else {
-                    Game.setScene(new GameOver(snake.length));
-                }
-            },
-            { delay: 0.1 },
-        );
-
+        const feed = (column: number, line: number) => {
+            const food = new Food(grid.squareSize);
+            this.addElement(food);
+            grid.add(food, column, line);
+        };
+        feed(15, 12); // a first apple in sight, straight ahead
         this.addToGameLoop(
             () => {
                 const position = grid.getRandomEmptyPosition();
-
-                if (position !== null) {
-                    const food = new Food();
-
-                    this.addElement(food);
-                    grid.add(food, position.column, position.line);
-                }
+                if (position) feed(position.column, position.line);
             },
             { delay: 1 },
         );
 
-        this.listen(window, "keydown", (event) => {
-            const direction = KEYS[event.code];
+        this.addToGameLoop(
+            () => {
+                const length = snake.length;
+                if (!snake.move()) {
+                    Game.setScene(
+                        new GameOver(length, this.elapsedMilliseconds),
+                    );
+                    return;
+                }
+                if (snake.length > length) burst(snake.head);
+                update(snake.length);
+            },
+            { delay: 0.1 },
+        );
 
-            if (event.key.toLowerCase() === "p" && !event.repeat) {
-                this.paused = !this.paused;
-                paused.visible = this.paused;
-            } else if (direction && !this.paused) {
-                snake.turn(direction);
-            }
+        // The most recently added callback runs first, before the next move.
+        this.controls(snake, pause, paused);
+    }
 
-            if (event.code.startsWith("Arrow")) {
-                event.preventDefault(); // it would scroll the page
-            }
+    private controls(
+        snake: Snake,
+        pause: HTMLButtonElement,
+        paused: HTMLElement,
+    ) {
+        const steering = this.createInput({
+            left: ["KeyA", "ArrowLeft", "GamepadLeft", "GamepadLeftStickLeft"],
+            right: [
+                "KeyD",
+                "ArrowRight",
+                "GamepadRight",
+                "GamepadLeftStickRight",
+            ],
+            up: ["KeyW", "ArrowUp", "GamepadUp", "GamepadLeftStickUp"],
+            down: ["KeyS", "ArrowDown", "GamepadDown", "GamepadLeftStickDown"],
+        });
+        const menu = this.createInput(
+            { pause: ["KeyP", "GamepadStart"] },
+            { whilePaused: true },
+        );
+        menu.bindButton("pause", pause);
+        let start: Game.PointerData | undefined;
+        this.addToGameLoop(
+            () => {
+                if (menu.wasPressed("pause")) {
+                    this.paused = !this.paused;
+                    // The scene clears steering. Drop turns and gestures already in progress too.
+                    snake.clearTurns();
+                    start = undefined;
+                    pause.textContent = this.paused ? "Resume" : "Pause";
+                    paused.hidden = !this.paused;
+                }
+                if (!this.paused) {
+                    for (const direction of steering.getPresses())
+                        snake.turn(direction);
+                }
+            },
+            { whilePaused: true },
+        );
+
+        const canvas = Game.getCanvas();
+        this.listen(canvas, "pointerdown", (event) => {
+            if (!this.paused && !start && event.event.button === 0)
+                start = event;
+        });
+        // Turn as soon as a swipe crosses a cell. Keep dragging to turn again.
+        const swipe = (event: Game.PointerData) => {
+            if (start?.pointerId !== event.pointerId) return;
+            const dx = event.canvasX - start.canvasX;
+            const dy = event.canvasY - start.canvasY;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < canvas.width / CELLS)
+                return;
+            if (Math.abs(dx) > Math.abs(dy))
+                snake.turn(dx < 0 ? "left" : "right");
+            else snake.turn(dy < 0 ? "up" : "down");
+            start = event;
+        };
+        this.listen(canvas, "pointermove", swipe);
+        this.listen(canvas, "pointerup", (event) => {
+            swipe(event);
+            if (event.pointerId === start?.pointerId) start = undefined;
+        });
+        this.listen(canvas, "pointercancel", (event) => {
+            if (event.pointerId === start?.pointerId) start = undefined;
         });
     }
 }

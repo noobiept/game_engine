@@ -1,0 +1,13 @@
+html body {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    background: #e9eff5;
+}
+
+#Game-canvasContainer canvas {
+    display: block;
+    max-width: min(100vw, 100dvh);
+    border-radius: 5%;
+    box-shadow: 0 12px 32px #26384d1a;
+}

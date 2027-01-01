@@ -1,5 +1,6 @@
 import { Game, exampleRenderer, runOnLoad } from "../shared";
 import { Play } from "./play";
+import "./2048.css";
 
 runOnLoad(async function () {
     await Game.init({
@@ -7,10 +8,10 @@ runOnLoad(async function () {
         width: 400,
         height: 400,
         pointerEvents: { elements: false, preventScroll: true },
-        label: "2048. Slide the blocks with the arrow keys, WASD or a swipe.",
+        label: "2048. Slide the blocks with the arrow keys, WASD, the D-pad or a swipe.",
         renderer: exampleRenderer,
+        sound: false,
     });
 
-    Game.getCanvas().getHtmlCanvasElement().style.maxWidth = "100%";
     Game.setScene(new Play());
 });

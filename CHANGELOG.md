@@ -24,6 +24,9 @@ entries of 3.0.0 first.
 ### Changed
 
 - `Scene.listen()` checks literal pointer event names on an engine canvas and infers `PointerData` for the callback, including when the name comes from a `string[]`. Custom event dispatchers still accept arbitrary event names.
+- In Snake, steer with a swipe or a gamepad as well as the keyboard. The round clock stops when you pause. Eating an apple sets off a burst of particles unless you prefer reduced motion.
+- In 2048, release a direction on the D-pad to slide the blocks. Both 2048 and Snake use rounded rectangles.
+- Build the engine with Node.js 26.15.1, pnpm 12.31.0 and TypeScript 7.1.2. The package declarations are checked with both TypeScript 6 and 7.
 
 ### Fixed
 

@@ -11,8 +11,8 @@ beforeEach(async () => {
     stubCanvasContext();
     await Game.init({
         container: document.body,
-        width: 400,
-        height: 400,
+        width: 500,
+        height: 500,
         startPaused: true,
     });
 });
@@ -20,106 +20,202 @@ beforeEach(async () => {
 afterEach(() => {
     resetGame();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 const elements = () => Game.getCanvas().getAllChildren();
-const texts = () =>
-    elements()
-        .filter((element) => element instanceof Game.Text)
-        .filter((element) => element.visible)
-        .map((element) => element.text)
-        .join("\n");
-const squares = (color: string) =>
-    elements()
-        .filter((element) => element instanceof Game.Rectangle)
-        .filter((element) => element.color === color)
-        .map(({ x, y }) => `${x},${y}`);
-const press = (code: string, options: KeyboardEventInit = {}) =>
-    window.dispatchEvent(
-        new KeyboardEvent("keydown", {
-            code,
-            key: code.replace("Key", "").toLowerCase(),
-            ...options,
-        }),
-    );
-const run = (seconds: number) => {
+const parts = () =>
+    elements().filter((element) => element instanceof Game.Rectangle);
+const positions = () => parts().map(({ x, y }) => [x, y]);
+const apples = () => elements().filter((element) => element instanceof Food);
+const sparks = () =>
+    elements().find((element) => element instanceof Game.ParticleEmitter);
+const text = (selector: string) =>
+    Game.getCanvasContainer().querySelector(selector)?.textContent;
+
+function key(code: string, type = "keydown", repeat = false) {
+    window.dispatchEvent(new KeyboardEvent(type, { code, repeat }));
+}
+
+function press(code: string) {
+    key(code);
+    key(code, "keyup");
+}
+
+function pointer(type: Game.PointerAction, x: number, y: number, id = 1) {
+    Game.getCanvas().dispatchEvent(type, {
+        pointerId: id,
+        canvasX: x,
+        canvasY: y,
+        event: new PointerEvent(type, { pointerId: id }),
+    });
+}
+
+function run(seconds: number) {
     for (let step = 0; step < Math.round(seconds * 20); step++) Game.step(0.05);
-};
+}
 
 describe("the screens", () => {
-    test("the game waits until the player starts it", () => {
+    test("the game waits for Space or a click, then replaces the menu", () => {
         Game.setScene(new Start());
         run(5);
-        expect(texts()).toContain("Press Space or click to start");
-        expect(squares("green")).toEqual([]);
-
+        expect(text("h1")).toBe("Snake");
         press("Space");
+        Game.step(0);
         expect(Game.getScene()).toBeInstanceOf(Play);
-        expect(texts()).toBe("Tails: 4");
+        expect(text("h1")).toBeUndefined();
+        expect(text(".length")).toBe("4");
+        expect(text("time")).toBe("0:00");
 
         Game.setScene(new Start());
         Game.getCanvasContainer().click();
         expect(Game.getScene()).toBeInstanceOf(Play);
     });
 
-    test("a wall ends the game, which waits for the player again", () => {
+    test("a wall ends the game, which waits for a new press", () => {
         Game.setScene(new Play());
-        run(1.1); // to the last column
+        run(1.7);
         expect(Game.getScene()).toBeInstanceOf(Play);
         run(0.1);
         expect(Game.getScene()).toBeInstanceOf(GameOver);
-        expect(squares("green")).toEqual([]);
-        expect(texts()).toContain("Game Over!");
+        expect(text("h1")).toBe("Game over");
+        expect(text("p")).toContain("0:01");
+        expect(text("time")).toBeUndefined();
+        key("Space", "keydown", true);
         run(5);
         expect(Game.getScene()).toBeInstanceOf(GameOver);
-
-        press("Space", { repeat: true }); // held since the last game
-        expect(Game.getScene()).toBeInstanceOf(GameOver);
+        key("Space", "keyup");
         press("Space");
+        Game.step(0);
         expect(Game.getScene()).toBeInstanceOf(Play);
     });
 
-    test("the end shows the length and the longest one so far", () => {
-        Game.setScene(new GameOver(9));
-        expect(texts()).toContain("Tails: 9");
-        Game.setScene(new GameOver(5));
-        expect(texts()).toContain("Tails: 5");
-        expect(texts()).toContain("Best: 9");
+    test("the end shows the length, record and round time", () => {
+        Game.setScene(new GameOver(9, 60000));
+        expect(text("p")).toBe("Length 9 · Best 9 · 1:00");
+        Game.setScene(new GameOver(5, 65123));
+        expect(text("p")).toBe("Length 5 · Best 9 · 1:05");
     });
 
-    test("P stops the snake and the food, and goes on from there", () => {
+    test("P pauses the clock and drops queued turns, swipes and keys held through resume", () => {
         Game.setScene(new Play());
-        run(0.5);
-        const before = squares("green");
+        run(1);
+        const before = positions();
+        const food = apples();
+        press("ArrowUp");
+        Game.step(0); // a turn has already reached the snake's queue
+        pointer("pointerdown", 50, 50);
         press("KeyP");
-        press("KeyW"); // the snake doesn't turn while it's paused
+        Game.step(0);
+        key("KeyW");
         run(5);
-        expect(texts()).toContain("Paused");
-        expect(squares("green")).toEqual(before);
-        expect(squares("red")).toEqual([]);
+        expect(text("button")).toBe("Resume");
+        expect(text("time")).toBe("0:01");
+        expect(positions()).toEqual(before);
+        expect(apples()).toEqual(food);
 
-        press("KeyP");
-        expect(texts()).not.toContain("Paused");
-        run(0.5);
-        expect(squares("red")).toHaveLength(1);
-        expect(squares("green")).toHaveLength(4);
-        expect(new Set(squares("green").map((at) => at.split(",")[1]))).toEqual(
-            new Set([before[0].split(",")[1]]),
-        );
+        Game.getCanvasContainer().querySelector("button")?.click();
+        Game.step(0);
+        expect(text("button")).toBe("Pause");
+        pointer("pointerup", 50, 100);
+        key("KeyW", "keydown", true);
+        run(0.1);
+        expect(positions()).toContainEqual([370, 250]);
+        key("KeyW", "keyup");
+        press("KeyW");
+        run(0.1);
+        expect(positions()).toContainEqual([370, 230]);
     });
 
-    test("many games in a row don't leave anything behind", () => {
+    test("two different turns between updates both count", () => {
+        Game.setScene(new Play());
+        press("ArrowUp");
+        press("KeyA");
+        run(0.2);
+        expect(positions()).toContainEqual([150, 230]);
+        expect(positions()).toContainEqual([130, 230]);
+    });
+
+    test("dragging can turn twice, ignoring taps, cancellation and a second finger", () => {
+        Game.setScene(new Play());
+        pointer("pointerdown", 60, 60);
+        pointer("pointerup", 60, 65);
+        pointer("pointerdown", 20, 20);
+        pointer("pointercancel", 20, 20);
+        pointer("pointerup", 20, 100);
+        pointer("pointerdown", 90, 90);
+        pointer("pointerdown", 150, 90, 2);
+        pointer("pointerup", 150, 130, 2);
+        pointer("pointermove", 90, 50);
+        run(0.1);
+        expect(positions()).toContainEqual([150, 230]);
+        pointer("pointerup", 10, 50);
+        run(0.1);
+        expect(positions()).toContainEqual([130, 230]);
+    });
+
+    test.each([true, false])(
+        "eating with reduced motion set to %s",
+        (matches) => {
+            const media = Object.assign(new EventTarget(), { matches });
+            vi.stubGlobal("matchMedia", () => media);
+            Game.setScene(new Play());
+            const random = vi.spyOn(Math, "random");
+            expect(apples()).toHaveLength(1);
+            run(0.8);
+            expect(apples()).toHaveLength(0);
+            expect(parts()).toHaveLength(5);
+            expect(text(".length")).toBe("5");
+            expect(sparks()?.count).toBe(matches ? 0 : 12);
+            expect(random).not.toHaveBeenCalled();
+            run(0.3);
+            expect(sparks()?.count).toBe(0);
+            expect(apples()).toHaveLength(1);
+        },
+    );
+
+    test("changing the motion preference clears a burst even during a pause", () => {
+        const media = Object.assign(new EventTarget(), { matches: false });
+        vi.stubGlobal("matchMedia", () => media);
+        Game.setScene(new Play());
+        run(0.8);
+        press("KeyP");
+        Game.step(0);
+        const emitter = sparks();
+        expect(emitter?.count).toBe(12);
+        media.matches = true;
+        media.dispatchEvent(
+            Object.assign(new Event("change"), { matches: true }),
+        );
+        expect(emitter?.count).toBe(0);
+        expect(text(".length")).toBe("5");
+
+        const clear = vi.spyOn(Game.ParticleEmitter.prototype, "clear");
+        Game.setScene(new Start());
+        media.dispatchEvent(
+            Object.assign(new Event("change"), { matches: true }),
+        );
+        expect(clear).not.toHaveBeenCalled();
+    });
+
+    test("many games in a row leave only the current controls, effects and scoreboard", () => {
         Game.setScene(new Play());
         const count = elements().length;
         for (let game = 0; game < 20; game++) {
-            run(1.5);
+            run(2);
             expect(Game.getScene()).toBeInstanceOf(GameOver);
             press("Space");
+            Game.step(0);
         }
         expect(elements()).toHaveLength(count);
-        expect(squares("green")).toHaveLength(4);
+        expect(parts()).toHaveLength(4);
+        expect(
+            Game.getCanvasContainer().querySelectorAll("button"),
+        ).toHaveLength(1);
+        expect(text("time")).toBe("0:00");
+        press("KeyP");
         run(0.1);
-        expect(squares("green")).toHaveLength(4);
+        expect(Game.getScene()?.paused).toBe(true);
     });
 });
 
@@ -162,7 +258,7 @@ describe("the snake", () => {
 
     test("food makes it longer by one", () => {
         const snake = new Snake(scene, grid, { column: 2, line: 3, length: 3 });
-        const food = new Food();
+        const food = new Food(grid.squareSize);
         scene.addElement(food);
         grid.add(food, 3, 3);
         expect(snake.move()).toBe(true);

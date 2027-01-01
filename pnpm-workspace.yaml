@@ -1,2 +1,6 @@
-minimumReleaseAgeExclude:
-    - "@drk4/utilities@9.1.0"
+# Remove both entries when TypeDoc supports minimatch 11. Its matchOne()
+# method was replaced by match(path, true) for partial paths.
+overrides:
+    "typedoc@0.28.20>minimatch": "^11.0.8"
+patchedDependencies:
+    typedoc@0.28.20: patches/typedoc@0.28.20.patch

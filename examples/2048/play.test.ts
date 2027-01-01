@@ -94,6 +94,49 @@ const messages = () =>
         .filter((element) => element instanceof Game.Text)
         .map((element) => element.text);
 
+function holdPad(...indices: number[]) {
+    const buttons = Array.from({ length: 16 }, (_, index) => ({
+        pressed: indices.includes(index),
+    }));
+    const pad = {
+        index: 0,
+        connected: true,
+        mapping: "standard",
+        buttons,
+        axes: [],
+    };
+    vi.stubGlobal("navigator", { getGamepads: () => [pad] });
+    Game.step(0);
+    return () => {
+        for (const button of buttons) button.pressed = false;
+        Game.step(0);
+    };
+}
+
+test("each D-pad release moves once, in order, even in the same update", () => {
+    const first = grid.get(0, 0);
+    vi.mocked(grid.getRandomEmptyPosition)
+        .mockReturnValueOnce({ column: 1, line: 1 })
+        .mockReturnValueOnce({ column: 0, line: 0 });
+    const release = holdPad(13, 15); // down, right
+    Game.step(0.1);
+    expect(grid.get(0, 0)).toBe(first);
+    release();
+    expect(grid.get(3, 3)).toBe(first);
+    expect(grid.get(3, 1)).toBeInstanceOf(Block);
+    expect(grid.get(0, 0)).toBeInstanceOf(Block);
+    expect(blocks()).toHaveLength(3);
+});
+
+test("the remaining releases after a win cannot play another move", () => {
+    place([1024, 1024, 0, 0]);
+    const release = holdPad(14, 15); // left wins, right is ignored
+    release();
+    expect(messages()).toContain("Game has ended. Victory!");
+    expect(grid.getRandomEmptyPosition).toHaveBeenCalledTimes(2); // once per game
+    expect(blocks()).toHaveLength(1);
+});
+
 test("a second move before the first one finishes leaves each block in its cell", () => {
     place([2, 2, 4, 0]);
     vi.mocked(grid.getRandomEmptyPosition)

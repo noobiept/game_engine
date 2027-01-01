@@ -10,8 +10,34 @@ const STEPS = {
 
 export type Direction = keyof typeof STEPS;
 
+export function segment(size: number) {
+    return new Game.Rectangle({
+        width: size * 0.94,
+        height: size * 0.94,
+        cornerRadius: size * 0.29,
+        color: "#89e66b",
+    });
+}
+
+/** The face turns with the head, independently of the squares on the grid. */
+export function face(size: number) {
+    const head = segment(size);
+    head.color = "#d3ff65";
+    const eye = (y: number) =>
+        new Game.Circle({
+            x: size * 0.15,
+            y,
+            radius: size * 0.1,
+            color: "#162036",
+        });
+    return new Game.Container({
+        children: [head, eye(-size * 0.2), eye(size * 0.2)],
+    });
+}
+
 /** The snake's squares, which belong to a scene. It starts to the right. */
 export class Snake {
+    readonly head: Game.Container;
     private readonly parts: Game.Rectangle[] = []; // from the head to the end
     private readonly turns: Direction[] = []; // the next ones, so that two quick key presses both count
     private direction: Direction = "right";
@@ -24,10 +50,17 @@ export class Snake {
         for (let a = 0; a < start.length; a++) {
             this.parts.push(this.makePart(start.column - a, start.line));
         }
+        this.head = face(grid.squareSize);
+        this.head.setPosition(this.parts[0].x, this.parts[0].y);
+        scene.addElement(this.head);
     }
 
     get length() {
         return this.parts.length;
+    }
+
+    clearTurns() {
+        this.turns.length = 0;
     }
 
     /** Turn at the next move. Only to the sides, since the snake can't turn around. */
@@ -65,29 +98,27 @@ export class Snake {
             this.grid.remove(column, line);
             ahead.destroy();
             this.parts.unshift(this.makePart(column, line));
-
-            return true;
+            Game.getCanvas().bringToFront(this.head);
+        } else {
+            // The tail moves away, so the head can go there.
+            if (ahead !== null && ahead !== end) return false;
+            this.grid.move(
+                end.grid_data.column,
+                end.grid_data.line,
+                column,
+                line,
+            );
+            this.parts.pop();
+            this.parts.unshift(end);
         }
 
-        // the end moves away, so the head can go there
-        if (ahead !== null && ahead !== end) {
-            return false;
-        }
-
-        // all the squares look the same, so it's enough to put the last one in front
-        this.grid.move(end.grid_data.column, end.grid_data.line, column, line);
-        this.parts.pop();
-        this.parts.unshift(end);
-
+        this.head.setPosition(this.parts[0].x, this.parts[0].y);
+        this.head.rotation = Math.atan2(step.line, step.column);
         return true;
     }
 
     private makePart(column: number, line: number) {
-        const part = new Game.Rectangle({
-            width: 10,
-            height: 10,
-            color: "green",
-        });
+        const part = segment(this.grid.squareSize);
 
         this.scene.addElement(part);
         this.grid.add(part, column, line);

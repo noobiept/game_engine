@@ -317,41 +317,103 @@ async function checkOrbitGuardKeyboard(page) {
     );
 }
 
+// The playground's navigation can leave a short frame on a phone.
+async function checkShortBoard(page) {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 375, height: 255 });
+    const fits = await page.evaluate(() => {
+        const root = document.documentElement;
+        return (
+            root.scrollWidth <= innerWidth && root.scrollHeight <= innerHeight
+        );
+    });
+    assert.ok(fits, "The game should fit in the playground without scrolling");
+    const hint = page.locator(".Snake small");
+    if (await hint.isVisible()) {
+        const play = await page.locator(".menu button").boundingBox();
+        assert.ok(play.y + play.height <= (await hint.boundingBox()).y);
+    }
+    await page.setViewportSize(size);
+}
+
 async function checkSnake(page) {
-    // The snake is the only thing that's this green.
-    const countSnake = () =>
-        page.locator("canvas").evaluate((el) => {
-            const { data } = el
-                .getContext("2d")
-                .getImageData(0, 0, el.width, el.height);
-            let count = 0;
-            for (let i = 0; i < data.length; i += 4)
-                if (data[i] === 0 && data[i + 1] === 128 && data[i + 3] === 255)
-                    count++;
-            return count;
-        });
-    const press = async (key, time) => {
-        await page.keyboard.press(key);
-        await page.clock.runFor(time);
-    };
-    await page.locator("canvas").waitFor();
+    const board = page.locator("canvas");
+    const title = page.getByRole("heading");
+    const time = page.locator("time");
+    await board.waitFor();
+    await checkShortBoard(page);
+    const box = await board.boundingBox();
+    assert.ok(box.width <= page.viewportSize().width);
     await page.clock.runFor(3000);
-    assert.equal(await countSnake(), 0, "Expected the start screen");
-    await press("Space", 500);
-    assert.equal(await countSnake(), 400);
-    await press("p", 5000);
-    assert.equal(await countSnake(), 400, "Expected the game to be paused");
-    await press("p", 2000);
-    assert.equal(await countSnake(), 0, "Expected the end of the game");
-    await page.locator("canvas").click();
-    await page.clock.runFor(500);
-    assert.equal(await countSnake(), 400);
-    console.log("Checked the scenes of Snake.");
+    assert.equal(await title.textContent(), "Snake");
+    await page.keyboard.press("Space");
+    await page.clock.runFor(900);
+    assert.equal(await page.locator(".length").textContent(), "5");
+    await page.clock.runFor(300);
+    await page.keyboard.press("p");
+    await page.clock.runFor(48);
+    await page.keyboard.press("ArrowUp");
+    await page.clock.runFor(5000);
+    assert.equal(await time.textContent(), "0:01");
+    await page.getByRole("button", { name: "Resume" }).click();
+    await page.clock.runFor(1000);
+    assert.equal(await title.textContent(), "Game over");
+    assert.match(await page.locator(".menu [role=status]").innerText(), /0:01/);
+
+    // On the next run, swipe up and then steer left with the D-pad.
+    const { press } = await virtualGamepad(page);
+    await press("A");
+    assert.equal(await time.textContent(), "0:00");
+    const { x, y, width } = await board.boundingBox();
+    await page.mouse.move(x + width / 2, y + width / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2, y + width / 4);
+    await page.mouse.up();
+    await page.clock.runFor(240);
+    const head = () =>
+        board.evaluate((canvas) => {
+            const { data } = canvas
+                .getContext("2d")
+                .getImageData(0, 0, canvas.width, canvas.height);
+            const size = canvas.width / 25;
+            for (let row = 0; row < 25; row++) {
+                for (let col = 0; col < 25; col++) {
+                    const x = size * (col + 0.5);
+                    const y = size * (row + 0.5);
+                    const i = (y * canvas.width + x) * 4;
+                    if (
+                        data[i] === 211 &&
+                        data[i + 1] === 255 &&
+                        data[i + 2] === 101
+                    )
+                        return [col, row];
+                }
+            }
+            throw new Error("Missing snake head");
+        });
+    const [col, row] = await head();
+    assert.ok(row < 12);
+    await press("Left");
+    await page.clock.runFor(120);
+    const [left, up] = await head();
+    assert.ok(left < col);
+    assert.equal(up, row);
+    await press("Start");
+    const paused = await head();
+    await page.clock.runFor(2000);
+    assert.deepEqual(await head(), paused);
+    await press("Start");
+    await page.clock.runFor(1000);
+    await board.click();
+    await page.clock.runFor(200);
+    assert.equal(await page.locator(".length").textContent(), "4");
+    console.log("Checked Snake's clock, pause, swipe, gamepad and restart.");
 }
 
 async function check2048(page) {
     const board = page.locator("canvas");
     await board.waitFor();
+    await checkShortBoard(page);
     const box = await board.boundingBox();
     assert.ok(box.width <= page.viewportSize().width);
 
@@ -363,8 +425,8 @@ async function check2048(page) {
             const occupied = [];
             for (let row = 0; row < 4; row++) {
                 for (let col = 0; col < 4; col++) {
-                    const x = 68 + col * 70;
-                    const y = 68 + row * 70;
+                    const x = 73 + col * 70;
+                    const y = 73 + row * 70;
                     const [red] = ctx.getImageData(x, y, 1, 1).data;
                     if (red !== 225) occupied.push([col, row, red]); // empty cell is #e1e8ee
                 }
@@ -390,9 +452,16 @@ async function check2048(page) {
     // A new block in the top row could pin the first one against that edge.
     const fromTop = after.some(([, r]) => r === 0);
     await page.keyboard.press(fromTop ? "ArrowDown" : "ArrowUp");
-    assert.notDeepEqual(await tiles(), after);
+    const keyboard = await tiles();
+    assert.notDeepEqual(keyboard, after);
+    const { set } = await virtualGamepad(page);
+    const direction = keyboard.some(([c]) => c === 3) ? "Left" : "Right";
+    await set(direction, true);
+    assert.deepEqual(await tiles(), keyboard);
+    await set(direction, false);
+    assert.notDeepEqual(await tiles(), keyboard);
     console.log(
-        "Checked taps, swipes and arrow keys on the scaled 2048 board.",
+        "Checked taps, swipes, arrow keys and D-pad releases on the scaled 2048 board.",
     );
 }
 
@@ -843,8 +912,7 @@ async function checkIronClashRewind(page) {
 }
 
 // Play with a gamepad that only exists in the page.
-async function checkIronClashGamepad(page) {
-    await page.locator("#select").waitFor();
+async function virtualGamepad(page) {
     await page.evaluate(() => {
         globalThis.vibrations = 0;
         globalThis.pad = {
@@ -877,6 +945,12 @@ async function checkIronClashGamepad(page) {
         await set(name, false);
         await page.clock.runFor(48);
     };
+    return { set, press };
+}
+
+async function checkIronClashGamepad(page) {
+    await page.locator("#select").waitFor();
+    const { set, press } = await virtualGamepad(page);
     const focused = () =>
         page.evaluate(() =>
             document.activeElement === document.body

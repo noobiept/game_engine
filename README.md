@@ -53,7 +53,7 @@ pnpm add @drk4/game-engine
 npm install @drk4/game-engine
 ```
 
-For TypeScript projects, use **TypeScript 6** with the DOM library. The engine's declarations use its WebGPU types even when you choose Canvas 2D. The compiler is only needed during development and builds. JavaScript games can use the package directly.
+For TypeScript projects, use **TypeScript 6 or 7** with the DOM library. The engine's declarations use its WebGPU types even when you choose Canvas 2D. The compiler is only needed during development and builds. JavaScript games can use the package directly.
 
 Import the engine from your app code:
 
@@ -398,6 +398,8 @@ Game.addToGameLoop(function (deltaTime) {
 The keys are `KeyboardEvent.code` values, which name a key by its position on the keyboard (`KeyW` is where W is on a US keyboard, and where Z is on a French one), so the controls stay in place with any layout. The action names are checked by TypeScript. The keys are let go when the window loses the focus or the game loop pauses, keys typed in form fields are ignored (and so are the keys that go to a dialog, and all of them while a modal one is open, so Enter, Space and Escape work in it), Enter and Space click a button that the player went to with Tab (but not one that was clicked), and the bound keys don't scroll the page (with Ctrl, Cmd or Alt held they do their default action, so the browser's shortcuts keep working). Change the keys with `controls.setKeys()` (for an options screen). For a game where every press is an action (a move in a turn-based game), `controls.getPresses()` gives the actions pressed since the last update, in order and once per press.
 
 For actions that happen on release, read `controls.getReleases()` in the game loop. Both `Keyboard` and `Input` return a copy in release order. If two keys bound to `"turn"` are released in one update, the result is `["turn", "turn"]`. Reading it again in that update gives the same actions. `wasReleased("turn")` stays true for the whole update, so it can't distinguish individual `keyup` events.
+
+In [2048](examples/2048/play.ts), hold a direction on the D-pad and release it to slide the blocks. The game handles each release in order and stops at the move that ends the round.
 
 By default a key pressed while paused can still count as held on resume. An auto-repeat after losing focus can also restore a hold. For movement that should wait for a new press, set `requireFreshPress` on `Keyboard` or `Input`.
 
@@ -819,7 +821,7 @@ The key press or click that led to a scene isn't for it, so the Space that start
 
 To start a level over, call `Game.setScene()` with a new one. After an `await` in `enter()`, check `this.active` before adding anything. The player may have left the scene.
 
-[Snake](examples/snake/scenes.ts) has a start, a pause and an end. In [Echo Woods](examples/echo_woods/scene.ts), each room is a scene.
+In [Snake](examples/snake/scenes.ts), swipe, use the arrows or WASD, or steer with a gamepad. Press **P**, tap **Pause** or press **Start** on the gamepad. The round clock stops, queued turns are cleared and the pause control stays active so you can resume. In [Echo Woods](examples/echo_woods/scene.ts), each room is a scene.
 
 ## Collision detection
 
@@ -1319,6 +1321,8 @@ embers.burst(8, (random) => ({ x: -25, vy: -60 * random(), color: "red" }));
 embers.burst(8, (random) => ({ x: 25, vy: -60 * random(), color: "gold" }));
 ```
 
+[Snake](examples/snake/food.ts) uses one emitter for all the apples. Each burst starts where the snake took a bite. A separate random generator keeps the next apple in the same place even if the player turns off the effects with reduced motion.
+
 ## Custom elements
 
 Pass `logicEnabled: true` to the constructor of a custom element that overrides `logic(deltaTime)`. Use `element.logicEnabled` to toggle updates later. Static shapes default to off. Containers and effects default to on. Sprite playback and automatic scrolling control this flag when they start and stop.
@@ -1591,6 +1595,8 @@ Iron Clash accepts a numeric `seed` query parameter on its runner page and expos
 ## Documentation
 
 The [documentation site](https://noobiept.github.io/game_engine/) covers the [engine](https://noobiept.github.io/game_engine/modules/Game.html) and its [testing helpers](https://noobiept.github.io/game_engine/modules/testing.html). Try the [examples](https://noobiept.github.io/game_engine/playground/) or browse their [source code](https://github.com/noobiept/game_engine/tree/master/examples).
+
+To work on the engine, use the Node.js and pnpm versions in `.tool-versions` and run `pnpm install --frozen-lockfile`. The build uses TypeScript 7 (`tsc`). TypeDoc and ESLint still use the TypeScript 6 API. The build runs `pnpm run test:types` to check both public entry points with both compilers.
 
 - Run `pnpm run dev` to work on the examples locally.
 - Run `pnpm run docs` to generate the API reference from the README and TypeScript comments.

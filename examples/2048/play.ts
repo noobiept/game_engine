@@ -42,6 +42,7 @@ export class Play extends Game.Scene {
                     ...grid.toCanvas(column, line),
                     width: Block.size - 4,
                     height: Block.size - 4,
+                    cornerRadius: Block.radius,
                     color: "#e1e8ee",
                 }),
             );
@@ -67,7 +68,7 @@ export class Play extends Game.Scene {
             new Game.Text({
                 x: canvas.width / 2,
                 y: top + gridLength + 10,
-                text: "Arrow keys, WASD or swipe",
+                text: "Arrow keys, WASD, D-pad or swipe",
                 fontSize: 16,
                 textAlign: "center",
                 color: "#465769",
@@ -77,20 +78,35 @@ export class Play extends Game.Scene {
         this.addRandomBlock(grid);
         this.controls((direction) => {
             const result = slide(grid, direction);
-            if (!result.moved) return;
+            if (!result.moved) return true;
             score += result.points;
             points.text = `Score ${score}`;
 
             if (!result.won) {
                 this.addRandomBlock(grid);
                 // The new block can take the last empty square.
-                if (hasMove(grid)) return;
+                if (hasMove(grid)) return true;
             }
             this.finish(result.won);
+            return false;
         });
     }
 
-    private controls(move: (direction: Direction) => void) {
+    private controls(move: (direction: Direction) => boolean) {
+        const pad = this.createInput({
+            left: "GamepadLeft",
+            right: "GamepadRight",
+            up: "GamepadUp",
+            down: "GamepadDown",
+        });
+        this.addToGameLoop(() => {
+            // The scene changes at the end of the update. Stop at the winning or losing move.
+            for (const direction of pad.getReleases()) {
+                if (!move(direction)) break;
+            }
+        });
+
+        // Keep the printed letters on different keyboard layouts and ignore shortcuts.
         this.listen(document.body, "keydown", (event) => {
             if (
                 event.key.startsWith("Arrow") &&

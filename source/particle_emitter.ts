@@ -37,7 +37,10 @@ function drawCircle(renderer: Renderer, p: Readonly<Particle>) {
     renderer.restore();
 }
 
-/** One element for a continuous effect or repeated bursts. Particles have no collision shapes. */
+/**
+ * One element for a continuous effect or repeated bursts. Particles have no collision shapes.
+ * In the `snake` example, the factory passed to `burst()` starts each burst at the apple the snake just ate.
+ */
 export class ParticleEmitter extends Element {
     readonly capacity: number;
     gravity: number;

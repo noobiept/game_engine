@@ -1,0 +1,196 @@
+html body {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    background: radial-gradient(ellipse at 50% 40%, #25203f, #100e1d 75%);
+}
+
+.Snake {
+    display: grid;
+    width: min(500px, 100vw - 32px, max(220px, 100dvh - 120px));
+    container-type: inline-size;
+    color: #faf7ed;
+    font:
+        600 15px system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+
+#Game-canvasContainer.Snake canvas {
+    display: block;
+    grid-area: 2 / 1;
+    width: 100%;
+    height: auto;
+    background:
+        repeating-conic-gradient(#ffffff06 0 25%, transparent 0 50%) 0 0 / 8% 8%,
+        #292344;
+    border-radius: 2cqw;
+    box-shadow:
+        0 0 0 4px #393052,
+        0 0 0 5px #615183,
+        0 16px 38px #0806114a;
+}
+
+.Snake button {
+    color: #1c1931;
+    background: #d3ff65;
+    border: 0;
+    border-radius: 99px;
+    cursor: pointer;
+    touch-action: manipulation;
+    font:
+        750 15px system-ui,
+        sans-serif;
+}
+
+.Snake button:hover {
+    background: #e3ff9e;
+}
+
+.Snake button:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 4px;
+}
+
+.Snake .menu {
+    position: relative;
+    grid-area: 2 / 1;
+    pointer-events: none;
+}
+
+.Snake h1,
+.Snake p,
+.Snake small {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    margin: 0;
+}
+
+.Snake h1 {
+    top: 6%;
+    font:
+        italic 900 19cqw/1 system-ui,
+        sans-serif;
+    letter-spacing: -0.035em;
+    text-transform: uppercase;
+    text-shadow: 0 0.8cqw #8c68d4;
+}
+
+.Snake .over h1 {
+    top: 11%;
+    font-size: 13cqw;
+}
+
+.Snake p {
+    top: 28%;
+    color: #dfd5f7;
+    font-size: max(13px, 4cqw);
+}
+
+.Snake .menu button {
+    position: absolute;
+    top: 68%;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 46%;
+    min-height: max(42px, 13cqw);
+    padding: 0 6cqw;
+    white-space: nowrap;
+    box-shadow: 0 1cqw #659848;
+    pointer-events: auto;
+    font-size: max(16px, 5cqw);
+}
+
+.Snake .menu button::before {
+    content: "";
+    display: inline-block;
+    margin-right: 0.45em;
+    border: solid transparent;
+    border-width: 0.32em 0 0.32em 0.53em;
+    border-left-color: currentColor;
+}
+
+.Snake small {
+    top: 87%;
+    color: #c1b5df;
+    font-size: max(12px, 3.4cqw);
+}
+
+.Snake header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    grid-area: 1 / 1;
+    padding: 8px 0 18px;
+    text-align: left;
+}
+
+.Snake header span {
+    color: #beb3db;
+    font-size: clamp(10px, 3.1cqw, 13px);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+}
+
+.Snake b,
+.Snake time {
+    display: block;
+    color: #faf7ed;
+    font-size: clamp(17px, 5.6cqw, 26px);
+    font-weight: 750;
+    letter-spacing: normal;
+}
+
+.Snake .length {
+    color: #d3ff65;
+}
+
+.Snake header button {
+    min-height: 44px;
+    min-width: 24%;
+    font-size: clamp(13px, 4cqw, 17px);
+}
+
+.Snake .paused {
+    grid-area: 2 / 1;
+    place-self: center;
+    position: relative;
+    padding: 3cqw 7cqw;
+    background: #161229ee;
+    border-radius: 3cqw;
+    font-size: 7cqw;
+}
+
+.Snake footer {
+    grid-area: 3 / 1;
+    padding: 16px 0 8px;
+    font-size: clamp(11px, 3.5cqw, 15px);
+    color: #c1b5df;
+}
+
+/* The playground reserves the top of a phone screen for its example list. */
+@media (max-height: 360px) {
+    .Snake {
+        width: min(100vw - 24px, max(190px, 100dvh - 70px));
+    }
+    .Snake header {
+        padding: 2px 0 10px;
+    }
+    .Snake:has(header) footer {
+        display: none;
+    }
+}
+
+@container (max-width: 260px) {
+    .Snake .menu button {
+        top: 65%;
+    }
+    .Snake p {
+        font-size: 12px;
+    }
+    .Snake small {
+        top: 90%;
+    }
+}

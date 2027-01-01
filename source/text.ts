@@ -67,7 +67,7 @@ export interface TextArgs extends ElementArgs {
  * as wide as its longest line, and as tall as its font (whatever the letters) for each line. It scales and turns around
  * its position, as it's drawn.
  *
- * Examples -- `2048`, `clone`, `collision_detection`, `game_loop_callbacks`, `preload`, `snake`
+ * Examples -- `2048`, `clone`, `collision_detection`, `game_loop_callbacks`, `preload`
  */
 export class Text extends Element {
     protected _text_align: CanvasTextAlign;
