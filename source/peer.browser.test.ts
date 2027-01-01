@@ -1,11 +1,15 @@
 /// <reference types="vite/client" />
 import { afterEach, expect, test, vi } from "vitest";
+import { server } from "vitest/browser";
 import { canConnect } from "../tests/connection";
 import { Peer } from "./peer";
 
 // A VPN on this computer can stop the browser from connecting to itself, whatever the engine does. On CI the tests that
-// need the network always run, as nobody would notice that they're skipped.
-const online = Boolean(import.meta.env.CI) || (await canConnect());
+// need the network always run, as nobody would notice that they're skipped. Only WebKit has to try it there as well: on
+// Linux it may not find the other player, as it can't look up the hidden addresses.
+const online =
+    (Boolean(import.meta.env.CI) && server.browser !== "webkit") ||
+    (await canConnect());
 const testOnline = test.runIf(online);
 
 if (!online) {
