@@ -11,6 +11,10 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+### Added
+
+- `Game.Text` can wrap translated text at a `maxWidth`, including words in languages written without spaces.
+
 ## [5.4.0] - 2026-12-30
 
 Make games out of screens with scenes, and levels out of tiles with maps from

@@ -50,6 +50,81 @@ function box(text: Text) {
 }
 
 describe("Text", function () {
+    test("wraps whole words, keeps explicit breaks and reflows the original text", function () {
+        const text = hello({ text: "go home\n\nend", maxWidth: 50 });
+        expect(text.text).toBe("go home\n\nend");
+        expect(box(text)).toEqual([100, 50, 140, 130]);
+
+        const clone = text.clone();
+        expect(clone.maxWidth).toBe(50);
+        expect([clone.width, clone.height]).toEqual([40, 80]);
+
+        text.maxWidth = 70;
+        expect(box(text)).toEqual([100, 50, 170, 110]);
+        text.text = "new      line";
+        expect(box(text)).toEqual([100, 50, 140, 90]);
+        text.maxWidth = undefined;
+        expect(box(text)).toEqual([100, 50, 230, 70]);
+    });
+
+    test("measures lines set by subclasses when wrapping is off", function () {
+        class Label extends Text {
+            protected override _measure() {
+                this._lines = this.text.split("|");
+                super._measure();
+            }
+        }
+
+        const text = new Label({ text: "Next|round" });
+        expect([text.width, text.height]).toEqual([50, 40]);
+
+        text.text = "Press|Start|now";
+        text.fontSize = 24;
+        expect([text.width, text.height]).toEqual([50, 72]);
+    });
+
+    test("uses explicit breaks without Intl.Segmenter", function () {
+        vi.stubGlobal(
+            "Intl",
+            Object.create(Intl, { Segmenter: { value: undefined } }),
+        );
+        try {
+            const text = new Text({ text: "go home\nnow", maxWidth: 40 });
+            expect([text.width, text.height]).toEqual([70, 40]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    test.each([
+        ["你好世界", 30, ["你好", "世界"]],
+        ["Play now!", 80, ["Play", "now!"]],
+        ["Try (now)", 50, ["Try", "(now)"]],
+        ['Say "yes"', 50, ["Say", '"yes"']],
+        ["Say “go!”", 50, ["Say", "“go!”"]],
+        ["你好，世界！", 50, ["你好，", "世界！"]],
+        ["你好，世界！", 20, ["你", "好，", "世", "界！"]],
+        ["Buy 10\u00a0kg", 60, ["Buy", "10\u00a0kg"]],
+        ["Pay 10\u202f€", 70, ["Pay", "10\u202f€"]],
+        ["Get 1\u00a0234\u00a0kg", 90, ["Get", "1\u00a0234\u00a0kg"]],
+        ["日本語日本語", 40, ["日本語", "日本語"]],
+        ["abcdefgh", 30, ["abc", "def", "gh"]],
+        ["a\u0301b", 10, ["a\u0301", "b"]],
+        ["👩‍🚀!", 10, ["👩‍🚀", "!"]],
+        ["a\n\nb\n", 10, ["a", "", "b", ""]],
+    ] as const)(
+        "wraps %s at %i pixels while preserving graphemes",
+        (value, maxWidth, expected) => {
+            class Label extends Text {
+                lines() {
+                    return this._lines;
+                }
+            }
+            const label = new Label({ text: value, maxWidth });
+            expect(label.lines()).toEqual(expected);
+        },
+    );
+
     // The layout is 40 by 40. On the side facing the view, the shorter line extends four
     // pixels past the box. Only its outline reaches the view.
     test.each([
@@ -118,6 +193,13 @@ describe("Text", function () {
         expect(text.halfWidth).toBe(55);
     });
 
+    test("a non-positive maxWidth keeps just the explicit line breaks", function () {
+        const text = hello({ text: "one two", maxWidth: 0 });
+        expect([text.width, text.height]).toEqual([70, 20]);
+        text.maxWidth = -1;
+        expect([text.width, text.height]).toEqual([70, 20]);
+    });
+
     test("the font follows the family and size", function () {
         const text = new Text({ fontFamily: "serif", fontSize: 12 });
         const font = () => (text as unknown as { _font: string })._font;
@@ -163,6 +245,12 @@ describe("Text", function () {
         text.text = "ab\nabcd";
         expect(text.width).toBe(40);
         expect(text.height).toBe(20);
+
+        text.text = "go go";
+        text.maxWidth = 50;
+        expect([text.width, text.height]).toEqual([50, 10]);
+        text.fontSize = 20;
+        expect([text.width, text.height]).toEqual([40, 40]);
     });
 
     test("is destroyed once the timeout passes", async function () {

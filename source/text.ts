@@ -1,3 +1,4 @@
+/// <reference lib="es2022.intl" />
 import { Element, ElementArgs } from "./element.js";
 import * as Utilities from "@drk4/utilities";
 import type { Renderer } from "./renderer/renderer.js";
@@ -24,6 +25,91 @@ function measureContext() {
     return ctx;
 }
 
+let words: Intl.Segmenter | undefined;
+let graphemes: Intl.Segmenter | undefined;
+
+// Nonbreaking spaces, nonbreaking hyphen, word joiner and zero-width no-break space.
+const NO_BREAK = /[\u00a0\u2007\u2011\u202f\u2060\ufeff]/u;
+const OPENING = /[\p{Open_Punctuation}\p{Initial_Punctuation}¡¿]$/u;
+const CLOSING =
+    /^[\p{Close_Punctuation}\p{Final_Punctuation}\p{Terminal_Punctuation}…%％]/u;
+
+/**
+ * Keep punctuation and joined words together. When splitting an over-wide word into graphemes,
+ * keep a group like "好，" together only if the group fits on a line.
+ */
+function* lineParts(segments: Intl.Segments, fits?: (text: string) => boolean) {
+    let word = "";
+    let gap = "";
+    let joinNext = false;
+    for (const { segment } of segments) {
+        const glue = NO_BREAK.test(segment[0]);
+        const space = !glue && !segment.trim();
+        const quote = segment === '"' || segment === "'";
+        const joinPrevious = glue || quote || CLOSING.test(segment);
+        if (
+            word &&
+            (space ||
+                (!joinNext && !joinPrevious) ||
+                (fits && !fits(word + segment)))
+        ) {
+            yield { gap, word };
+            gap = "";
+            word = "";
+        }
+        if (space) {
+            gap += segment;
+        } else {
+            // A straight quote opens after whitespace and closes after a word.
+            joinNext =
+                NO_BREAK.test(segment[segment.length - 1]) ||
+                OPENING.test(segment) ||
+                (quote && !word);
+            word += segment;
+        }
+    }
+    if (word) yield { gap, word };
+}
+
+/** Wrap one explicit line. Measure whole candidates so that kerning is taken into account. */
+function wrapLine(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number,
+) {
+    const fits = (line: string) => ctx.measureText(line).width <= maxWidth;
+    if (fits(text)) return [text];
+
+    words ??= new Intl.Segmenter(undefined, { granularity: "word" });
+    const lines: string[] = [];
+    let line = "";
+    for (const { gap, word } of lineParts(words.segment(text))) {
+        const candidate = line + gap + word;
+        if (fits(candidate)) {
+            line = candidate;
+            continue;
+        }
+        if (line) lines.push(line);
+        line = word;
+        if (fits(line)) continue;
+
+        // Keep even an over-wide grapheme (e.g. a joined emoji) in one piece.
+        graphemes ??= new Intl.Segmenter(undefined, {
+            granularity: "grapheme",
+        });
+        line = "";
+        for (const { word: part } of lineParts(graphemes.segment(word), fits)) {
+            if (line && !fits(line + part)) {
+                lines.push(line);
+                line = "";
+            }
+            line += part;
+        }
+    }
+    lines.push(line);
+    return lines;
+}
+
 // where the top of the font is, from each baseline, as a part of the font's size (for the browsers whose
 // `measureText()` doesn't give the font's height)
 const FONT_TOP: Record<CanvasTextBaseline, number> = {
@@ -37,6 +123,8 @@ const FONT_TOP: Record<CanvasTextBaseline, number> = {
 
 export interface TextArgs extends ElementArgs {
     text?: string;
+    /** Wrap at this width in local pixels. Omit it to break only at newlines. */
+    maxWidth?: number;
     fontFamily?: string;
     fontSize?: number;
     timeout?: number;
@@ -80,6 +168,7 @@ export class Text extends Element {
     strokeWidth?: number;
 
     protected _text = "";
+    private _max_width?: number;
     protected _font_family = "monospace";
     protected _font_size = 20;
     protected _font = "20px monospace"; // fontFamily + fontSize
@@ -132,6 +221,7 @@ export class Text extends Element {
         this._font = args.fontSize + "px " + args.fontFamily;
         this._text_baseline = args.textBaseline;
         this._text_align = args.textAlign;
+        this._max_width = args.maxWidth;
         this.text = args.text;
 
         this.color = args.color;
@@ -234,7 +324,35 @@ export class Text extends Element {
      */
     set text(value: string) {
         this._text = value;
-        this._lines = this._text.split("\n");
+        this._reflow();
+    }
+
+    get maxWidth() {
+        return this._max_width;
+    }
+
+    set maxWidth(value: number | undefined) {
+        this._max_width = value;
+        this._reflow();
+    }
+
+    // Prepare the lines before calling _measure(), so subclasses can still supply their own.
+    private _reflow() {
+        const maxWidth = this._max_width;
+        const paragraphs = this._text.split("\n");
+        if (
+            maxWidth !== undefined &&
+            maxWidth > 0 &&
+            typeof Intl.Segmenter === "function"
+        ) {
+            const ctx = measureContext();
+            ctx.font = this._font;
+            this._lines = paragraphs.flatMap((line) =>
+                wrapLine(ctx, line, maxWidth),
+            );
+        } else {
+            this._lines = paragraphs;
+        }
         this._measure();
     }
 
@@ -327,8 +445,7 @@ export class Text extends Element {
      */
     set fontFamily(font: string) {
         this._font_family = font;
-        this._font = this._font_size + "px " + font;
-        this._measure();
+        this._updateFont();
     }
 
     /**
@@ -343,8 +460,16 @@ export class Text extends Element {
      */
     set fontSize(size: number) {
         this._font_size = size;
-        this._font = size + "px " + this._font_family;
-        this._measure();
+        this._updateFont();
+    }
+
+    private _updateFont() {
+        this._font = this._font_size + "px " + this._font_family;
+        if (this._max_width !== undefined && this._max_width > 0) {
+            this._reflow();
+        } else {
+            this._measure();
+        }
     }
 
     /**
@@ -362,6 +487,7 @@ export class Text extends Element {
             x: this.x,
             y: this.y,
             text: this._text,
+            maxWidth: this._max_width,
             fontFamily: this._font_family,
             fontSize: this._font_size,
             timeout: this._timeout,
