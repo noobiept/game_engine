@@ -237,7 +237,7 @@ export class Keyboard<Action extends string> {
 
     protected _bindings: Map<Action, string[]>;
     protected _prevent_default: boolean;
-    readonly #releaseOnDisconnect: boolean;
+    private readonly _release_on_disconnect: boolean;
     /** @internal */
     readonly _freshKeys?: KeyState;
 
@@ -261,7 +261,7 @@ export class Keyboard<Action extends string> {
         this._bindings = new Map();
         this._prevent_default = options?.preventDefault ?? true;
         this.gamepad = options?.gamepad;
-        this.#releaseOnDisconnect = options?.releaseOnDisconnect ?? true;
+        this._release_on_disconnect = options?.releaseOnDisconnect ?? true;
         if (options?.requireFreshPress) this._freshKeys = new KeyState();
 
         for (const action of Object.keys(actions) as Action[]) {
@@ -386,7 +386,7 @@ export class Keyboard<Action extends string> {
 
     /** @internal */
     protected _triggers(action: Action, { code, pad, disconnected }: Change) {
-        if (disconnected && !this.#releaseOnDisconnect) return false;
+        if (disconnected && !this._release_on_disconnect) return false;
         const listening =
             pad === undefined ||
             this.gamepad === undefined ||

@@ -79,7 +79,7 @@ export class Tween {
     protected _update: ((delta: number) => any) | null;
     protected _active: boolean; // if it's in the list of tweens being updated
     protected _override_properties: boolean; // take this tween's properties out of the element's other tweens when it starts
-    readonly #reducedMotion: TweenArgs["reducedMotion"];
+    private readonly _reduced_motion: TweenArgs["reducedMotion"];
     private skipped = false; // if a `.to()` step was skipped since the last update
 
     constructor(element: object, options?: TweenArgs) {
@@ -89,7 +89,7 @@ export class Tween {
         }
 
         this._override_properties = options?.override === "properties";
-        this.#reducedMotion = options?.reducedMotion;
+        this._reduced_motion = options?.reducedMotion;
 
         this._element = element as Record<string, any>;
         this._steps = [];
@@ -225,7 +225,7 @@ export class Tween {
             }
 
             if (
-                this.#reducedMotion !== "skip" &&
+                this._reduced_motion !== "skip" &&
                 Object.keys(step.end_properties).length === 0
             ) {
                 this._steps[a] = {
@@ -322,7 +322,7 @@ export class Tween {
 
             if (
                 leftover > 0 ||
-                (this.#reducedMotion === "skip" && prefersReducedMotion())
+                (this._reduced_motion === "skip" && prefersReducedMotion())
             ) {
                 this.propertiesUpdate(leftover);
             }
@@ -367,8 +367,8 @@ export class Tween {
 
         this._count += deltaTime;
 
-        const reduce = this.#reducedMotion && prefersReducedMotion();
-        const skip = reduce && this.#reducedMotion === "skip";
+        const reduce = this._reduced_motion && prefersReducedMotion();
+        const skip = reduce && this._reduced_motion === "skip";
         if (skip || hasReached(this._count, step.duration)) {
             // make sure it ends exactly on the end value
             for (const property in step.end_properties) {

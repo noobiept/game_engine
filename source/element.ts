@@ -149,8 +149,8 @@ export abstract class Element extends EventDispatcher {
     protected _previous_scale_y: number;
     protected _previous_opacity: number;
     // A snapped position changes the start of draw interpolation, but not the step's deltaX and deltaY.
-    #snapX?: number;
-    #snapY?: number;
+    private _snap_x?: number;
+    private _snap_y?: number;
 
     constructor(args?: ElementArgs) {
         super(args);
@@ -308,8 +308,8 @@ export abstract class Element extends EventDispatcher {
             turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
 
         return {
-            x: Utilities.lerp(this.#snapX ?? this._previous_x, this._x, alpha),
-            y: Utilities.lerp(this.#snapY ?? this._previous_y, this._y, alpha),
+            x: Utilities.lerp(this._snap_x ?? this._previous_x, this._x, alpha),
+            y: Utilities.lerp(this._snap_y ?? this._previous_y, this._y, alpha),
             rotation: this._previous_rotation + shortestTurn * alpha,
             scaleX: lerpScale(this._previous_scale_x, this.scaleX, alpha),
             scaleY: lerpScale(this._previous_scale_y, this.scaleY, alpha),
@@ -330,7 +330,7 @@ export abstract class Element extends EventDispatcher {
      */
     _savePrevious() {
         this._has_previous = true;
-        this.#snapX = this.#snapY = undefined;
+        this._snap_x = this._snap_y = undefined;
         this._previous_x = this._x;
         this._previous_y = this._y;
         this._previous_rotation = this._rotation;
@@ -346,12 +346,12 @@ export abstract class Element extends EventDispatcher {
             case "x":
             case "left":
             case "right":
-                this.#snapX = this._x;
+                this._snap_x = this._x;
                 break;
             case "y":
             case "top":
             case "bottom":
-                this.#snapY = this._y;
+                this._snap_y = this._y;
                 break;
             case "rotation":
                 this._previous_rotation = this._rotation;
