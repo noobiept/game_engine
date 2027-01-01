@@ -3,7 +3,8 @@ import { hasReached, TIME_TOLERANCE } from "./time.js";
 
 /** A sheet index or a pose with its own duration and optional marker. */
 export type SpriteFrame =
-    number | { frame: number; duration?: number; event?: string };
+    | number
+    | { frame: number; duration?: number; event?: string };
 export type SpriteAnimations = Record<string, readonly SpriteFrame[]>;
 
 function duration(pose: SpriteFrame, interval: number) {

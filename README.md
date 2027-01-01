@@ -1614,7 +1614,7 @@ Iron Clash accepts a numeric `seed` query parameter on its runner page and expos
 
 The [documentation site](https://noobiept.github.io/game_engine/) covers the [engine](https://noobiept.github.io/game_engine/modules/Game.html) and its [testing helpers](https://noobiept.github.io/game_engine/modules/testing.html). Try the [examples](https://noobiept.github.io/game_engine/playground/) or browse their [source code](https://github.com/noobiept/game_engine/tree/master/examples).
 
-To work on the engine, use the Node.js and pnpm versions in `.tool-versions` and run `pnpm install --frozen-lockfile`. The build uses TypeScript 7 (`tsc`). TypeDoc and ESLint still use the TypeScript 6 API. The build runs `pnpm run test:types` to check both public entry points with both compilers.
+To work on the engine, use the Node.js and pnpm versions in `.tool-versions` and run `pnpm install --frozen-lockfile`. The build uses TypeScript 7 (`tsc`). TypeDoc still uses the TypeScript 6 API. The build runs `pnpm run test:types` to check both public entry points with both compilers.
 
 - Run `pnpm run dev` to work on the examples locally.
 - Run `pnpm run docs` to generate the API reference from the README and TypeScript comments.

@@ -40,7 +40,14 @@ export interface RoomState {
 }
 
 export type RoomEvent =
-    "jump" | "land" | "plate" | "open" | "close" | "fall" | "echoFall" | "gate";
+    | "jump"
+    | "land"
+    | "plate"
+    | "open"
+    | "close"
+    | "fall"
+    | "echoFall"
+    | "gate";
 
 interface Door {
     readonly name: string;

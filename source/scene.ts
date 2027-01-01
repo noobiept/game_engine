@@ -266,6 +266,7 @@ export class Scene {
 
     // These two have longer names, as a game's scene is likely to have a `_start()` or an `_end()` of its own. They stay
     // in the published types, so that the compiler reports it if it has one of these.
+    // oxlint-disable-next-line no-unused-private-class-members -- called through `["_startScene"]`
     private _startScene(causes: WeakSet<Event>) {
         this._causes = causes;
         this.paused = false;
@@ -276,6 +277,7 @@ export class Scene {
     }
 
     /** Clean everything up, even when a part of it fails. */
+    // oxlint-disable-next-line no-unused-private-class-members -- called through `["_endScene"]`
     private _endScene(cleanup: Cleanup) {
         cleanup.attempt(() => this.exit());
 

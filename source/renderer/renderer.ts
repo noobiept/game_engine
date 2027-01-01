@@ -51,7 +51,10 @@ export type BlendMode = "normal" | "add";
  * An image a renderer can draw (all or part of it).
  */
 export type RendererImage =
-    HTMLImageElement | HTMLCanvasElement | ImageBitmap | OffscreenCanvas;
+    | HTMLImageElement
+    | HTMLCanvasElement
+    | ImageBitmap
+    | OffscreenCanvas;
 
 /**
  * How `Renderer.drawText()` draws its lines.
@@ -295,7 +298,8 @@ export interface FrameRenderer extends Required<Renderer> {
  * What the canvas' renderers are made with: the 2d context, or WebGPU's device (shared by all the canvases).
  */
 export type RendererBackend =
-    { type: "2d" } | { type: "webgpu"; gpu: WebGPUBackend };
+    | { type: "2d" }
+    | { type: "webgpu"; gpu: WebGPUBackend };
 
 const CANVAS_2D: RendererBackend = { type: "2d" };
 let BACKEND: RendererBackend = CANVAS_2D;

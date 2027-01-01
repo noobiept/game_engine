@@ -28,6 +28,7 @@ entries of 3.0.0 first.
 - In Snake, steer with a swipe or a gamepad as well as the keyboard. The round clock stops when you pause. Eating an apple sets off a burst of particles unless you prefer reduced motion.
 - In 2048, release a direction on the D-pad to slide the blocks. Both 2048 and Snake use rounded rectangles.
 - Build the engine with Node.js 26.15.1, pnpm 12.31.0 and TypeScript 7.1.2. The package declarations are checked with both TypeScript 6 and 7.
+- Lint and format the code with Oxlint and Oxfmt instead of ESLint and Prettier.
 
 ### Fixed
 
@@ -582,7 +583,7 @@ and sounds that start on the first interaction with the page.
   removing them like `override: true`. A move started on each key press takes
   over from the previous move, while a fade-in on the same element keeps going.
   `ElementGrid.move()` uses it, and `Tween.removeProperties(element,
-properties)` does the same for an element moved somewhere at once (an
+  properties)` does the same for an element moved somewhere at once (an
   `ElementGrid.move()` without a duration stops a move that is still running).
 - `Tween.start()` returns the tween, so it can be kept in one statement
   (`const slide = new Tween(block).to({ x: 100 }, 0.1).start()`) and removed

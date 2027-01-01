@@ -13,7 +13,10 @@ export interface PointerOptions {
 }
 
 export type PointerAction =
-    "pointerdown" | "pointermove" | "pointerup" | "pointercancel";
+    | "pointerdown"
+    | "pointermove"
+    | "pointerup"
+    | "pointercancel";
 const ACTIONS: PointerAction[] = [
     "pointerdown",
     "pointermove",

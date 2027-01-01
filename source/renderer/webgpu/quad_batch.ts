@@ -107,7 +107,7 @@ export class QuadBatch<Texture> {
         const inner = circle > 0 ? innerRadius : -1;
         let index = this.quadCount * QUAD_VALUES;
 
-        // prettier-ignore
+        // oxfmt-ignore
         {
             this._vertex(index, transform, x, y, u0, v0, color, -circle, -circle, inner);
             index += VERTEX_VALUES;
