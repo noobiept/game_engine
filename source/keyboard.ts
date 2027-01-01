@@ -269,6 +269,9 @@ export class Keyboard<Action extends string> {
         }
 
         ALL_KEYBOARDS.add(this);
+        // Record what was already held when controls returned. A press between
+        // now and the next animation frame belongs to the new controls.
+        if (ALL_KEYBOARDS.size === 1 && GAMEPADS_IGNORED) _readGamepads();
         listen();
     }
 

@@ -1,6 +1,7 @@
 import * as Utilities from "@drk4/utilities";
 import { CollisionDetectionAlgorithm } from "./collision_detection.js";
 import { Element } from "../element.js";
+import { pageLanguage } from "../renderer/page_language.js";
 import {
     CollisionGroup,
     checkPair,
@@ -66,6 +67,7 @@ interface PartitionData {
  */
 export class SpatialPartition implements CollisionDetectionAlgorithm {
     protected _direction = typeof document === "undefined" ? "" : document.dir;
+    private _language = pageLanguage();
     /** @internal */
     _grid_size: number;
     /** @internal */
@@ -156,11 +158,13 @@ export class SpatialPartition implements CollisionDetectionAlgorithm {
     }
 
     checkCollision() {
-        // The page can change the alignment of "start" and "end" labels without
-        // changing an element property. This also moves compound colliders.
+        // Changes to the page can move labels and compound colliders into
+        // other cells by changing text alignment, font metrics or wrapping.
         const direction = typeof document === "undefined" ? "" : document.dir;
-        if (direction !== this._direction) {
+        const language = pageLanguage();
+        if (direction !== this._direction || language !== this._language) {
             this._direction = direction;
+            this._language = language;
             for (const element of this._elements) {
                 this.update(element);
             }

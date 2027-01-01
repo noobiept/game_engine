@@ -1161,7 +1161,7 @@ label.maxWidth = 100;
 
 The text keeps its explicit line breaks. The browser's `Intl.Segmenter` finds word boundaries even without spaces. Punctuation and symbols stay with the word or number next to them when they fit on a line, as in `$50`, `0:45` and `item(s)`. A line can end after the hyphen in `well-known`. Use a nonbreaking space to keep a value and its unit together, as in `"10\u00a0kg"`.
 
-A word or group wider than the line breaks between graphemes, so a single wide character or emoji can still stick out. Changing the font, text or limit updates the drawing and hit box together. Reading `label.text` gives the original string.
+If a price range like `$50-$60` is too wide, each amount stays together when it fits. A word wider than the line breaks between graphemes, so a single wide character or emoji can still stick out. Changing the font, text, limit or page language (`<html lang>`) updates the drawing and hit box together. Reading `label.text` gives the original string.
 
 Omit `maxWidth`, or set it to zero or less, to break only at `\n`. Browsers without `Intl.Segmenter` also use only those explicit breaks.
 

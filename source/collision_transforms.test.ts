@@ -242,6 +242,37 @@ test("a compound collider follows its children even when its origin is far away"
     expect(group.toAxisAligned()?.maxX).toBe(225);
 });
 
+test("a change of page language moves the text to its new cell before collision checks", async () => {
+    await setup(partition());
+    const page = document.documentElement;
+    const { lang } = page;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+        measureText: () => ({ width: page.lang === "ja" ? 36 : 10 }),
+    } as any);
+    try {
+        page.lang = "en";
+        const label = new Game.Text({
+            x: 33,
+            y: 50,
+            text: "a",
+            category: 1,
+            collidesWith: 2,
+        });
+        const target = rect(82, 60, 2, 0);
+        target.width = 38;
+        const hit = vi.fn();
+        label.addEventListener("collision", hit);
+        Game.addElement([label, target]);
+        Game.step(0);
+        expect(hit).not.toHaveBeenCalled();
+        page.lang = "ja";
+        Game.step(0);
+        expect(hit).toHaveBeenCalledOnce();
+    } finally {
+        page.lang = lang;
+    }
+});
+
 test("text metrics, alignment and page direction move the hit box and its cell", async () => {
     await setup(partition());
     const label = new Game.Text({

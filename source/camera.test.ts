@@ -7,8 +7,10 @@ import { Canvas } from "./canvas";
 import { Circle } from "./circle";
 import { Container } from "./container";
 import { Light } from "./light";
+import * as Motion from "./motion";
 import { Rectangle } from "./rectangle";
 import type { Renderer } from "./renderer/renderer";
+import { Tween } from "./tween";
 import {
     createFrameDriver,
     setDocumentHidden,
@@ -140,7 +142,7 @@ test("camera affects drawing, culling and picking while world coordinates stay f
     expect(box.x).toBe(140);
 });
 
-describe("culling between fixed steps", () => {
+describe("the camera between fixed steps", () => {
     let driver: ReturnType<typeof createFrameDriver>;
     let canvas: Canvas;
     let camera: Camera;
@@ -159,6 +161,35 @@ describe("culling between fixed steps", () => {
         resetGame();
         vi.unstubAllGlobals();
     });
+
+    test.each(["skip", "hold"] as const)(
+        "reduced motion (%s) snaps the tweened position and zoom while the other axis interpolates",
+        (reducedMotion) => {
+            vi.spyOn(Motion, "prefersReducedMotion").mockReturnValue(true);
+            const layer = new Rectangle({ width: 1, height: 1, color: "red" });
+            const views: number[][] = [];
+            layer.drawElement = () => {
+                const { x, y } = camera.screenToWorld(100, 50);
+                views.push([x, y, camera.zoomAt(1)]);
+            };
+            canvas.addChild(layer);
+            Game.addToGameLoop(
+                () => {
+                    camera.y += 20;
+                    new Tween(camera, { reducedMotion })
+                        .to({ x: 140, zoom: 2 }, 0.1)
+                        .start();
+                },
+                { interval: false },
+            );
+            driver.frame(100);
+            driver.frame(50);
+            expect(views).toEqual([
+                [140, 50, 2],
+                [140, 60, 2],
+            ]);
+        },
+    );
 
     test("culling goes by where the elements are drawn between the steps", () => {
         const drawn: string[] = [];

@@ -261,6 +261,25 @@ describe("a gamepad's buttons", () => {
                 during(() => [input.isHeld("right"), input.getPresses()]),
             ).toEqual([true, []]);
         });
+
+        test("a press after creating the controls counts even before the first update", () => {
+            setScene(new Scene());
+            update();
+            const input = level();
+            set("GamepadRight", true);
+            expect(during(() => input.getPresses())).toEqual(["right"]);
+            expect(during(() => input.getPresses())).toEqual([]);
+        });
+
+        test("the first press can also make the gamepad visible to the browser", () => {
+            pads = [];
+            setScene(new Scene());
+            update();
+            const input = level();
+            pads = [pad];
+            set("GamepadRight", true);
+            expect(during(() => input.wasPressed("right"))).toBe(true);
+        });
     });
 
     test("aren't for the game while a modal dialog is open", () => {

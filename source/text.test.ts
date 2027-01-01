@@ -83,6 +83,37 @@ describe("Text", function () {
         expect([text.width, text.height]).toEqual([50, 72]);
     });
 
+    test("a change of page language updates dimensions and cached hit boxes before the next frame", () => {
+        const page = document.documentElement;
+        const { lang } = page;
+        const measureText = vi.fn((line: string) => ({
+            width: line.length * (page.lang === "ja" ? 15 : 10),
+        }));
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+            measureText,
+        } as any);
+        try {
+            page.lang = "en";
+            const label = hello({ text: "go now", maxWidth: 60 });
+            const plain = hello();
+            expect(label.intersect(110, 80)).toEqual([]);
+            expect(label.width).toBe(60);
+            page.lang = "ja";
+            expect(label.intersect(110, 80)).toContain(label);
+            expect([label.width, label.height]).toEqual([45, 40]);
+            expect(plain.width).toBe(75);
+            measureText.mockClear();
+            expect(label.right).toBe(145);
+            expect(label.bottom).toBe(90);
+            expect(measureText).not.toHaveBeenCalled();
+            page.lang = "en";
+            expect(label.halfHeight).toBe(10);
+            expect(plain.halfWidth).toBe(25);
+        } finally {
+            page.lang = lang;
+        }
+    });
+
     test("uses explicit breaks without Intl.Segmenter", function () {
         vi.stubGlobal(
             "Intl",
@@ -109,6 +140,13 @@ describe("Text", function () {
         ["Get 1\u00a0234\u00a0kg", 90, ["Get", "1\u00a0234\u00a0kg"]],
         ["日本語日本語", 40, ["日本語", "日本語"]],
         ["Pay $50 now", 50, ["Pay", "$50", "now"]],
+        ["Pay $50-$60", 50, ["Pay", "$50-", "$60"]],
+        ["Pay $50-60", 50, ["Pay", "$50-", "60"]],
+        ["Pay $50-$60", 70, ["Pay", "$50-$60"]],
+        ["Pay 50€–60€", 60, ["Pay", "50€–", "60€"]],
+        ["Pay £5.99/day", 60, ["Pay", "£5.99/", "day"]],
+        ["Gain +10/+20", 60, ["Gain", "+10/", "+20"]],
+        ["Lose -10/-20", 60, ["Lose", "-10/", "-20"]],
         ["Cost 50€", 70, ["Cost", "50€"]],
         ["Gain +10 HP", 60, ["Gain", "+10 HP"]],
         ["Lose -5 HP", 60, ["Lose", "-5 HP"]],
@@ -167,6 +205,13 @@ describe("Text", function () {
             expect(label.lines()).toEqual(["看", `哈利${mark}`, "波特"]);
         },
     );
+
+    test("wraps a long run of symbols with no word boundaries", () => {
+        // The fake context fits six of these emoji per line.
+        const label = new Text({ text: "🌲".repeat(36_000), maxWidth: 120 });
+        expect(label.width).toBe(120);
+        expect(label.height).toBe(6_000 * label.fontSize);
+    });
 
     // The layout is 40 by 40. On the side facing the view, the shorter line extends four
     // pixels past the box. Only its outline reaches the view.

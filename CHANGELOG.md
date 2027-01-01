@@ -34,16 +34,16 @@ entries of 3.0.0 first.
 
 - Reading `prefersReducedMotion()` after a page change could prevent Chromium from delivering `reducedmotionchange` to the game.
 - `Input.clear()` now discards pending releases for that input even when several controls share keyboard or gamepad bindings.
-- Letting go of a gamepad button in a scene without controls no longer counts as a release in the next scene that has them. A button that's still held from there doesn't count as a new press either.
+- Gamepad buttons held across a scene without controls no longer generate stray presses or releases. A new press counts as soon as the next scene creates its controls, even before its first update.
 - When `Game.init()` replaces a game, a `pause` handler can no longer override `startPaused` and a `mouseout` handler can no longer leave hover tracking on the old canvas.
 - If a `Tween.call()` callback throws, the tween stops before the error reaches the caller. It used to stay active indefinitely.
 - When a `Tween.call()` callback adds a step to its own tween and starts it again, the new step plays. It used to be skipped.
 - Removing a tween from a property setter stops the remaining writes and callbacks.
-- With fixed updates, a tween that skips motion now draws the destination immediately, even between steps.
+- With fixed updates, reduced-motion tweens now show the final position and zoom of a camera or the final transform of an element as soon as the tween step finishes. Other properties still interpolate.
 - Ending a drag after hitting a wall in Snake leaves the game-over screen open until the next press.
 - A particle factory that triggers another burst on the same emitter can no longer exceed its capacity.
 - With Canvas 2D, a circle outline that's wider than the circle could have a hole in the middle, depending on the browser. It's now filled, as with WebGPU.
-- Text could be measured, and drawn with WebGPU, in a different font than the one Canvas 2D uses for the page's language (`lang`). It happened in Safari with the default `monospace` font, and in every browser on a page in Japanese.
+- Text could be measured, and drawn with WebGPU, in a different font than the one Canvas 2D uses for the page's language (`lang`). It happened in Safari with the default `monospace` font, and in every browser on a page in Japanese. Changing `lang` now updates wrapping and hit boxes too.
 - Enter and Space now click a button that the player went to with Option + Tab, even when the game uses those keys. In Safari, Tab alone skips buttons by default.
 - In WebKit browsers on Linux, a modal message in a game with a CSS `zoom` had the wrong size and place.
 

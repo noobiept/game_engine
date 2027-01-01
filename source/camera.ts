@@ -1,5 +1,6 @@
 import { lerp } from "@drk4/utilities";
 import { _getRenderAlpha } from "./game.js";
+import { SNAP_TWEEN_PROPERTY } from "./motion.js";
 import type { Renderer } from "./renderer/renderer.js";
 import { hasReached } from "./time.js";
 import type { Vector } from "./vector.js";
@@ -91,6 +92,16 @@ export class Camera {
     _savePrevious() {
         const { x, y, scale, shakeX, shakeY } = this;
         this.previous = { x, y, scale, shakeX, shakeY };
+    }
+
+    /** Leave the other axes and any camera shake interpolating. @internal */
+    [SNAP_TWEEN_PROPERTY](property: string) {
+        if (!this.previous) return;
+        if (property === "x" || property === "y") {
+            this.previous[property] = this[property];
+        } else if (property === "zoom") {
+            this.previous.scale = this.scale;
+        }
     }
 
     /** Show a sudden change of view immediately, for example at the start of a level. */

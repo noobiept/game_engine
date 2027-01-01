@@ -2,7 +2,7 @@
  * The language of the page (`<html lang="ja">`). The browsers can choose a font by it.
  */
 export function pageLanguage() {
-    return document.documentElement.lang;
+    return typeof document === "undefined" ? "" : document.documentElement.lang;
 }
 
 /**

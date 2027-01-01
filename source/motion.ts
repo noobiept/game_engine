@@ -1,6 +1,6 @@
 let query: MediaQueryList | undefined;
 
-/** Only engine elements need to bypass draw interpolation after a reduced-motion step. @internal */
+/** Let elements and cameras bypass draw interpolation after a reduced-motion step. @internal */
 export const SNAP_TWEEN_PROPERTY = Symbol("snapTweenProperty");
 
 // Keep the subscription separate. In Chromium a read of .matches after a DOM

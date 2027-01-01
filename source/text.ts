@@ -3,7 +3,7 @@ import { Element, ElementArgs } from "./element.js";
 import * as Utilities from "@drk4/utilities";
 import type { Renderer } from "./renderer/renderer.js";
 import { textStrokeWidth } from "./renderer/canvas_2d_renderer.js";
-import { followPageLanguage } from "./renderer/page_language.js";
+import { followPageLanguage, pageLanguage } from "./renderer/page_language.js";
 import { resolveTextAlign } from "./renderer/text_align.js";
 
 let MEASURE_CANVAS: HTMLCanvasElement | null = null;
@@ -36,9 +36,6 @@ const NO_BREAK = /[\u00a0\u2007\u2011\u202f\u2060\ufeff]/u;
 const OPENING = /[\p{Open_Punctuation}\p{Initial_Punctuation}¡¿]$/u;
 const CLOSING =
     /^[\p{Close_Punctuation}\p{Final_Punctuation}\p{Terminal_Punctuation}…%％]/u;
-// The last letter or digit, and the symbols after it (unless they're after a nonbreaking space).
-const ENDING =
-    /[\p{Letter}\p{Decimal_Number}][^\p{Letter}\p{Decimal_Number}\s]*$/u;
 // The scripts that don't put spaces between words (Chinese, Japanese, Thai...), and the full-width punctuation.
 const UNSPACED =
     /[\p{Script=Han}\u3000-\u33ff\uff00-\uffef\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
@@ -91,15 +88,27 @@ function* lineParts(
     if (word) yield { gap, word };
 }
 
-/** If a line can't end between two parts with no space between them: "$|50", "0:|45", "C|#", "item|(s)", "km/|h". */
-function belongTogether(before: string, after: string) {
-    const ending = ENDING.exec(before)?.[0];
+type Ending = "symbols" | "word" | "unspaced";
 
+// Keep track of the last letter or digit and the symbols after it. Only scan
+// the new part, even for a long run of emoji with no letters at all.
+function endingAfter(ending: Ending, word: string): Ending {
+    for (const char of word) {
+        if (/\s/u.test(char)) ending = "symbols";
+        else if (/[\p{Letter}\p{Decimal_Number}]/u.test(char))
+            ending = UNSPACED.test(char) ? "unspaced" : "word";
+        else if (ending === "word" && UNSPACED.test(char)) ending = "unspaced";
+    }
+    return ending;
+}
+
+/** If a line can't end between two parts with no space between them: "$|50", "0:|45", "C|#", "item|(s)", "km/|h". */
+function belongTogether(ending: Ending, before: string, after: string) {
     // symbols with no word before them belong to what comes after them
-    if (!ending) return true;
+    if (ending === "symbols") return true;
 
     // a line can end on either side of these words, but an emoji, a slash or a connecting mark stays with the one before
-    if (UNSPACED.test(ending) || STARTS_UNSPACED.test(after))
+    if (ending === "unspaced" || STARTS_UNSPACED.test(after))
         return /^[\p{Other_Symbol}/—―〜～~·・‥]/u.test(after);
 
     // a line can end after a dash ("well-|known"), but not inside a number ("3-5")
@@ -109,26 +118,61 @@ function belongTogether(before: string, after: string) {
     );
 }
 
-/** Join the parts that belong together. The ones that don't fit on a line together are left as they are. */
+/** Keep individual amounts intact even when a whole expression like "$50-$60" is too wide. */
+function joinAmounts(parts: LinePart[], fits: (text: string) => boolean) {
+    const result: LinePart[] = [];
+    for (let i = 0; i < parts.length; i++) {
+        const { gap, word } = parts[i];
+        const next = parts[i + 1]?.word;
+        if (next) {
+            // A hyphen after an amount separates a range ("$50-60").
+            const minus =
+                word === "-" &&
+                !/[\p{Decimal_Number}\p{Currency_Symbol}]$/u.test(
+                    parts[i - 1]?.word ?? "",
+                );
+            const prefix =
+                (minus || /[\p{Currency_Symbol}+−]$/u.test(word)) &&
+                /^\p{Decimal_Number}/u.test(next);
+            const suffix =
+                /\p{Decimal_Number}$/u.test(word) &&
+                /^\p{Currency_Symbol}/u.test(next);
+            if ((prefix || suffix) && fits(word + next)) {
+                result.push({ gap, word: word + next });
+                i++;
+                continue;
+            }
+        }
+        result.push(parts[i]);
+    }
+    return result;
+}
+
+/** Join the parts that belong together when they fit on a line. */
 function joinParts(
     parts: Iterable<LinePart>,
     fits: (text: string) => boolean,
 ): LinePart[] {
     const groups: { text: string; parts: LinePart[] }[] = [];
+    let ending: Ending = "symbols";
+    let previous = "";
     for (const part of parts) {
         const group = groups[groups.length - 1];
-        if (group && !part.gap && belongTogether(group.text, part.word)) {
+        if (group && !part.gap && belongTogether(ending, previous, part.word)) {
             group.text += part.word;
             group.parts.push(part);
         } else {
             groups.push({ text: part.word, parts: [part] });
+            ending = "symbols";
         }
+        previous = part.word;
+        ending = endingAfter(ending, part.word);
     }
-    return groups.flatMap(({ text, parts }) =>
-        parts.length > 1 && fits(text)
-            ? { gap: parts[0].gap, word: text }
-            : parts,
-    );
+    return groups.flatMap(({ text, parts }) => {
+        if (parts.length === 1) return parts;
+        if (fits(text)) return { gap: parts[0].gap, word: text };
+        return joinAmounts(parts, fits);
+    });
 }
 
 /** Wrap one explicit line. Measure whole candidates so that kerning is taken into account. */
@@ -229,6 +273,7 @@ export class Text extends Element {
     strokeWidth?: number;
 
     protected _text = "";
+    private _language = "";
     private _max_width?: number;
     protected _font_family = "monospace";
     protected _font_size = 20;
@@ -322,6 +367,7 @@ export class Text extends Element {
      * @param renderer What draws on the canvas.
      */
     drawElement(renderer: Renderer) {
+        this._ensureLayout();
         renderer.save();
         this._applyTransform(renderer);
         renderer.drawText(0, 0, this._lines, {
@@ -346,8 +392,42 @@ export class Text extends Element {
         this._shapeChanged();
     }
 
+    // The page language can change the font even between two reads in the same frame.
+    private _ensureLayout() {
+        if (this._language !== pageLanguage()) this._reflow();
+    }
+
+    override get width() {
+        this._ensureLayout();
+        return super.width;
+    }
+
+    override set width(value: number) {
+        super.width = value;
+    }
+
+    override get height() {
+        this._ensureLayout();
+        return super.height;
+    }
+
+    override set height(value: number) {
+        super.height = value;
+    }
+
+    override get halfWidth() {
+        this._ensureLayout();
+        return super.halfWidth;
+    }
+
+    override get halfHeight() {
+        this._ensureLayout();
+        return super.halfHeight;
+    }
+
     // The page direction can change outside the game loop.
     protected override _currentVertices() {
+        this._ensureLayout();
         const align = resolveTextAlign(this.textAlign);
         if (this._resolved_align !== align) {
             this._resolved_align = align;
@@ -363,15 +443,16 @@ export class Text extends Element {
     protected override _boxOffsetX() {
         switch (resolveTextAlign(this.textAlign)) {
             case "left":
-                return this._half_width;
+                return this.halfWidth;
             case "right":
-                return -this._half_width;
+                return -this.halfWidth;
             default:
                 return 0;
         }
     }
 
     protected override _boxOffsetY() {
+        this._ensureLayout();
         return (this._box_top + this._box_bottom) / 2;
     }
 
@@ -399,6 +480,7 @@ export class Text extends Element {
 
     // Prepare the lines before calling _measure(), so subclasses can still supply their own.
     private _reflow() {
+        this._language = pageLanguage();
         const maxWidth = this._max_width;
         const paragraphs = this._text.split("\n");
         if (

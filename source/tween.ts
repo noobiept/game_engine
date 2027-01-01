@@ -1,4 +1,5 @@
 import * as Utilities from "@drk4/utilities";
+import type { Camera } from "./camera.js";
 import type { Element } from "./element.js";
 import { prefersReducedMotion, SNAP_TWEEN_PROPERTY } from "./motion.js";
 import { hasReached } from "./time.js";
@@ -374,8 +375,8 @@ export class Tween {
             for (const property in step.end_properties) {
                 this._element[property] = step.end_properties[property];
                 if (reduce) {
-                    const element = this._element as Partial<Element>;
-                    element[SNAP_TWEEN_PROPERTY]?.(property);
+                    const target = this._element as Partial<Element | Camera>;
+                    target[SNAP_TWEEN_PROPERTY]?.(property);
                 }
                 // A setter can remove this tween, even starting another step on it.
                 if (this._current_step !== step) return;

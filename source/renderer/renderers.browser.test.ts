@@ -962,6 +962,7 @@ describe("a Text's box (its collisions and mouse events)", function () {
         ["你好，世界！", "你好，世界", "你好，\n世界！"],
         ["Buy 10\u00a0kg", "Buy 10", "Buy\n10\u00a0kg"],
         ["Pay $50", "Pay $", "Pay\n$50"],
+        ["Pay $50-$60", "Pay $", "Pay\n$50-\n$60"],
     ])(
         "wrapping %s draws and measures the same as an explicit break",
         async (text, widthOf, expected) => {
@@ -1103,6 +1104,37 @@ describe("a Text's box (its collisions and mouse events)", function () {
             }
         } finally {
             document.dir = "";
+        }
+    });
+
+    test("changing the page language wraps and draws like a new label in that language", async () => {
+        const page = document.documentElement;
+        const { lang } = page;
+        const args = {
+            x: 10,
+            y: 10,
+            text: "Good day!",
+            fontFamily: "serif",
+            fontSize: 24,
+        };
+        try {
+            for (const renderer of RENDERERS) {
+                page.lang = "en";
+                const maxWidth = new Game.Text(args).width;
+                const changed = await drawText(renderer, () => {
+                    const label = new Game.Text({ ...args, maxWidth });
+                    page.lang = "ja";
+                    return label;
+                });
+                const fresh = await drawText(
+                    renderer,
+                    () => new Game.Text({ ...args, maxWidth }),
+                );
+                expect(changed.box, changed.where).toEqual(fresh.box);
+                expect(changed.drawn, changed.where).toEqual(fresh.drawn);
+            }
+        } finally {
+            page.lang = lang;
         }
     });
 
