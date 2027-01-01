@@ -1149,6 +1149,22 @@ Both rings follow the same 50-pixel radius. The stroke extends half its width on
 
 Use the renderer only during the callback. For something that should appear on every update, use a [custom element](#custom-elements).
 
+### Wrapping text
+
+Set `maxWidth` on a `Game.Text` to wrap it in local pixels, before scaling. For example:
+
+```ts
+const label = new Game.Text({ text: "Ready to play?", maxWidth: 120 });
+label.text = "准备好开始游戏了吗？";
+label.maxWidth = 100;
+```
+
+The text keeps its explicit line breaks. The browser's `Intl.Segmenter` finds word boundaries even without spaces. Opening brackets and closing punctuation stay with the words they belong to when they fit. Use a nonbreaking space to keep a value and its unit together, as in `"10\u00a0kg"`.
+
+A word or group wider than the line breaks between graphemes, so a single wide character or emoji can still stick out. Changing the font, text or limit updates the drawing and hit box together. Reading `label.text` gives the original string.
+
+Omit `maxWidth`, or set it to zero or less, to break only at `\n`. Browsers without `Intl.Segmenter` also use only those explicit breaks.
+
 ### Outlined text
 
 Set `strokeColor` to outline each line just before filling it. `strokeWidth` defaults to one pixel. With `fill: false`, the renderer draws only the outline, using `color` when `strokeColor` is omitted. A non-positive width turns off the stroke. The outline extends outside the text's layout and hit box. These options also work in `renderer.drawText()`.

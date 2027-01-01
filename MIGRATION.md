@@ -6,7 +6,7 @@ The engine builds with TypeScript 7. Games can keep using TypeScript 6 or move t
 
 TypeScript now checks literal pointer names in `scene.listen(Game.getCanvas(), name, listener)` and infers `Game.PointerData` for the listener. Loops over a `string[]` still compile. Use `Game.PointerAction[]` to check the names in the array too. Use a `Game.EventDispatcher` for custom events.
 
-If you subclass engine classes, check for members that share a name with `Scene.createInput()`, `Scene.elapsedMilliseconds`, `Keyboard.getReleases()`, `Tween.active` or `Rectangle.cornerRadius`. Rename any that serve a different purpose.
+If you subclass engine classes, check for members that share a name with `Scene.createInput()`, `Scene.elapsedMilliseconds`, `Keyboard.getReleases()`, `Tween.active`, `Rectangle.cornerRadius` or `Text.maxWidth`. Rename any that serve a different purpose.
 
 # Updating from 5.3 to 5.4
 

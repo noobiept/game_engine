@@ -20,6 +20,7 @@ entries of 3.0.0 first.
 - Check `Tween.active` to wait for a particular tween. Use `reducedMotion: "hold"` to keep its timing and omit intermediate motion when the player requests reduced motion.
 - Give `ParticleEmitter.burst()` a factory to set the position, color and other properties of particles in a single burst.
 - Set `Rectangle.cornerRadius` to round a rectangle's corners.
+- `Game.Text` can wrap translated text at a `maxWidth`, including words in languages written without spaces.
 
 ### Changed
 
