@@ -11,6 +11,14 @@ entries of 3.0.0 first.
 
 ## [Unreleased]
 
+## [5.5.0] - 2027-01-01
+
+Give each scene its own controls and clock, wrap text to fit a label, and
+cancel a game when the player leaves the page. Try steering Snake with a swipe
+or a gamepad and pausing the round to see the clock stop. Most games made for
+5.4 need no changes. If you subclass engine classes or use `Scene.listen()`
+with a canvas, check the [migration guide](MIGRATION.md).
+
 ### Added
 
 - Pass an `AbortSignal` to `Game.init()` to cancel startup or release the current game when its host leaves the page. A later successful initialization takes ownership. Pass `sound: false` to skip audio setup.
@@ -20,7 +28,7 @@ entries of 3.0.0 first.
 - Check `Tween.active` to wait for a particular tween. Use `reducedMotion: "hold"` to keep its timing and omit intermediate motion when the player requests reduced motion.
 - Give `ParticleEmitter.burst()` a factory to set the position, color and other properties of particles in a single burst.
 - Set `Rectangle.cornerRadius` to round a rectangle's corners.
-- `Game.Text` can wrap translated text at a `maxWidth`, including words in languages written without spaces.
+- `Game.Text` can wrap translated text at a `maxWidth`, including words in languages written without spaces. Signs, currency symbols and units stay with their numbers when they fit on a line.
 
 ### Changed
 
@@ -1032,7 +1040,8 @@ pass of breaking API-consistency cleanups.
 - A suspended `AudioContext` is now resumed automatically when a sound starts,
   so audio becomes audible after the first user interaction.
 
-[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.4.0...HEAD
+[Unreleased]: https://github.com/noobiept/game_engine/compare/v5.5.0...HEAD
+[5.5.0]: https://github.com/noobiept/game_engine/releases/tag/v5.5.0
 [5.4.0]: https://github.com/noobiept/game_engine/releases/tag/v5.4.0
 [5.3.0]: https://github.com/noobiept/game_engine/releases/tag/v5.3.0
 [5.2.0]: https://github.com/noobiept/game_engine/releases/tag/v5.2.0
