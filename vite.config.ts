@@ -26,6 +26,7 @@ export default defineConfig({
                 test: {
                     name: "browser",
                     include: ["{source,examples}/**/*.browser.test.ts"],
+                    env: { CI: process.env.CI },
                     browser: {
                         enabled: true,
                         headless: true,

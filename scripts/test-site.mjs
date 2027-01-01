@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright";
 import { preview } from "vite";
+import { canConnect } from "../tests/connection.ts";
 
 // The browser to check the site in: Chromium, or Firefox with `node scripts/test-site.mjs firefox`.
 const engine = process.argv[2] === "firefox" ? firefox : chromium;
@@ -1229,8 +1230,8 @@ async function checkIronClashVersus(page) {
 async function checkIronClashOnline(browser, base) {
     const open = async (address) => {
         const context = await browser.newContext({
-            // Otherwise Chromium hides its local address, which not every network can handle. Firefox has
-            // no such permission, so a VPN on this computer can stop its players from connecting.
+            // Otherwise Chromium hides its local address, which not every network can handle. Firefox doesn't know
+            // these permissions.
             permissions: engine === chromium ? ["camera", "microphone"] : [],
         });
         await context.addInitScript(() => {
@@ -1255,6 +1256,14 @@ async function checkIronClashOnline(browser, base) {
         base +
             "playground/examples/runner.html?module=/examples/iron_clash/iron_clash.ts",
     );
+    // On CI it always has to connect, as nobody would notice that it's skipped.
+    if (!process.env.CI && !(await host.evaluate(canConnect))) {
+        await host.context().close();
+        console.warn(
+            `Skipped Iron Clash online: ${engine.name()} can't connect to itself on this computer. Is a VPN on?`,
+        );
+        return;
+    }
     await host.keyboard.press("o");
     await host.getByRole("button", { name: "Invite a friend" }).click();
     const invite = host.getByLabel("Send this link to your friend");

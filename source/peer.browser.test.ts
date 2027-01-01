@@ -1,5 +1,18 @@
+/// <reference types="vite/client" />
 import { afterEach, expect, test, vi } from "vitest";
+import { canConnect } from "../tests/connection";
 import { Peer } from "./peer";
+
+// A VPN on this computer can stop the browser from connecting to itself, whatever the engine does. On CI the tests that
+// need the network always run, as nobody would notice that they're skipped.
+const online = Boolean(import.meta.env.CI) || (await canConnect());
+const testOnline = test.runIf(online);
+
+if (!online) {
+    console.warn(
+        "Skipped the online play tests that need the network: this browser can't connect to itself on this computer. Is a VPN on?",
+    );
+}
 
 const peers: Peer[] = [];
 afterEach(() => {
@@ -25,13 +38,12 @@ async function connect() {
     const answer = await guest.peer.join(await host.peer.invite());
     await host.peer.accept(answer);
     await vi.waitFor(() => {
-        // In Firefox, a VPN on this computer can stop them from connecting.
         expect(host.peer.connected && guest.peer.connected).toBe(true);
     }, 5000);
     return { host, guest };
 }
 
-test("two players connect with an invite and an answer", async () => {
+testOnline("two players connect with an invite and an answer", async () => {
     const { host, guest } = await connect();
     expect(host.peer.send("hi")).toBe(true);
     expect(guest.peer.send("hello", true)).toBe(true);
@@ -41,7 +53,7 @@ test("two players connect with an invite and an answer", async () => {
     });
 });
 
-test("both notice when one leaves, once", async () => {
+testOnline("both notice when one leaves, once", async () => {
     const { host, guest } = await connect();
     guest.peer.close();
     guest.peer.close();
@@ -59,7 +71,7 @@ test("nothing is sent before there's a connection", async () => {
     expect(peer.send("hi", true)).toBe(false);
 });
 
-test("a wrong code can be corrected", async () => {
+testOnline("a wrong code can be corrected", async () => {
     const [host, guest] = [create(), create()];
     const invite = await host.peer.invite();
     await expect(guest.peer.join("hello")).rejects.toThrow("code");
@@ -80,7 +92,7 @@ test("rejects steps in the wrong order", async () => {
     await expect(two.peer.invite()).rejects.toThrow("closed");
 });
 
-test("keeps the way open while the answer is on its way", async () => {
+testOnline("keeps the way open while the answer is on its way", async () => {
     const [host, guest] = [create(), create()];
     const invite = await host.peer.invite();
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
