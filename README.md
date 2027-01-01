@@ -1161,7 +1161,7 @@ label.maxWidth = 100;
 
 The text keeps its explicit line breaks. The browser's `Intl.Segmenter` finds word boundaries even without spaces. Punctuation and symbols stay with the word or number next to them when they fit on a line, as in `$50`, `0:45` and `item(s)`. A line can end after the hyphen in `well-known`. Use a nonbreaking space to keep a value and its unit together, as in `"10\u00a0kg"`.
 
-When a range like `$50-$60` or `20℃-30℃` is too wide, the line breaks after the hyphen if the first value and hyphen fit together. If `-$19.99` is too wide, the currency symbol stays with `19.99` when they fit.
+When a range like `$50-$60` or `20℃-30℃` is too wide, the line breaks after the hyphen if the first value and hyphen fit together. In `-10°C–-5°C`, the second minus sign stays with `5°C` when they fit. Paired dashes like `——` also stay together when they fit on a line. If `-$19.99` is too wide, the currency symbol stays with `19.99` when they fit.
 
 A word wider than the line breaks between graphemes, so a single wide character or emoji can still stick out. Changing the font, text, limit or page language (`<html lang>`) updates the drawing and hit box together. Reading `label.text` gives the original string.
 

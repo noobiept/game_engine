@@ -40,14 +40,40 @@ const CLOSING =
 const UNSPACED =
     /[\p{Script=Han}\u3000-\u33ff\uff00-\uffef\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 const STARTS_UNSPACED = new RegExp("^" + UNSPACED.source, "u");
-const DASH = /^\p{Dash_Punctuation}$/u;
+const DASH = /^\p{Dash_Punctuation}+$/u;
 // Includes single-character units such as ㎏ and ㎞.
-const UNIT_SUFFIX = /[%％‰°℃℉′″\u3380-\u33df]$/u;
+const UNIT_SUFFIX = /(?:°[CF]|[%％‰°℃℉′″\u3380-\u33df])$/u;
 
 interface LinePart {
     /** The space before the word. */
     gap: string;
     word: string;
+}
+
+/**
+ * Keep "——", "――", "°C" and "°F" together before attaching surrounding punctuation.
+ * In "–-5" and "--5" the second dash is a sign.
+ */
+function* pairedSegments(
+    segments: Intl.Segments,
+    fits?: (text: string) => boolean,
+) {
+    const iterator = segments[Symbol.iterator]();
+    let current = iterator.next();
+    while (!current.done) {
+        const { segment } = current.value;
+        current = iterator.next();
+        const next = current.value?.segment;
+        const pair =
+            ((segment === "—" || segment === "―") && next === segment) ||
+            (segment === "°" && (next === "C" || next === "F"));
+        if (pair && (!fits || fits(segment + next))) {
+            yield segment + next;
+            current = iterator.next();
+        } else {
+            yield segment;
+        }
+    }
 }
 
 /**
@@ -61,7 +87,7 @@ function* lineParts(
     let word = "";
     let gap = "";
     let joinNext = false;
-    for (const { segment } of segments) {
+    for (const segment of pairedSegments(segments, fits)) {
         const glue = NO_BREAK.test(segment[0]);
         // a zero-width space marks a place where a line can end
         const space = !glue && /^[\s\u200b]+$/u.test(segment);
@@ -119,13 +145,15 @@ function belongTogether(ending: Ending, parts: LinePart[], after: string) {
 
     // a line can end on either side of these words, but an emoji, a slash or a connecting mark stays with the one before
     if (ending === "unspaced" || STARTS_UNSPACED.test(after)) {
+        const previous = parts[parts.length - 2]?.word ?? "";
+        if (isNumberSign(previous, before, after)) return true;
         // Keep a full-width range together ("２０％-３０％"), but allow a break before a signed value ("攻击-5"),
         // and after a dash that isn't right after a number ("10時〜|12時", "得分——|100").
         if (DASH.test(after) && endsNumber(before)) return true;
         if (
             DASH.test(before) &&
             /^\p{Decimal_Number}/u.test(after) &&
-            endsNumber(parts[parts.length - 2]?.word ?? "")
+            endsNumber(previous)
         )
             return true;
         return /^[\p{Other_Symbol}/—―〜～~·・‥]/u.test(after);
@@ -145,6 +173,15 @@ function endsValue(word: string) {
         /(?:\p{Letter}\p{Mark}*|[\p{Number}\p{Currency_Symbol}\p{Close_Punctuation}\p{Final_Punctuation}+"'])$/u.test(
             word,
         )
+    );
+}
+
+/** The sign belongs to the following number, even after a range dash ("–-５") or an opening bracket ("(-50"). */
+function isNumberSign(before: string, sign: string, after: string) {
+    return (
+        /[-+−]$/u.test(sign) &&
+        /^\p{Currency_Symbol}?\p{Decimal_Number}/u.test(after) &&
+        !endsValue(sign.slice(0, -1) || before)
     );
 }
 
@@ -171,13 +208,12 @@ function joinAmounts(parts: LinePart[], fits: (text: string) => boolean) {
         }
 
         const last = result[result.length - 1];
-        // An opening bracket may already be joined to a sign, as in "(-50".
         const signed =
             last &&
-            /[-+−]$/u.test(last.word) &&
-            /^\p{Currency_Symbol}?\p{Decimal_Number}/u.test(word) &&
-            !endsValue(
-                last.word.slice(0, -1) || result[result.length - 2]?.word || "",
+            isNumberSign(
+                result[result.length - 2]?.word ?? "",
+                last.word,
+                word,
             );
         const range = last && DASH.test(word) && endsValue(last.word);
         if ((signed || range) && fits(last.word + word)) {
@@ -194,11 +230,7 @@ function splitRange(parts: LinePart[], fits: (text: string) => boolean) {
     const chunks: LinePart[][] = [];
     let start = 0;
     for (let i = 1; i < parts.length - 1; i++) {
-        if (
-            DASH.test(parts[i].word) &&
-            !DASH.test(parts[i + 1].word) && // "——" stays in one piece
-            endsValue(parts[i - 1].word)
-        ) {
+        if (DASH.test(parts[i].word) && endsValue(parts[i - 1].word)) {
             chunks.push(parts.slice(start, i + 1));
             start = i + 1;
         }
