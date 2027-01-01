@@ -6,6 +6,9 @@ import { Button, Value } from "./html";
 let container: HTMLElement;
 
 beforeEach(function () {
+    // The announcement of a message waits 100 ms, which can be after the last test, when the page is already gone.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
     container = document.createElement("div");
     document.body.appendChild(container);
 });
@@ -67,8 +70,6 @@ describe("Message", function () {
     });
 
     test("is cleared once the timeout passes", function () {
-        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
         const message = new Message({ container, body: "Hi", timeout: 1 });
 
         vi.advanceTimersByTime(999);
@@ -80,8 +81,6 @@ describe("Message", function () {
     });
 
     test("clearing it before the timeout cancels the timeout", function () {
-        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
         const message = new Message({ container, body: "Hi", timeout: 1 });
         message.clear();
 
