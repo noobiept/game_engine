@@ -381,7 +381,8 @@ describe("Keyboard", function () {
         key("keydown", "Space", { key: " ", target: button });
         key("keyup", "Space", { key: " ", target: button });
 
-        // the window gets the focus back, and so does the button
+        // the player goes to another window (with Alt + Tab on Windows) and back, and the button gets the focus again
+        key("keydown", "Tab", { key: "Tab", altKey: true });
         window.dispatchEvent(new FocusEvent("focus"));
         button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
 
@@ -404,6 +405,26 @@ describe("Keyboard", function () {
         window.dispatchEvent(new FocusEvent("focus"));
         await new Promise((resolve) => setTimeout(resolve));
         key("keydown", "Tab", { key: "Tab" });
+        button.focus();
+
+        expect(
+            key("keydown", "Space", { key: " ", target: button })
+                .defaultPrevented,
+        ).toBe(false);
+        key("keyup", "Space", { key: " ", target: button });
+        expect(controls.wasPressed("fire")).toBe(false);
+
+        button.remove();
+    });
+
+    test("a button reached with Option + Tab, like in Safari, gets Enter and Space", function () {
+        const button = document.createElement("button");
+        document.body.appendChild(button);
+
+        // the last input before it was a click
+        window.dispatchEvent(new PointerEvent("pointerdown"));
+        key("keydown", "AltLeft", { key: "Alt", altKey: true });
+        key("keydown", "Tab", { key: "Tab", altKey: true });
         button.focus();
 
         expect(

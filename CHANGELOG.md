@@ -42,6 +42,7 @@ entries of 3.0.0 first.
 - A particle factory that triggers another burst on the same emitter can no longer exceed its capacity.
 - With Canvas 2D, a circle outline that's wider than the circle could have a hole in the middle, depending on the browser. It's now filled, as with WebGPU.
 - Text could be measured, and drawn with WebGPU, in a different font than the one Canvas 2D uses for the page's language (`lang`). It happened in Safari with the default `monospace` font, and in every browser on a page in Japanese.
+- Enter and Space now click a button that the player went to with Option + Tab, even when the game uses those keys. In Safari, Tab alone skips buttons by default.
 
 ## [5.4.0] - 2026-12-30
 

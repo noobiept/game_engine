@@ -648,8 +648,13 @@ function onAnyKeyDown(event: KeyboardEvent) {
     if (DIALOG_OPENER && !inDialog(event.target)) {
         DIALOG_OPENER = null;
     }
-    // not a shortcut (like `Cmd + Tab` to another window)
-    if (!event.metaKey && !event.altKey && !event.ctrlKey) {
+    // Not a shortcut (like `Cmd + Tab` to another window). `Option + Tab` counts as well: it's how the players reach a
+    // button in Safari, where Tab alone skips them.
+    if (
+        !event.metaKey &&
+        !event.ctrlKey &&
+        (!event.altKey || event.code === "Tab")
+    ) {
         KEYBOARD_INPUT = true;
     }
 }
