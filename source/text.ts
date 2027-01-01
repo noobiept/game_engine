@@ -105,20 +105,28 @@ function endingAfter(ending: Ending, word: string): Ending {
     return ending;
 }
 
-/** If a line can't end between two parts with no space between them: "$|50", "0:|45", "C|#", "item|(s)", "km/|h". */
-function belongTogether(ending: Ending, before: string, after: string) {
+/** If it ends with a number or its unit: "20", "20％", "㎏". */
+function endsNumber(word: string) {
+    return /\p{Decimal_Number}$/u.test(word) || UNIT_SUFFIX.test(word);
+}
+
+/** If a line can't end between these parts and the next one: "$|50", "0:|45", "C|#", "item|(s)", "km/|h". */
+function belongTogether(ending: Ending, parts: LinePart[], after: string) {
     // symbols with no word before them belong to what comes after them
     if (ending === "symbols") return true;
 
+    const before = parts[parts.length - 1].word;
+
     // a line can end on either side of these words, but an emoji, a slash or a connecting mark stays with the one before
     if (ending === "unspaced" || STARTS_UNSPACED.test(after)) {
-        // Keep a full-width range together ("２０％-３０％"), but allow a break before a signed value ("攻击-5").
+        // Keep a full-width range together ("２０％-３０％"), but allow a break before a signed value ("攻击-5"),
+        // and after a dash that isn't right after a number ("10時〜|12時", "得分——|100").
+        if (DASH.test(after) && endsNumber(before)) return true;
         if (
-            DASH.test(after) &&
-            (UNIT_SUFFIX.test(before) || /\p{Decimal_Number}$/u.test(before))
+            DASH.test(before) &&
+            /^\p{Decimal_Number}/u.test(after) &&
+            endsNumber(parts[parts.length - 2]?.word ?? "")
         )
-            return true;
-        if (DASH.test(before) && /^\p{Decimal_Number}/u.test(after))
             return true;
         return /^[\p{Other_Symbol}/—―〜～~·・‥]/u.test(after);
     }
@@ -186,7 +194,11 @@ function splitRange(parts: LinePart[], fits: (text: string) => boolean) {
     const chunks: LinePart[][] = [];
     let start = 0;
     for (let i = 1; i < parts.length - 1; i++) {
-        if (DASH.test(parts[i].word) && endsValue(parts[i - 1].word)) {
+        if (
+            DASH.test(parts[i].word) &&
+            !DASH.test(parts[i + 1].word) && // "——" stays in one piece
+            endsValue(parts[i - 1].word)
+        ) {
             chunks.push(parts.slice(start, i + 1));
             start = i + 1;
         }
@@ -208,17 +220,19 @@ function joinParts(
 ): LinePart[] {
     const groups: { text: string; parts: LinePart[] }[] = [];
     let ending: Ending = "symbols";
-    let previous = "";
     for (const part of parts) {
         const group = groups[groups.length - 1];
-        if (group && !part.gap && belongTogether(ending, previous, part.word)) {
+        if (
+            group &&
+            !part.gap &&
+            belongTogether(ending, group.parts, part.word)
+        ) {
             group.text += part.word;
             group.parts.push(part);
         } else {
             groups.push({ text: part.word, parts: [part] });
             ending = "symbols";
         }
-        previous = part.word;
         ending = endingAfter(ending, part.word);
     }
     return groups.flatMap(({ text, parts }) => {

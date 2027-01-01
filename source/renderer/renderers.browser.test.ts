@@ -968,6 +968,8 @@ describe("a Text's box (its collisions and mouse events)", function () {
         ["At 9am-5pm", "At 9am", "At\n9am-\n5pm"],
         ["20％-30％", "20％-", "20％-\n30％"],
         ["20℃-30℃", "20℃-", "20℃-\n30℃"],
+        ["10時〜12時", "10時〜", "10時〜\n12時"],
+        ["得分——100", "得分——", "得分——\n100"],
     ])(
         "wrapping %s draws and measures the same as an explicit break",
         async (text, widthOf, expected) => {
