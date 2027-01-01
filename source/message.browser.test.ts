@@ -6,6 +6,7 @@ import { Button, Text } from "./html";
 import { Keyboard } from "./keyboard";
 import { Message, type MessageArgs } from "./message";
 import { resetGame } from "./testing";
+import { TAB } from "../tests/browsers";
 
 let container: HTMLElement;
 let opener: HTMLButtonElement;
@@ -131,7 +132,7 @@ describe("a modal message", () => {
         expect(controls.isHeld("right")).toBe(false);
         opener.focus();
         expect(document.activeElement).toBe(button.element);
-        await userEvent.keyboard("{/d}d{Tab}");
+        await userEvent.keyboard("{/d}d" + TAB);
         expect(document.activeElement).toBe(close.element);
         expect(controls.wasPressed("right")).toBe(false);
         const keys = vi.fn();
@@ -602,12 +603,15 @@ describe("the place of a modal message", () => {
         `);
         const args = { cssId: "Shop", background: true };
         const plain = open(args);
+        // WebKit leaves out the percentages of an animation until its first frame
+        await nextFrame();
         const start = boxes(plain);
         finishAnimations(plain);
         const end = boxes(plain);
         plain.clear();
 
         const modal = open({ ...args, modal: true });
+        await nextFrame();
         expect(boxes(modal)).toEqual(start);
         await settle();
         expect(boxes(modal)).toEqual(start);

@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { needRenderer, RENDERERS } from "../../tests/renderers";
+import { server } from "vitest/browser";
+import { needRenderer, nextTask, RENDERERS } from "../../tests/browsers";
 import * as Game from "../index";
 import { resetGame } from "../testing";
 import type { RendererType } from "./renderer";
 import { WebGPUBackend } from "./webgpu/webgpu_backend";
 
 // These tests draw the same scenes with the 2d context and with WebGPU, and compare the pixels, so that the renderers
-// don't drift apart (`pnpm run test:browser`). Firefox only runs what doesn't need WebGPU.
+// don't drift apart (`pnpm run test:browser`). A browser without WebGPU only runs what doesn't need it.
 
 const WIDTH = 200;
 const HEIGHT = 150;
@@ -519,27 +520,32 @@ describe("the 2d context and WebGPU draw the same", function () {
 
     test("images and sprites: flipped, turned, scaled, and a part of them", async function () {
         const image = await quarters();
+        // the edges of a scaled sprite have some of the frames next to it, but not with WebKit's 2d context
+        const maxDifferent = server.browser === "webkit" ? 0.02 : 0.01;
 
-        await expectSameWithBoth(function () {
-            const flipped = new Game.Bitmap({ x: 40, y: 30, image });
-            const turned = new Game.Bitmap({ x: 120, y: 30, image });
-            const sprite = new Game.Sprite({
-                x: 60,
-                y: 100,
-                image,
-                frameWidth: 10,
-                frameHeight: 20,
-            });
+        await expectSameWithBoth(
+            function () {
+                const flipped = new Game.Bitmap({ x: 40, y: 30, image });
+                const turned = new Game.Bitmap({ x: 120, y: 30, image });
+                const sprite = new Game.Sprite({
+                    x: 60,
+                    y: 100,
+                    image,
+                    frameWidth: 10,
+                    frameHeight: 20,
+                });
 
-            flipped.scaleX = -1;
-            turned.rotation = 0.5;
-            turned.scaleX = 2;
-            turned.scaleY = 2;
-            sprite.setFrame(2);
-            sprite.scaleX = 3;
-            sprite.scaleY = 2;
-            Game.addElement([flipped, turned, sprite]);
-        });
+                flipped.scaleX = -1;
+                turned.rotation = 0.5;
+                turned.scaleX = 2;
+                turned.scaleY = 2;
+                sprite.setFrame(2);
+                sprite.scaleX = 3;
+                sprite.scaleY = 2;
+                Game.addElement([flipped, turned, sprite]);
+            },
+            { maxDifferent },
+        );
     });
 
     test("a scrolling bitmap, wrapped around", async function () {
@@ -1405,6 +1411,8 @@ describe("the shockwaves", function () {
             expect(moved(190)).toEqual(blue);
 
             wave = false;
+
+            await nextTask();
 
             const still = row();
 

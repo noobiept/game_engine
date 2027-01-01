@@ -4,7 +4,7 @@ import { Ripple } from "./ripples";
 import { Water } from "./water";
 import * as Game from "../../source/index";
 import { resetGame } from "../../source/testing";
-import { RENDERERS } from "../../tests/renderers";
+import { nextTask, RENDERERS } from "../../tests/browsers";
 
 afterEach(() => resetGame());
 
@@ -47,6 +47,7 @@ test.each(RENDERERS)(
             return readback.getImageData(47, 32, 1, 1).data;
         };
         expect(Array.from(sample())).toEqual([255, 0, 0, 255]);
+        await nextTask();
         const wave = new Ripple(16.5, 32.5, 160);
         wave.radius = 36;
         water.waves.push(wave);
@@ -57,6 +58,7 @@ test.each(RENDERERS)(
             expect(red).toBeGreaterThan(blue);
         }
         // The same crest runs through this pixel on both renderers.
+        await nextTask();
         wave.radius = 31;
         expect(sample()[1]).toBeGreaterThan(75);
     },

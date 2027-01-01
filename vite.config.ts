@@ -16,41 +16,11 @@ export default defineConfig({
                 test: {
                     name: "unit",
                     include: ["{source,examples}/**/*.test.ts"],
-                    exclude: ["**/*.browser.test.ts", "**/*.webkit.test.ts"],
+                    exclude: ["**/*.browser.test.ts"],
                 },
             },
-            // in WebKit, for Safari's 2d rendering and browser behavior shared with Chromium
-            {
-                extends: true,
-                test: {
-                    name: "webkit",
-                    include: [
-                        "{source,examples}/**/*.webkit.test.ts",
-                        "{source,examples}/**/*.shared.browser.test.ts",
-                    ],
-                    browser: {
-                        enabled: true,
-                        headless: true,
-                        provider: playwright(),
-                        instances: [{ browser: "webkit" }],
-                    },
-                },
-            },
-            // in Firefox, the same as in Chromium, except for WebGPU, which a headless Firefox doesn't have
-            {
-                extends: true,
-                test: {
-                    name: "firefox",
-                    include: ["{source,examples}/**/*.browser.test.ts"],
-                    browser: {
-                        enabled: true,
-                        headless: true,
-                        provider: playwright(),
-                        instances: [{ browser: "firefox" }],
-                    },
-                },
-            },
-            // in Chromium, to check what the renderers draw (`pnpm run test:browser`)
+            // in the browsers: what's drawn, the focus, the sounds, the online play... (`pnpm run test:browser`, with
+            // `--browser=firefox` for only one of them)
             {
                 extends: true,
                 test: {
@@ -59,24 +29,31 @@ export default defineConfig({
                     browser: {
                         enabled: true,
                         headless: true,
-                        // WebGPU on SwiftShader (on the processor), the same on every computer: without these, the
-                        // headless Chromium has WebGPU but its canvas stays blank
-                        provider: playwright({
-                            launchOptions: {
-                                args: [
-                                    "--enable-unsafe-webgpu",
-                                    "--enable-features=Vulkan",
-                                    "--use-vulkan=swiftshader",
-                                    "--use-angle=swiftshader",
-                                ],
+                        provider: playwright(),
+                        instances: [
+                            {
+                                browser: "chromium",
+                                // WebGPU on SwiftShader (on the processor), the same on every computer: without these,
+                                // the headless Chromium has WebGPU but its canvas stays blank
+                                provider: playwright({
+                                    launchOptions: {
+                                        args: [
+                                            "--enable-unsafe-webgpu",
+                                            "--enable-features=Vulkan",
+                                            "--use-vulkan=swiftshader",
+                                            "--use-angle=swiftshader",
+                                        ],
+                                    },
+                                    // otherwise `Peer` hides its local addresses, and two pages on a computer with a
+                                    // VPN can't connect
+                                    contextOptions: {
+                                        permissions: ["camera", "microphone"],
+                                    },
+                                }),
                             },
-                            // otherwise `Peer` hides its local addresses, and two pages on a computer with a VPN
-                            // can't connect
-                            contextOptions: {
-                                permissions: ["camera", "microphone"],
-                            },
-                        }),
-                        instances: [{ browser: "chromium" }],
+                            { browser: "firefox" },
+                            { browser: "webkit" },
+                        ],
                     },
                 },
             },

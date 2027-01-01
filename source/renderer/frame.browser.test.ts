@@ -4,7 +4,7 @@ import * as Game from "../index";
 import { advanceFrame, resetGame } from "../testing";
 import { WebGPUBackend } from "./webgpu/webgpu_backend";
 import { createFrameDriver } from "../../tests/helpers";
-import { needRenderer } from "../../tests/renderers";
+import { needRenderer, nextTask } from "../../tests/browsers";
 
 afterEach(() => {
     resetGame();
@@ -65,10 +65,12 @@ test.each(["2d", "webgpu"] as const)(
         canvas.draw();
         expect(pixel(16, 16)[3]).toBe(0);
         expect(pixel(32, 32)).toEqual(blue);
+        await nextTask();
         rect.color = "red";
         rect.cornerRadius = 2;
         canvas.draw();
         expect(pixel(18, 18)).toEqual([255, 0, 0, 255]);
+        await nextTask();
         rect.fill = false;
         canvas.draw();
         expect(pixel(32, 32)[3]).toBe(0);
@@ -97,11 +99,13 @@ test.each(["2d", "webgpu"] as const)(
         new Game.Tween(rect).to({ y: 52 }, 0.4).start();
         advanceFrame(0.1);
         expect(pixel(12, 12)).toEqual(blue);
+        await nextTask();
         advanceFrame(0.1);
         expect(move.active).toBe(false);
         expect(rect.x).toBe(52);
         expect(rect.deltaX).toBe(40);
         const atEnd = pixel(52, 22);
+        await nextTask();
         advanceFrame(0.05);
         expect([atEnd, pixel(52, 27)]).toEqual([blue, blue]);
     },
@@ -166,6 +170,7 @@ for (const change of ["move", "shrink", "rotate", "move child"]) {
             Game.startGameLoop();
             const ctx = context(64, 64);
             for (const dt of [100, 25, 25]) {
+                await nextTask();
                 driver.frame(dt);
                 ctx.clearRect(0, 0, 64, 64);
                 ctx.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
@@ -182,18 +187,22 @@ for (const change of ["move", "shrink", "rotate", "move child"]) {
 }
 
 // Count painted pixels with culling on and off, reading the same region in both cases.
-function compareCulling(canvas: Game.Canvas, element: Game.Element) {
+async function compareCulling(canvas: Game.Canvas, element: Game.Element) {
     const ctx = context(64, 64);
+    const counts: number[] = [];
     canvas.addChild(element);
-    const counts = [true, false].map((cullable) => {
+    for (const cullable of [true, false]) {
+        await nextTask();
         element.cullable = cullable;
         canvas.draw();
         ctx.clearRect(0, 0, 64, 64);
         ctx.drawImage(canvas.getHtmlCanvasElement(), 0, 0);
-        return ctx
-            .getImageData(0, 0, 64, 64)
-            .data.filter((v, i) => i % 4 === 3 && v > 0).length;
-    });
+        counts.push(
+            ctx
+                .getImageData(0, 0, 64, 64)
+                .data.filter((v, i) => i % 4 === 3 && v > 0).length,
+        );
+    }
     canvas.removeChild(element);
     return counts;
 }
@@ -219,7 +228,7 @@ test.each(["2d", "webgpu"] as const)(
             new Game.Text({ ...outlined, fill: false }),
         ];
         for (const element of elements) {
-            const [on, off] = compareCulling(canvas, element);
+            const [on, off] = await compareCulling(canvas, element);
             expect(off).toBeGreaterThan(0);
             expect(on).toBe(off);
         }
@@ -241,9 +250,9 @@ test.each(["2d", "webgpu"] as const)(
             strokeWidth: 8,
             strokeColor: "blue",
         });
-        const [on, off] = compareCulling(canvas, text);
+        const [on, off] = await compareCulling(canvas, text);
         text.strokeWidth = 0;
-        const [, fill] = compareCulling(canvas, text);
+        const [, fill] = await compareCulling(canvas, text);
         expect(off).toBeGreaterThan(fill);
         expect(on).toBe(off);
     },
@@ -272,7 +281,7 @@ test.each(["2d", "webgpu"] as const)(
         const left = new Game.Rectangle({ ...shape, x: 10 });
         left.visible = false;
         const right = new Game.Rectangle({ ...shape, x: 80 });
-        const [on, off] = compareCulling(
+        const [on, off] = await compareCulling(
             canvas,
             new Panel({ children: [left, right] }),
         );
@@ -308,10 +317,12 @@ test.each(["2d", "webgpu"] as const)(
         driver.frame(100);
         expect(pixel(32, 32)).toEqual(blue);
         expect(pixel(37, 32)[3]).toBe(0);
+        await nextTask();
         driver.frame(50);
         expect(pixel(32, 32)).toEqual(blue);
         expect(pixel(37, 32)).toEqual(blue);
         expect(pixel(39, 32)[3]).toBe(0);
+        await nextTask();
         driver.frame(50);
         expect(pixel(32, 32)).toEqual(blue);
         expect(pixel(39, 32)).toEqual(blue);
@@ -343,6 +354,7 @@ test.each(["2d", "webgpu"] as const)(
         expect(pixel()).toEqual([255, 0, 0, 255]);
         expect(pixel(15, 15)).toEqual(blue);
         expect(info.lightCount).toBe(1);
+        await nextTask();
         expect(() => canvas.draw(() => canvas.draw())).toThrow(
             /already drawing/,
         );
@@ -476,6 +488,7 @@ test.each(["2d", "webgpu"] as const)(
         const baseline = capture(false);
         expect(baseline.lineWidth).toBe(1);
         expect(baseline.pixels.some((value) => value > 0)).toBe(true);
+        await nextTask();
         const afterRect = capture(true);
         expect.soft(afterRect.lineWidth).toBe(baseline.lineWidth);
         expect.soft(afterRect.strokeStyle).toBe(baseline.strokeStyle);
@@ -549,9 +562,11 @@ test("a cross-origin draw2D image cannot break subsequent WebGPU frames", async 
     );
     expect(pixel(20, 20)).toEqual(blue);
     // Rebuild the cached drawing and isolate further bad uploads.
+    await nextTask();
     frame(draw);
     expect(pixel()).toEqual([0, 255, 0, 255]);
     expect(paint).toHaveBeenCalledTimes(2);
+    await nextTask();
     frame((r) => r.fillRect(0, 0, 64, 64, "blue"));
     expect(pixel()).toEqual(blue);
 });
@@ -672,6 +687,7 @@ test("a failed GPUDrawing does not cover the scene with its last good frame", as
     }
     frame(draw);
     expect(pixel()).toEqual([255, 0, 0, 255]);
+    await nextTask();
     drawing.fail = true;
     expect(() => frame(draw)).toThrow("second frame");
     expect(pixel()).toEqual(blue);
@@ -687,6 +703,7 @@ test.each(["2d", "webgpu"] as const)(
             r.fillRect(0, 0, 64, 64, "blue");
         });
         expect(pixel()).toEqual([0, 0, 0, 255]);
+        await nextTask();
         frame((r) => r.fillRect(0, 0, 64, 64, "blue"));
         expect(pixel()).toEqual(blue);
     },
@@ -725,6 +742,7 @@ test.each(["2d", "webgpu"] as const)(
                 duration: 0.3,
             }),
         );
+        await nextTask();
         Game.step(0.05);
         const flashed = pixel();
         expect(flashed[0]).toBeGreaterThan(baseline[0]);
@@ -742,9 +760,11 @@ test.each(["2d", "webgpu"] as const)(
                 { timeout: 5000 },
             );
         }
+        await nextTask();
         canvas.draw();
         expect(pixel()).toEqual(flashed);
         expect(canvas.getRenderer().lightCount).toBe(5);
+        await nextTask();
         Game.step(1);
         expect(canvas.getRenderer().lightCount).toBe(1);
         expect(pixel()).toEqual(baseline);
@@ -785,6 +805,7 @@ test.each(["2d", "webgpu"] as const)(
             expect(Math.abs(moment / coverage - 10 * scale)).toBeLessThan(0.35);
             expect(Math.abs(coverage / 128 - 1.5 * scale)).toBeLessThan(0.4);
         }
+        await nextTask();
         canvas.draw((r) => r.strokeCircle(4, 4, 2, "blue", 6));
         expect(pixel()).toEqual(blue);
     },
@@ -821,6 +842,7 @@ test.each(["2d", "webgpu"] as const)(
         expect(pixel(26, 30)).toEqual(blue);
         expect(pixel(32, 24)).toEqual([0, 0, 0, 255]);
         expect(pixel(32, 42)).toEqual([0, 0, 0, 255]);
+        await nextTask();
         // The round beam takes the direct drawLight path with the same center.
         bitmap.light = {
             radius: 4,
@@ -832,6 +854,7 @@ test.each(["2d", "webgpu"] as const)(
         canvas.draw();
         expect(pixel(26, 24)).toEqual(blue);
         expect(pixel(26, 30)).toEqual([0, 0, 0, 255]);
+        await nextTask();
         bitmap.light = null;
         canvas.draw();
         expect(canvas.getRenderer().lightCount).toBe(0);
@@ -845,9 +868,11 @@ test.each(["2d", "webgpu"] as const)(
         const canvas = await setup(type);
         canvas.draw();
         expect(pixel()).toEqual([0, 0, 0, 0]);
+        await nextTask();
         canvas.ambientLight = "black";
         canvas.draw();
         expect(pixel()).toEqual([0, 0, 0, 255]);
+        await nextTask();
         canvas.backgroundColor = "white";
         canvas.collectStats = true;
         const image = new Image();
@@ -869,10 +894,12 @@ test.each(["2d", "webgpu"] as const)(
         );
         expect(pixel(39, 24)[0]).toBeCloseTo(128, -1);
         expect(pixel(24, 39)).toEqual([0, 0, 0, 255]);
+        await nextTask();
         bitmap.visible = false;
         canvas.draw();
         expect(canvas.getRenderer().lightCount).toBe(0);
         expect(pixel(24, 24)).toEqual([0, 0, 0, 255]);
+        await nextTask();
         bitmap.visible = true;
         bitmap.destroy();
         Game.step(0);
@@ -881,6 +908,7 @@ test.each(["2d", "webgpu"] as const)(
         canvas.draw((r) => r.fillRect(0, 0, 10, 10, "blue"));
         expect(pixel()).toEqual(blue);
         expect(pixel(30, 30)).toEqual([255, 255, 255, 255]);
+        await nextTask();
         canvas.backgroundColor = null;
         canvas.draw();
         expect(pixel()).toEqual([0, 0, 0, 0]);

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { Keyboard } from "./keyboard";
 import { resetGame } from "./testing";
+import { TAB } from "../tests/browsers";
 
 test("a key released over a control that stops propagation is let go", async () => {
     const controls = new Keyboard({ right: "KeyD" });
@@ -44,7 +45,9 @@ test.each(["click", "Tab"])(
             modal: true,
         });
         let clicks = 0;
+        let focused: Element | null = null;
         start.onclick = () => {
+            focused = document.activeElement; // Safari doesn't focus a button that's clicked
             if (++clicks === 1) first.open();
         };
         next.onclick = () => {
@@ -56,12 +59,12 @@ test.each(["click", "Tab"])(
                 await userEvent.click(start);
             } else {
                 before.focus();
-                await userEvent.keyboard("{Tab}{Enter}");
+                await userEvent.keyboard(TAB + "{Enter}");
             }
             await userEvent.click(next);
             expect(second.isOpened()).toBe(true);
             await userEvent.keyboard("{Enter}");
-            expect(document.activeElement).toBe(start);
+            expect(document.activeElement).toBe(focused);
             await userEvent.keyboard(" ");
             expect(controls.wasPressed("fire")).toBe(method === "click");
             expect(clicks).toBe(method === "click" ? 1 : 2);

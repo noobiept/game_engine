@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { needRenderer, RENDERERS } from "../../tests/renderers";
+import { needRenderer, RENDERERS } from "../../tests/browsers";
 import { darkestSeam, drawnPixels, paintImage } from "../../tests/tile_seams";
 import * as Game from "../index";
 import { resetGame } from "../testing";
@@ -13,6 +13,7 @@ const COLORS: Record<string, string> = {
     yellow: "255,255,0",
 };
 
+// Unlike Chromium, WebKit smooths the edges of images that aren't on whole pixels.
 test.each(RENDERERS)("%s shows no lines between tiles", async (type) => {
     expect(await darkestSeam(type)).toBe(255);
 });

@@ -1,4 +1,5 @@
 import * as Game from "../source/index";
+import { nextTask } from "./browsers";
 
 /** An image drawn with the 2d context. */
 export async function paintImage(
@@ -85,6 +86,7 @@ export async function darkestSeam(renderer: Game.RendererType) {
         camera.zoom = zoom;
         for (let step = 0; step < 40; step++) {
             camera.x = camera.y = 80 + step * 0.137;
+            await nextTask();
             for (const value of drawnPixels().data)
                 darkest = Math.min(darkest, value);
         }
