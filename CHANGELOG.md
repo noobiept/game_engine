@@ -37,6 +37,7 @@ entries of 3.0.0 first.
 - Letting go of a gamepad button in a scene without controls no longer counts as a release in the next scene that has them. A button that's still held from there doesn't count as a new press either.
 - When `Game.init()` replaces a game, a `pause` handler can no longer override `startPaused` and a `mouseout` handler can no longer leave hover tracking on the old canvas.
 - If a `Tween.call()` callback throws, the tween stops before the error reaches the caller. It used to stay active indefinitely.
+- When a `Tween.call()` callback adds a step to its own tween and starts it again, the new step plays. It used to be skipped.
 - Removing a tween from a property setter stops the remaining writes and callbacks.
 - With fixed updates, a tween that skips motion now draws the destination immediately, even between steps.
 - Ending a drag after hitting a wall in Snake leaves the game-over screen open until the next press.

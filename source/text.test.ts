@@ -258,7 +258,7 @@ describe("Text", function () {
     });
 
     test("is measured with its own font, again when the font changes", function () {
-        // a context whose characters are as wide as the font size
+        // a context whose characters are as wide as the font size (twice as wide in the "wide" font)
         let font = "10px sans-serif";
         const context = {
             get font() {
@@ -268,7 +268,10 @@ describe("Text", function () {
                 font = value;
             },
             measureText: (line: string) => ({
-                width: line.length * parseInt(font),
+                width:
+                    line.length *
+                    parseInt(font) *
+                    (font.endsWith("wide") ? 2 : 1),
             }),
         };
 
@@ -294,6 +297,9 @@ describe("Text", function () {
         expect([text.width, text.height]).toEqual([50, 10]);
         text.fontSize = 20;
         expect([text.width, text.height]).toEqual([40, 40]);
+        text.fontSize = 10;
+        text.fontFamily = "wide";
+        expect([text.width, text.height]).toEqual([40, 20]);
     });
 
     test("is destroyed once the timeout passes", async function () {

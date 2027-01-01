@@ -91,6 +91,19 @@ describe("changing the scene", () => {
         expect(menu.isHeld("resume")).toBe(false);
     });
 
+    test("scene controls can keep a key held over a pause", () => {
+        const scene = new Scene();
+        setScene(scene);
+        const input = scene.createInput(
+            { go: "KeyD" },
+            { requireFreshPress: false },
+        );
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyD" }));
+        scene.paused = true;
+        scene.paused = false;
+        expect(input.isHeld("go")).toBe(true);
+    });
+
     test("a paused scene keeps its tweens active until it exits", () => {
         const scene = new Scene();
         setScene(scene);

@@ -625,6 +625,7 @@ describe("a host's lifetime", () => {
         const tween = new Tween({ x: 0 }).to({ x: 10 }, 1).start();
         const callback = vi.fn();
         Game.addToGameLoop(callback);
+        Game.addEventListener("pause", heard);
         Game.addEventListener("resume", heard);
         controller.abort();
         controller.abort();
@@ -732,6 +733,33 @@ describe("a host's lifetime", () => {
         },
     );
 
+    test("a mouseout listener that throws cannot keep the game mounted", async () => {
+        const controller = new AbortController();
+        await Game.init({
+            ...settings,
+            width: 100,
+            height: 100,
+            signal: controller.signal,
+        });
+        const report = vi
+            .spyOn(window, "reportError")
+            .mockImplementation(() => {});
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+        const { box, move } = makeTarget();
+        box.addEventListener("mouseout", () => {
+            throw new Error("mouseout failed");
+        });
+        Game.activateMouseMoveEvents(10);
+        move(Game.getCanvasContainer());
+        vi.advanceTimersByTime(10);
+        controller.abort();
+        expect(report).toHaveBeenCalledExactlyOnceWith(
+            new Error("mouseout failed"),
+        );
+        expect(Game.getCanvas()).toBeUndefined();
+        expect(driver.pending).toBe(0);
+    });
+
     test("a control that fails to clean up cannot keep other controls bound", async () => {
         const controller = new AbortController();
         await Game.init({ ...settings, signal: controller.signal });
@@ -771,6 +799,32 @@ describe("a host's lifetime", () => {
         await pending;
         expect(Game.getCanvas().width).toBe(50);
         expect(driver.pending).toBe(1);
+    });
+
+    test("an init that was already aborted does not cancel one that is still starting", async () => {
+        const pending = Game.init({ ...settings, width: 50 });
+        await expect(
+            Game.init({ ...settings, signal: AbortSignal.abort() }),
+        ).rejects.toMatchObject({ name: "AbortError" });
+        await pending;
+        expect(Game.getCanvas().width).toBe(50);
+        expect(driver.pending).toBe(1);
+    });
+
+    test("a resume handler can cancel the visit that is starting", async () => {
+        const controller = new AbortController();
+        const host = document.createElement("div");
+        Game.addEventListener("resume", () => controller.abort());
+        await expect(
+            Game.init({
+                ...settings,
+                container: host,
+                signal: controller.signal,
+            }),
+        ).rejects.toMatchObject({ name: "AbortError" });
+        expect(host.childElementCount).toBe(0);
+        expect(driver.pending).toBe(0);
+        expect(Game.getCanvas()).toBeUndefined();
     });
 
     test("a pause handler can cancel the incoming visit before its wrapper is attached", async () => {
@@ -815,11 +869,26 @@ describe("a host's lifetime", () => {
         expect(driver.pending).toBe(1);
     });
 
+    test("an exit() that aborts does not let the next scene in", async () => {
+        const controller = new AbortController();
+        await Game.init({ ...settings, signal: controller.signal });
+        const scene = new Scene();
+        const next = new Scene();
+        const enter = vi.spyOn(next, "enter");
+        scene.exit = () => controller.abort();
+        setScene(scene);
+        setScene(next);
+        await flushMicrotasks();
+        expect(enter).not.toHaveBeenCalled();
+        expect(getScene()).toBeNull();
+        expect(Game.getCanvas()).toBeUndefined();
+    });
+
     test.each([
         ["Game.step", Game.step],
         ["advanceFrame", advanceFrame],
     ] as const)(
-        "aborting in a manual update stops further synchronous calls to %s",
+        "aborting in a manual update skips its draw and stops further synchronous calls to %s",
         async (_name, advance) => {
             const controller = new AbortController();
             await Game.init({
@@ -831,10 +900,12 @@ describe("a host's lifetime", () => {
             setScene(scene);
             const tick = vi.fn(() => controller.abort());
             scene.addToGameLoop(tick);
+            const draw = vi.spyOn(Game.getCanvas(), "draw");
             // Replay drivers can advance many frames in the same task.
             for (let i = 0; i < 4 && scene.active; i++) advance(0.1);
             await flushMicrotasks();
             expect(tick).toHaveBeenCalledOnce();
+            expect(draw).not.toHaveBeenCalled();
             expect(scene.elapsedMilliseconds).toBe(100);
             expect(scene.active).toBe(false);
         },

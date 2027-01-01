@@ -432,6 +432,26 @@ describe("Tween timing and removal", function () {
         expect(element.x).toBe(5);
     });
 
+    test("a call() can add a step to its own tween and start it again", function () {
+        const element = { x: 0 };
+        let extended = false;
+        const tween = new Tween(element)
+            .to({ x: 10 }, 0.1)
+            .call(() => {
+                if (extended) return;
+                extended = true;
+                tween.to({ x: 20 }, 0.1).start();
+            })
+            .start();
+
+        Tween.update(0.1);
+        Tween.update(0.05);
+        expect(element.x).toBe(15);
+        Tween.update(0.05);
+        expect(element.x).toBe(20);
+        expect(tween.active).toBe(false);
+    });
+
     test("a step with no duration goes straight to the end value", function () {
         const element = { x: 0 };
 
