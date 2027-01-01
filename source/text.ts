@@ -3,6 +3,7 @@ import { Element, ElementArgs } from "./element.js";
 import * as Utilities from "@drk4/utilities";
 import type { Renderer } from "./renderer/renderer.js";
 import { textStrokeWidth } from "./renderer/canvas_2d_renderer.js";
+import { followPageLanguage } from "./renderer/page_language.js";
 import { resolveTextAlign } from "./renderer/text_align.js";
 
 let MEASURE_CANVAS: HTMLCanvasElement | null = null;
@@ -15,6 +16,8 @@ function measureContext() {
     if (MEASURE_CANVAS === null) {
         MEASURE_CANVAS = document.createElement("canvas");
     }
+
+    followPageLanguage(MEASURE_CANVAS);
 
     const ctx = MEASURE_CANVAS.getContext("2d");
 

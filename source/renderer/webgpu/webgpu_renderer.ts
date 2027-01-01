@@ -1,4 +1,5 @@
 import { drawTextLines, textStrokeWidth } from "../canvas_2d_renderer.js";
+import { pageLanguage } from "../page_language.js";
 import { resolveTextAlign } from "../text_align.js";
 import type { Drawing2D } from "../drawing_2d.js";
 import type { GPUDrawing, GPUDrawingTarget } from "../gpu_drawing.js";
@@ -1096,6 +1097,7 @@ export class WebGPURenderer implements FrameRenderer {
             style.strokeWidth,
             paintOpacity,
             resolveTextAlign(style.textAlign), // "start" changes with the page's direction
+            pageLanguage(), // the font can change with it
             style.textBaseline,
             style.lineHeight,
             ...lines,

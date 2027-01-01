@@ -753,6 +753,32 @@ describe("the 2d context and WebGPU draw the same", function () {
         }, EXACT);
     });
 
+    test("texts: in the font of the page's language, which can change", async function () {
+        const page = document.documentElement;
+        const { lang } = page;
+
+        try {
+            await expectSameWithBoth(function () {
+                page.lang = "en";
+                Game.addElement([
+                    new Game.Text({ x: 10, y: 20, text: "Good day!" }),
+                    new Game.Text({
+                        x: 10,
+                        y: 70,
+                        text: "Good day!",
+                        fontFamily: "serif",
+                    }),
+                ]);
+
+                return () => {
+                    page.lang = "ja";
+                };
+            }, EXACT);
+        } finally {
+            page.lang = lang;
+        }
+    });
+
     test("texts: turned", async function () {
         await expectSameWithBoth(function () {
             const turned = new Game.Text({
@@ -1066,6 +1092,38 @@ describe("a Text's box (its collisions and mouse events)", function () {
             }
         } finally {
             document.dir = "";
+        }
+    });
+
+    test("covers what's drawn on a page in Japanese, which can have other fonts", async function () {
+        const page = document.documentElement;
+        const { lang } = page;
+
+        page.lang = "ja";
+
+        try {
+            for (const renderer of RENDERERS) {
+                const { box, drawn, where } = await drawText(
+                    renderer,
+                    () =>
+                        new Game.Text({
+                            x: 10,
+                            y: 75,
+                            text: "Good day!",
+                            fontFamily: "serif",
+                            fontSize: 24,
+                        }),
+                );
+                const [left, , right] = drawn;
+
+                expect(left, where).toBeGreaterThanOrEqual(box.minX - 1);
+                expect(right, where).toBeLessThanOrEqual(box.maxX + 1);
+                expect(right - left, where).toBeGreaterThan(
+                    (box.maxX - box.minX) * 0.9,
+                );
+            }
+        } finally {
+            page.lang = lang;
         }
     });
 });

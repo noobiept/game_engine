@@ -1,4 +1,5 @@
 import type { GPUDrawing } from "../gpu_drawing.js";
+import { followPageLanguage } from "../page_language.js";
 import type { FrameStats, RendererImage } from "../renderer.js";
 import { quadIndices, VERTEX_SIZE } from "./quad_batch.js";
 import {
@@ -717,6 +718,8 @@ export class WebGPUBackend {
 
             this._scratch = ctx;
         }
+
+        followPageLanguage(this._scratch.canvas);
 
         return this._scratch;
     }

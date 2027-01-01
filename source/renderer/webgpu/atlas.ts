@@ -1,3 +1,4 @@
+import { followPageLanguage } from "../page_language.js";
 import type { FrameStats } from "../renderer.js";
 import type { GPUImage, WebGPUBackend } from "./webgpu_backend.js";
 
@@ -225,6 +226,7 @@ export class Atlas {
         const ctx = page.ctx;
         const changed = page.changed;
 
+        followPageLanguage(ctx.canvas);
         ctx.save();
         ctx.clearRect(x, y, width, height);
         ctx.beginPath();
