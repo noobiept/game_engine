@@ -108,6 +108,33 @@ describe("Text", function () {
         ["Pay 10\u202f€", 70, ["Pay", "10\u202f€"]],
         ["Get 1\u00a0234\u00a0kg", 90, ["Get", "1\u00a0234\u00a0kg"]],
         ["日本語日本語", 40, ["日本語", "日本語"]],
+        ["Pay $50 now", 50, ["Pay", "$50", "now"]],
+        ["Cost 50€", 70, ["Cost", "50€"]],
+        ["Gain +10 HP", 60, ["Gain", "+10 HP"]],
+        ["Lose -5 HP", 60, ["Lose", "-5 HP"]],
+        ["Time 0:45", 70, ["Time", "0:45"]],
+        ["Up to 3-5", 80, ["Up to", "3-5"]],
+        ["120 km/h", 70, ["120", "km/h"]],
+        ["It is 20°C", 90, ["It is", "20°C"]],
+        ["Use C#", 50, ["Use", "C#"]],
+        ["3 item(s)", 70, ["3", "item(s)"]],
+        ["a well-known", 60, ["a", "well-", "known"]],
+        ["he said—“no”", 90, ["he said—", "“no”"]],
+        ["wait--what", 60, ["wait--", "what"]],
+        ["HP:50/100", 80, ["HP:50/", "100"]],
+        ["Win 10/\u200b10", 80, ["Win 10/", "10"]],
+        ["내 HP를 봐", 40, ["내", "HP를", "봐"]],
+        ["价格$50", 40, ["价格", "$50"]],
+        ["攻击-5", 30, ["攻击", "-5"]],
+        ["减攻击\u00a0-5", 50, ["减", "攻击\u00a0-5"]],
+        ["请等等——快跑", 40, ["请", "等等——", "快跑"]],
+        ["完成50％", 40, ["完成", "50％"]],
+        ["玩1～3人", 20, ["玩", "1～", "3人"]],
+        ["胜利🎉再来", 40, ["胜利🎉", "再来"]],
+        ["新得分:50", 50, ["新得分:", "50"]],
+        ["玩RPG，30分", 60, ["玩RPG，", "30分"]],
+        ["玩RPG「你好」", 70, ["玩RPG", "「你好」"]],
+        ["ราคา$50", 60, ["ราคา", "$50"]],
         ["abcdefgh", 30, ["abc", "def", "gh"]],
         ["a\u0301b", 10, ["a\u0301", "b"]],
         ["👩‍🚀!", 10, ["👩‍🚀", "!"]],
@@ -122,6 +149,22 @@ describe("Text", function () {
             }
             const label = new Label({ text: value, maxWidth });
             expect(label.lines()).toEqual(expected);
+        },
+    );
+
+    test.each([..."/—―〜～~·・‥"])(
+        "wraps after the %s between two words written without spaces",
+        (mark) => {
+            class Label extends Text {
+                lines() {
+                    return this._lines;
+                }
+            }
+            const label = new Label({
+                text: `看哈利${mark}波特`,
+                maxWidth: 30,
+            });
+            expect(label.lines()).toEqual(["看", `哈利${mark}`, "波特"]);
         },
     );
 

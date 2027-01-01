@@ -1159,7 +1159,7 @@ label.text = "准备好开始游戏了吗？";
 label.maxWidth = 100;
 ```
 
-The text keeps its explicit line breaks. The browser's `Intl.Segmenter` finds word boundaries even without spaces. Opening brackets and closing punctuation stay with the words they belong to when they fit. Use a nonbreaking space to keep a value and its unit together, as in `"10\u00a0kg"`.
+The text keeps its explicit line breaks. The browser's `Intl.Segmenter` finds word boundaries even without spaces. Punctuation and symbols stay with the word or number next to them when they fit on a line, as in `$50`, `0:45` and `item(s)`. A line can end after the hyphen in `well-known`. Use a nonbreaking space to keep a value and its unit together, as in `"10\u00a0kg"`.
 
 A word or group wider than the line breaks between graphemes, so a single wide character or emoji can still stick out. Changing the font, text or limit updates the drawing and hit box together. Reading `label.text` gives the original string.
 

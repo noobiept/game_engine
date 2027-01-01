@@ -36,18 +36,35 @@ const NO_BREAK = /[\u00a0\u2007\u2011\u202f\u2060\ufeff]/u;
 const OPENING = /[\p{Open_Punctuation}\p{Initial_Punctuation}¡¿]$/u;
 const CLOSING =
     /^[\p{Close_Punctuation}\p{Final_Punctuation}\p{Terminal_Punctuation}…%％]/u;
+// The last letter or digit, and the symbols after it (unless they're after a nonbreaking space).
+const ENDING =
+    /[\p{Letter}\p{Decimal_Number}][^\p{Letter}\p{Decimal_Number}\s]*$/u;
+// The scripts that don't put spaces between words (Chinese, Japanese, Thai...), and the full-width punctuation.
+const UNSPACED =
+    /[\p{Script=Han}\u3000-\u33ff\uff00-\uffef\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const STARTS_UNSPACED = new RegExp("^" + UNSPACED.source, "u");
+
+interface LinePart {
+    /** The space before the word. */
+    gap: string;
+    word: string;
+}
 
 /**
  * Keep punctuation and joined words together. When splitting an over-wide word into graphemes,
  * keep a group like "好，" together only if the group fits on a line.
  */
-function* lineParts(segments: Intl.Segments, fits?: (text: string) => boolean) {
+function* lineParts(
+    segments: Intl.Segments,
+    fits?: (text: string) => boolean,
+): Generator<LinePart> {
     let word = "";
     let gap = "";
     let joinNext = false;
     for (const { segment } of segments) {
         const glue = NO_BREAK.test(segment[0]);
-        const space = !glue && !segment.trim();
+        // a zero-width space marks a place where a line can end
+        const space = !glue && /^[\s\u200b]+$/u.test(segment);
         const quote = segment === '"' || segment === "'";
         const joinPrevious = glue || quote || CLOSING.test(segment);
         if (
@@ -74,6 +91,46 @@ function* lineParts(segments: Intl.Segments, fits?: (text: string) => boolean) {
     if (word) yield { gap, word };
 }
 
+/** If a line can't end between two parts with no space between them: "$|50", "0:|45", "C|#", "item|(s)", "km/|h". */
+function belongTogether(before: string, after: string) {
+    const ending = ENDING.exec(before)?.[0];
+
+    // symbols with no word before them belong to what comes after them
+    if (!ending) return true;
+
+    // a line can end on either side of these words, but an emoji, a slash or a connecting mark stays with the one before
+    if (UNSPACED.test(ending) || STARTS_UNSPACED.test(after))
+        return /^[\p{Other_Symbol}/—―〜～~·・‥]/u.test(after);
+
+    // a line can end after a dash ("well-|known"), but not inside a number ("3-5")
+    return !(
+        /\p{Dash_Punctuation}$/u.test(before) &&
+        /^[\p{Letter}\p{Open_Punctuation}\p{Initial_Punctuation}]/u.test(after)
+    );
+}
+
+/** Join the parts that belong together. The ones that don't fit on a line together are left as they are. */
+function joinParts(
+    parts: Iterable<LinePart>,
+    fits: (text: string) => boolean,
+): LinePart[] {
+    const groups: { text: string; parts: LinePart[] }[] = [];
+    for (const part of parts) {
+        const group = groups[groups.length - 1];
+        if (group && !part.gap && belongTogether(group.text, part.word)) {
+            group.text += part.word;
+            group.parts.push(part);
+        } else {
+            groups.push({ text: part.word, parts: [part] });
+        }
+    }
+    return groups.flatMap(({ text, parts }) =>
+        parts.length > 1 && fits(text)
+            ? { gap: parts[0].gap, word: text }
+            : parts,
+    );
+}
+
 /** Wrap one explicit line. Measure whole candidates so that kerning is taken into account. */
 function wrapLine(
     ctx: CanvasRenderingContext2D,
@@ -86,7 +143,8 @@ function wrapLine(
     words ??= new Intl.Segmenter(undefined, { granularity: "word" });
     const lines: string[] = [];
     let line = "";
-    for (const { gap, word } of lineParts(words.segment(text))) {
+    const parts = joinParts(lineParts(words.segment(text)), fits);
+    for (const { gap, word } of parts) {
         const candidate = line + gap + word;
         if (fits(candidate)) {
             line = candidate;

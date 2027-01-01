@@ -961,6 +961,7 @@ describe("a Text's box (its collisions and mouse events)", function () {
         ["Play now!", "Play now", "Play\nnow!"],
         ["你好，世界！", "你好，世界", "你好，\n世界！"],
         ["Buy 10\u00a0kg", "Buy 10", "Buy\n10\u00a0kg"],
+        ["Pay $50", "Pay $", "Pay\n$50"],
     ])(
         "wrapping %s draws and measures the same as an explicit break",
         async (text, widthOf, expected) => {
