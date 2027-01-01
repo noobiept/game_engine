@@ -45,9 +45,10 @@ export class MessageDialog {
         this.opener = document.activeElement;
 
         // Inline, as the engine's CSS is optional and the game's can have rules for any dialog or element. (With a
-        // minimum size, the observer can tell when the marker is shown in a host that has no size.)
+        // minimum size, the observer can tell when the marker is shown in a host that has no size. The dialog has a
+        // width before it's placed for `measuredZoom()`.)
         element.style.cssText =
-            "all: unset; position: fixed; visibility: visible; pointer-events: auto";
+            "all: unset; position: fixed; width: 100px; visibility: visible; pointer-events: auto";
         marker.style.cssText =
             "all: unset; position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-width: 1px; min-height: 1px; visibility: hidden; pointer-events: none";
 
@@ -307,8 +308,8 @@ export class MessageDialog {
         const { message } = this.args;
         const { left, top, width, height } = marker.getBoundingClientRect();
 
-        // the CSS `zoom` of a game is for its dialogs as well (browsers without this value measure without the zoom)
-        const zoom = element.currentCSSZoom ?? 1;
+        // the CSS `zoom` of a game is for its dialogs as well
+        const zoom = element.currentCSSZoom ?? measuredZoom(element);
         const move = (x: number, y: number) => {
             this.x = x;
             this.y = y;
@@ -337,6 +338,16 @@ export class MessageDialog {
             intoWindow(box.top, box.bottom, window.innerHeight),
         );
     }
+}
+
+/**
+ * The CSS `zoom` in what the browser measures of a dialog, for the ones without `currentCSSZoom`. Safari before 26.4
+ * measures without the zoom (so it's 1), but WebKit on Linux measures with it.
+ */
+function measuredZoom(dialog: HTMLDialogElement) {
+    const { width } = window.getComputedStyle(dialog);
+
+    return dialog.getBoundingClientRect().width / parseFloat(width) || 1;
 }
 
 /**

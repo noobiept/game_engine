@@ -524,6 +524,26 @@ describe("the place of a modal message", () => {
         },
     );
 
+    test.each([0.5, 1.5])(
+        "is the one of a plain message in a game with a zoom of %d, in a browser without `currentCSSZoom`",
+        (zoom) => {
+            // like WebKit on Linux, which measures with the zoom too
+            const dialogs = HTMLDialogElement.prototype;
+            Object.defineProperty(dialogs, "currentCSSZoom", {
+                configurable: true,
+                value: undefined,
+            });
+            try {
+                container.style.zoom = String(zoom);
+                const expected = plainBoxes({ background: true });
+                const message = open({ modal: true, background: true });
+                expect(boxes(message)).toEqual(expected);
+            } finally {
+                Reflect.deleteProperty(dialogs, "currentCSSZoom");
+            }
+        },
+    );
+
     test("is the one of a plain message without the engine's stylesheet too, and the dialog isn't visible", () => {
         const engine = Array.from(document.styleSheets).find((sheet) =>
             Array.from(sheet.cssRules).some((rule) =>
